@@ -41,6 +41,7 @@ from paraos_vault import (
     working_days, writer, year_end_of,
 )
 from paraos_vault import kit_files, never_folders, vault_checkbox_rows  # noqa: E402
+from paraos_vault import instructs_sessions  # noqa: E402
 from paraos_clone import changelog_entries, entries_between  # noqa: E402
 
 SCRIPT = SCRIPTS / "paraos_vault.py"
@@ -559,6 +560,41 @@ class WhereThingsLive(VaultCase):
         self.assertEqual(scope_of(self.root, path), ("?", "resources/playbook"))
         self.assertEqual(scope_of(self.root, write(self.root, "actions.md", "# root\n")),
                          ("?", "actions.md"))
+
+
+class InstructsSessions(VaultCase):
+
+    def test_each_listed_path_instructs(self):
+        for rel in ("CLAUDE.md", "projects/x/CLAUDE.md", "CLAUDE.local.md", "AGENTS.md",
+                    ".mcp.json", ".claude/settings.json", ".claude/rules/filing.md",
+                    ".claude/skills/para-triage/SKILL.md", "resources/scripts/sync.py",
+                    "resources/scripts/vault-mirror/mirror.py"):
+            with self.subTest(rel=rel):
+                self.assertTrue(instructs_sessions(self.root / rel))
+
+    def test_a_case_variant_still_instructs(self):
+        for rel in ("Claude.MD", "agents.MD", ".Claude/settings.json", "Resources/Scripts/x.py"):
+            with self.subTest(rel=rel):
+                self.assertTrue(instructs_sessions(self.root / rel))
+
+    def test_ordinary_vault_files_do_not(self):
+        for rel in ("projects/x/brief.md", "notes/claude.md.bak", "resources/scripts.md",
+                    "resources/old-scripts/x.py", "scripts/x.py", "triage/AGENTS.txt"):
+            with self.subTest(rel=rel):
+                self.assertFalse(instructs_sessions(self.root / rel))
+
+    def test_a_dotdot_escape_is_collapsed_both_ways(self):
+        self.assertTrue(instructs_sessions(self.root / "resources/notes/../scripts/x.py"))
+        self.assertFalse(instructs_sessions(self.root / ".claude/../notes.md"))
+
+    def test_a_symlink_into_claude_instructs(self):
+        (self.root / ".claude").mkdir()
+        link = self.root / "notes"
+        try:
+            os.symlink(self.root / ".claude", link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this platform cannot create a symlink here")
+        self.assertTrue(instructs_sessions(link / "settings.json"))
 
 
 class VaultRootCheck(VaultCase):

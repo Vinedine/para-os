@@ -1,6 +1,6 @@
 # Autonomy tiers
 
-What the agent may do on its own depends on where the change lands. Three tiers, from most to least freedom, and what can enforce each one. para-os states the tiers; it enforces none of them.
+What the agent may do on its own depends on where the change lands. Three tiers, from most to least freedom, and what can enforce each one. para-os states the tiers and enforces one line of them, the hook below.
 
 | Tier | The agent may | Undo, or enforcement, in a typical setup |
 |---|---|---|
@@ -16,7 +16,7 @@ The first tier has an undo, so the agent works freely inside it and version hist
 
 - **Every rule above is prose** the agent reads each session: the approval discipline and the delete rule in `para-shared/operating-discipline.md`, the commit rule beside them, and each skill's read-only contract. A model follows them reliably, but prose is not a lock.
 - **Each skill pre-approves only the shell commands it runs**, one pattern each in its `allowed-tools` (`Bash(git mv *)`), so any other command asks first unless the operator's harness allows it.
-- **para-os ships no hooks and one permission rule**, which denies the agent's file tools `~/.paraos/secrets/`, its own convention on every machine. Any other hook or deny rule belongs to the operator's own harness configuration, because it names the operator's own remotes and connectors.
+- **para-os ships one permission rule and one hook.** The rule denies the agent's file tools `~/.paraos/secrets/`, its own convention on every machine. The hook, `para-shared/scripts/protect_hook.py`, refuses an unattended run's file tools any file that instructs later sessions (`CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `.claude/`, `resources/scripts/`), which auto mode would let pass inside the project folder. The operator adds it to the harness settings as a `PreToolUse` hook on the file tools, as its docstring shows; it does not see shell commands. Any other hook or deny rule belongs to the operator's own harness configuration, because it names the operator's own remotes and connectors.
 - **Version history is the operator's to keep.** A vault on a folder with no history has no undo, and [the requirements](getting-started.md#requirements) ask for one for that reason.
 
 A demo that needs a hard guarantee sets up the enforcement column before it starts.
