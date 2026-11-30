@@ -125,3 +125,7 @@ nowhere else.
   (`py -3`) and macOS, under Python 3.9 or later.
 - `examples/belfoot-vault/.claude/skills/` is an untracked copy of base's skills, made per
   `INSTALL.md`. If it exists, it must match base exactly, or the check fails.
+- **Every pull request carries its review before it merges.** The session that opened it, or the
+  one asked to hand it over, runs `/code-review high <N> --comment` on its branch, fixes each
+  Important finding or answers it on the pull request, and says so in a comment when the review
+  finds nothing. A reviewer leaves out what `tools/check.py` enforces: CI already fails on it.
