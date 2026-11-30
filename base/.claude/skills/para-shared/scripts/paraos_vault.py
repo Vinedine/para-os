@@ -636,6 +636,29 @@ def is_record(rel):
     return "sources" in rel.parts[:-1] or rel.as_posix().startswith("archive/meetings/")
 
 
+# Text in these steers every later session, so an unattended run never writes them
+# (protect_hook.py). Names compare case-folded, folders as consecutive path parts.
+INSTRUCTION_FILES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json")
+INSTRUCTION_FOLDERS = ((".claude",), ("resources", "scripts"))
+
+
+def instructs_sessions(path):
+    """True where a write to `path` would instruct later sessions: a listed file name, or
+    anything under a listed folder. Checked on the path with `..` collapsed and again with
+    symlinks resolved, so neither spelling slips past."""
+    absolute = os.path.abspath(path)
+    for spelling in (os.path.normpath(absolute), os.path.realpath(absolute)):
+        parts = [p.casefold() for p in Path(spelling).parts]
+        if parts and parts[-1] in INSTRUCTION_FILES:
+            return True
+        folders = parts[:-1]
+        for listed in INSTRUCTION_FOLDERS:
+            n = len(listed)
+            if any(tuple(folders[i:i + n]) == listed for i in range(len(folders) - n + 1)):
+                return True
+    return False
+
+
 def action_files(vault):
     """Every file a checkbox may live in, per the vault's own rule: action files and
     contact files, never archive/, resources/ or a record."""
