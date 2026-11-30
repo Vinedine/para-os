@@ -70,7 +70,8 @@ nowhere else.
 - **`stable` is what users get**: the Quickstart, `INSTALL.md` and `/para-upgrade` read it.
   `/release` moves it to a tagged revision on `main` once a month, carrying what merged: a
   milestone is a month and is named for it. The one other change is a hotfix: fixed on `main`, cherry-picked onto `stable`,
-  then `stable` merged back into `main` as a merge commit, so the next `/release` fast-forwards.
+  then a pull request merges `stable` back into `main` as a merge commit, so the next `/release`
+  fast-forwards. Nothing merges into `main` with a red check: its ruleset has no bypass.
 - **Branch protection is versioned** in [`.github/rulesets/`](.github/rulesets/): `main.json`
   and `stable.json`. A ruleset changed on GitHub is re-exported in the same pull request
   (`gh api repos/Vinedine/para-os/rulesets/<id>`).
