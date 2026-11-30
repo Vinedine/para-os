@@ -13,10 +13,13 @@ import contextlib
 import copy
 import io
 import json
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "multi-vault" / "para-ingest" / "scripts"))
@@ -339,6 +342,14 @@ class Refusals(StageCase):
         self.assertIn(words, str(refused.exception))
         self.assertEqual(self.notes(), [])
         self.assertFalse((self.home / "cache" / "ingest" / "runs").exists())
+
+    def test_a_write_under_another_runs_lock_is_refused(self):
+        (self.home / "run.lock").write_text(json.dumps(
+            {"holder": "someone-else", "run": "para-triage", "since": "now",
+             "touched": time.time()}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "this-run"}):
+            self.assert_refused(self.run_input(), "holds the run lock")
+            self.assertIn("preview", self.stage(mode="preview")["mode"])
 
     def test_a_route_to_a_vault_this_machine_does_not_ingest_is_refused(self):
         for vault in ("gamma", "nowhere", "theirs"):

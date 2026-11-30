@@ -59,7 +59,7 @@ Print the manifest per [para-shared/asking.md](../para-shared/asking.md), its co
 
 ### Steps 7 and 8: Execute
 
-Per [references/execute.md](references/execute.md), then `auto_execute.py record --vault-name <name> --scan <saved_to> --decisions <file>`, a row per decided item: `item`, `recommended`, `chosen`, and a fetched thread's sender as `from` with its `mailbox`. Its `exclusion_offers` follow [unattended.md](references/unattended.md#the-interactive-side).
+Take the run lock first, `para-shared/scripts/paraos_runs.py lock acquire --run para-triage`, and `lock release` after `record`: exit 3 names a run writing now, so wait for it rather than move anything. Then per [references/execute.md](references/execute.md), then `auto_execute.py record --vault-name <name> --scan <saved_to> --decisions <file>`, a row per decided item: `item`, `recommended`, `chosen`, and a fetched thread's sender as `from` with its `mailbox`. Its `exclusion_offers` follow [unattended.md](references/unattended.md#the-interactive-side).
 
 ### Step 9: Summarize
 

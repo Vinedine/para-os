@@ -37,7 +37,8 @@ decision for no thread in the run, on a thread already decided, naming a vault o
 candidates, or whose reason's `rule:` or `purpose:` names a registered vault it is not routed
 to, a route to a vault this machine does not ingest, a routed thread missing
 what its note needs, a message no dedup key or received instant fits, an unparseable ledger
-or registry, or a run whose log already exists.
+or registry, a run whose log already exists, or a write while another run holds the run lock
+(`paraos_runs.py lock`).
 
 What it does, threads with the most messages first so the best-grouped copy of a
 conversation stages and `by_message_id` suppresses the others:
@@ -93,6 +94,7 @@ from paraos_mail import (  # noqa: E402
 from paraos_vault import (  # noqa: E402
     emit, ingested_here, paraos_home_dir, read_text, registry, utf8_stdout,
 )
+from paraos_runs import LockHeld, held_for  # noqa: E402
 
 SIGNIN = "sign-in or security code"
 SUBJECT_CAP = 80
@@ -270,6 +272,16 @@ def note_path(triage, stem, read):
 
 
 def stage(run, paraos_home=None, decisions=None):
+    if not isinstance(run, dict) or run.get("mode") != "write":
+        return _stage(run, paraos_home, decisions)
+    try:
+        with held_for("para-ingest", paraos_home):
+            return _stage(run, paraos_home, decisions)
+    except LockHeld as held:
+        raise ValueError(str(held)) from None
+
+
+def _stage(run, paraos_home=None, decisions=None):
     home = paraos_home_dir(paraos_home)
     vaults = {e.get("name"): e for e in registry(home) if isinstance(e, dict)}
     if not vaults:
