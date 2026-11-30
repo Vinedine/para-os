@@ -27,6 +27,9 @@ from paraos_runs import (  # noqa: E402
     app_list, app_runs, app_tasks, check, entry_problems, last_run, load_tasks, main, parse_time,
     status,
 )
+from paraos_runs import (  # noqa: E402
+    LOCK_STALE_SECONDS, LockHeld, acquire, held_for, read_lock, release,
+)
 
 INGEST = {"id": "ingest", "title": "Ingest", "cron": "0 6,16 * * *", "skill": "para-ingest",
           "vaults": "*", "sources": []}
@@ -247,6 +250,82 @@ class Check(Home):
         code, _, err = self.run_main("check", "--app-tasks", str(listed) + ".missing")
         self.assertEqual(code, 2)
         self.assertIn("--app-tasks", err)
+
+
+class RunLock(unittest.TestCase):
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        patcher = mock.patch.dict("os.environ", {"CLAUDE_CODE_SESSION_ID": ""})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def cli(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = main(["--paraos-home", str(self.home), "lock", *argv])
+        return code, (json.loads(out.getvalue()) if out.getvalue().strip() else None)
+
+    def test_acquire_then_release(self):
+        got = acquire("ingest", "s1", self.home, now=1000.0)
+        self.assertTrue(got["acquired"])
+        self.assertEqual(read_lock(self.home)["holder"], "s1")
+        self.assertTrue(release("s1", self.home)["released"])
+        self.assertIsNone(read_lock(self.home))
+
+    def test_another_holders_live_lock_is_refused(self):
+        acquire("ingest", "s1", self.home, now=1000.0)
+        got = acquire("triage", "s2", self.home, now=1000.0 + LOCK_STALE_SECONDS - 1)
+        self.assertFalse(got["acquired"])
+        self.assertEqual(got["held_by"]["run"], "ingest")
+
+    def test_a_stale_lock_is_taken_over_and_named(self):
+        acquire("ingest", "s1", self.home, now=1000.0)
+        got = acquire("triage", "s2", self.home, now=1000.0 + LOCK_STALE_SECONDS)
+        self.assertTrue(got["acquired"])
+        self.assertEqual(got["took_over"]["holder"], "s1")
+
+    def test_a_release_by_another_holder_is_refused(self):
+        acquire("ingest", "s1", self.home, now=1000.0)
+        got = release("s2", self.home)
+        self.assertFalse(got["released"])
+        self.assertEqual(read_lock(self.home)["holder"], "s1")
+
+    def test_a_script_call_holds_a_free_lock_and_gives_it_back(self):
+        with held_for("stage", self.home, "s1") as lock:
+            self.assertEqual(read_lock(self.home)["holder"], "s1")
+            self.assertEqual(lock["run"], "stage")
+        self.assertIsNone(read_lock(self.home))
+
+    def test_a_script_call_under_its_own_runs_lock_keeps_it(self):
+        acquire("ingest", "s1", self.home)
+        with held_for("auto triage", self.home, "s1"):
+            pass
+        self.assertEqual(read_lock(self.home)["run"], "ingest")
+
+    def test_a_script_call_under_another_runs_lock_is_refused(self):
+        acquire("ingest", "s1", self.home)
+        with self.assertRaises(LockHeld) as held:
+            with held_for("triage", self.home, "s2"):
+                self.fail("ran under another run's lock")
+        self.assertIn("ingest", str(held.exception))
+        self.assertEqual(read_lock(self.home)["holder"], "s1")
+
+    def test_the_holder_defaults_to_the_session(self):
+        with mock.patch.dict("os.environ", {"CLAUDE_CODE_SESSION_ID": "s1"}):
+            self.assertEqual(self.cli("acquire", "--run", "ingest")[0], 0)
+            with held_for("stage", self.home):
+                pass
+        self.assertEqual(self.cli("acquire", "--run", "triage", "--holder", "s2")[0], 3)
+        code, out = self.cli("release", "--holder", "s2")
+        self.assertEqual(code, 3)
+        self.assertEqual(out["held_by"]["holder"], "s1")
+        self.assertTrue(self.cli("status")[1]["live"])
+
+    def test_no_holder_at_all_is_an_argument_error(self):
+        self.assertEqual(self.cli("acquire", "--run", "ingest")[0], 2)
 
 
 if __name__ == "__main__":

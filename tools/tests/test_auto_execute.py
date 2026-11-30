@@ -203,6 +203,17 @@ class Executor(unittest.TestCase):
         self.assertTrue((self.vault / "triage" / "dup.pdf").exists())
         self.assertFalse(decisions.exists())
 
+    def test_another_runs_lock_refuses_the_whole_run(self):
+        self.switch_on("Delete (duplicate)")
+        write(self.home, "run.lock", json.dumps(
+            {"holder": "someone-else", "run": "para-ingest", "since": "now",
+             "touched": time.time()}))
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "this-run"}):
+            code, out = self.run_all(self.ROWS)
+        self.assertEqual(code, 3)
+        self.assertIn("holds the run lock", out["refused"])
+        self.assertTrue((self.vault / "triage" / "dup.pdf").exists())
+
     def test_the_kill_switch_and_a_shared_vault_refuse_the_whole_run(self):
         self.switch_on("Delete (duplicate)")
         write(self.home, "auto-triage.off", "")

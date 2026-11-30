@@ -47,7 +47,8 @@ action:
   A link it could not rewrite is in the report's `missed`.
 
 Everything else goes into the run's proposal, with each item's name, size, mtime and md5, and
-`refused` says why. The whole run is refused while the kill switch exists, and for a vault
+`refused` says why. The whole run is refused while the kill switch exists, while another run
+holds the run lock (`paraos_runs.py lock`, which refuses a restore too), and for a vault
 whose `CLAUDE.md` has a `## Who writes this vault` roster. A run commits what `File it`
 moved and the links it rewrote, by name, one commit per run (`commit`); a quarantine move is
 the operator's to commit.
@@ -103,6 +104,7 @@ try:
     from paraos_vault import (entity_candidates, git, move, paraos_home_dir,  # noqa: E402
                               utf8_stdout, emit,
                               same_place, snapshot, trash, triage_items, triage_proposals)
+    from paraos_runs import LockHeld, held_for  # noqa: E402
 except ImportError as missing:
     print(f"auto_execute: {missing}. install para-shared beside this skill", file=sys.stderr)
     sys.exit(2)
@@ -671,8 +673,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
     utf8_stdout()
     try:
-        out = commands[args.command](args)
-    except Refused as why:
+        if args.command in ("run", "restore"):
+            with held_for(f"para-triage {args.command}", args.paraos_home):
+                out = commands[args.command](args)
+        else:
+            out = commands[args.command](args)
+    except (Refused, LockHeld) as why:
         out, code = {"refused": str(why)}, 3
     else:
         code = 4 if out.get("failed") else 0

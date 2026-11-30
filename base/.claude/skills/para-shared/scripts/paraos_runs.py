@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Scheduled runs: what each one is, and how its last run went.
+"""Scheduled runs: what each one is, how its last run went, and the lock that keeps runs apart.
 
     py -3 paraos_runs.py status [--task <id>] [--app-tasks <file>]
     py -3 paraos_runs.py check [--app-tasks <file>] [--tasks-dir <folder>]
+    py -3 paraos_runs.py lock acquire --run <name> | release | status [--holder <id>]
 
 The task registry, `$PARAOS_HOME/tasks.json`, is a JSON list with one entry per scheduled
 task: `id` (its folder's name under the tasks folder), `title`, `cron` (the schedule as the app
@@ -38,13 +39,26 @@ and, given `--app-tasks`, with the app's own list. It prints `registry` (the pat
     schedule_differs  an entry whose `cron` is not the app's
     stale_folder      a task folder that neither the app's list nor the registry holds
 
-Exit codes: 0 answered; 2 an argument is wrong, or `--app-tasks` cannot be read.
+`lock` keeps one writer at a time across the vaults: a run takes `$PARAOS_HOME/run.lock` before
+its first write and gives it back when it ends, so a hand-run triage, a scheduled ingest and a
+catch-up burst never move the same note. The holder is `--holder`, else `$CLAUDE_CODE_SESSION_ID`,
+which every shell call of one session shares. `acquire` prints `acquired` and the `lock`, with
+`took_over` naming a stale lock it replaced; while another holder's lock is live it prints
+`held_by` and exits 3. A lock untouched for an hour is stale; each `acquire` by its holder, and
+each write a script makes under it, touches it. `release` removes the holder's own lock and
+exits 3 on another's. `status` prints the lock and whether it is `live`. `held_for` is how a
+script holds it for one call: `stage.py` and `auto_execute.py` write under it, refuse while
+another holder's lock is live, and give back only a lock they took themselves.
+
+Exit codes: 0 answered; 2 an argument is wrong, `--app-tasks` cannot be read, or no holder is
+known; 3 the lock is another run's.
 """
 
 import argparse
 import json
 import os
 import sys
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -234,6 +248,102 @@ def check(paraos_home=None, app=None, tasks_dir=None):
             "findings": out}
 
 
+# ------------------------------------------------------------------ the run lock
+
+LOCK_FILE = "run.lock"
+LOCK_STALE_SECONDS = 3600
+
+
+def lock_path(paraos_home=None):
+    return paraos_home_dir(paraos_home) / LOCK_FILE
+
+
+def holder_id(explicit=None):
+    return explicit or os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+
+
+def read_lock(paraos_home=None):
+    try:
+        lock = json.loads(lock_path(paraos_home).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return lock if isinstance(lock, dict) else None
+
+
+def lock_live(lock, now=None):
+    now = now if now is not None else datetime.now(timezone.utc).timestamp()
+    return bool(lock) and now - float(lock.get("touched") or 0) < LOCK_STALE_SECONDS
+
+
+def _write_lock(paraos_home, lock, create):
+    path = lock_path(paraos_home)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = json.dumps(lock, indent=1).encode("utf-8")
+    if create:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        return
+    tmp = path.with_name(f"{LOCK_FILE}.{os.getpid()}.tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def acquire(run, holder, paraos_home=None, now=None):
+    """Take the lock for `holder`, or say who holds it."""
+    now = now if now is not None else datetime.now(timezone.utc).timestamp()
+    stamp = datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds")
+    for _ in range(2):
+        held = read_lock(paraos_home)
+        if held and held.get("holder") != holder and lock_live(held, now):
+            return {"acquired": False, "held_by": held}
+        lock = {"holder": holder, "run": run, "since": stamp, "touched": now}
+        if held and held.get("holder") == holder:
+            lock.update(run=held.get("run") or run, since=held.get("since") or stamp)
+        try:
+            _write_lock(paraos_home, lock, create=held is None)
+        except FileExistsError:
+            continue
+        took_over = held if held and held.get("holder") != holder else None
+        return {"acquired": True, "lock": lock, "took_over": took_over}
+    return {"acquired": False, "held_by": read_lock(paraos_home)}
+
+
+def release(holder, paraos_home=None):
+    held = read_lock(paraos_home)
+    if not held:
+        return {"released": False, "lock": None}
+    if held.get("holder") != holder:
+        return {"released": False, "held_by": held}
+    lock_path(paraos_home).unlink()
+    return {"released": True, "lock": held}
+
+
+class LockHeld(Exception):
+    """Another holder's live lock: the message names its run and since when."""
+
+
+def held_message(held):
+    return (f"another run holds the run lock ({held.get('run')}, since {held.get('since')}): "
+            "nothing written. Try again when it ends")
+
+
+@contextmanager
+def held_for(run, paraos_home=None, holder=None):
+    """Hold the lock for one script call: LockHeld under another holder's live lock, else take
+    or touch it, and give it back afterwards only if this call took it."""
+    holder = holder_id(holder) or f"process-{os.getpid()}"
+    before = read_lock(paraos_home)
+    got = acquire(run, holder, paraos_home)
+    if not got["acquired"]:
+        raise LockHeld(held_message(got["held_by"] or {}))
+    try:
+        yield got["lock"]
+    finally:
+        if not (before and before.get("holder") == holder):
+            release(holder, paraos_home)
+
+
 # ------------------------------------------------------------------ command line
 
 def main(argv=None):
@@ -246,8 +356,32 @@ def main(argv=None):
     ck = sub.add_parser("check")
     ck.add_argument("--app-tasks")
     ck.add_argument("--tasks-dir")
+    lk = sub.add_parser("lock")
+    lk.add_argument("action", choices=("acquire", "release", "status"))
+    lk.add_argument("--run", help="what the run is, for whoever finds the lock held")
+    lk.add_argument("--holder", help="who holds it (default: $CLAUDE_CODE_SESSION_ID)")
     args = ap.parse_args(argv)
     utf8_stdout()
+
+    if args.cmd == "lock":
+        if args.action == "status":
+            held = read_lock(args.paraos_home)
+            emit({"lock": held, "live": lock_live(held)})
+            return 0
+        holder = holder_id(args.holder)
+        if not holder:
+            print("paraos_runs: no holder: pass --holder, or run inside one Claude Code session",
+                  file=sys.stderr)
+            return 2
+        if args.action == "acquire":
+            if not args.run:
+                ap.error("lock acquire needs --run")
+            result = acquire(args.run, holder, args.paraos_home)
+            emit(result)
+            return 0 if result["acquired"] else 3
+        result = release(holder, args.paraos_home)
+        emit(result)
+        return 3 if result.get("held_by") else 0
 
     app = None
     if args.app_tasks:
