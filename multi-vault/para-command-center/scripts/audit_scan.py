@@ -31,7 +31,8 @@ The five checks of `audit_vault`, every defect a `finding` with its `fix` and a 
                  two flavors, an add-on no `addons/<name>/` holds at the ref, and any other
                  bold line under the title, `**Delivery:**` included. Then the roster: a
                  `## Who writes this vault` row with no role, or one finding where no row
-                 has one.
+                 has one; and, where no row links the operator's card (`me`), a row whose
+                 person folds to it, since `writer()` knows the operator only by that link.
 3. rules         Each `.claude/rules/` file base or a declared add-on ships, from the table:
                  missing, behind (`untouched`) or retired. An edited copy is the vault's own.
                  Every rule file on disk, against para-shared/rule-files.md: one with no
@@ -72,7 +73,7 @@ sys.path[:0] = [str(SKILLS_ROOT / lib / "scripts") for lib in ("para-shared", "p
 try:
     from paraos_vault import (  # noqa: E402
         HEADER_FIELD_RE, TEMPLATE_MARKER_RE, declarations, header_fields, live_lines,
-        read_lines, roster, vault_marker,
+        norm, read_lines, roster, vault_marker,
     )
     from paraos_clone import addon_root  # noqa: E402
     from upgrade_scan import files_block, revision_block  # noqa: E402
@@ -150,15 +151,23 @@ def revision_check(vault, kit, in_development):
         AHEAD)]
 
 
-def roster_check(vault):
-    """A roster with no role on any row is one finding; otherwise one per row without one."""
+def roster_check(vault, me=None):
+    """A roster with no role on any row is one finding; otherwise one per row without one.
+    Then one per row naming the operator under another card than `me`, where no row links it."""
     rows = roster(vault) or []
     fix = "give each person on the roster a Role: keeper, member or steward"
     if rows and all(r["role"] is None for r in rows):
-        return [finding("declarations", "the `## Who writes this vault` roster gives no one a "
-                        "role", fix)]
-    return [finding("declarations", f"line {r['line']}: {r['person']} has no role on the roster",
-                    fix) for r in rows if r["role"] is None]
+        found = [finding("declarations", "the `## Who writes this vault` roster gives no one a "
+                         "role", fix)]
+    else:
+        found = [finding("declarations", f"line {r['line']}: {r['person']} has no role on the "
+                         "roster", fix) for r in rows if r["role"] is None]
+    if me and all(r["card"] != me for r in rows):
+        found += [finding("declarations", f"line {r['line']}: {r['person']} links "
+                          f"`{r['card']}.md`, not your card `{me}.md`, so para-os does not see "
+                          "you on the roster", f"link that row to `{me}.md`")
+                  for r in rows if norm(r["person"]) == me]
+    return found
 
 
 def _line_of(lines, key):
@@ -288,12 +297,13 @@ def skill_check(vault, rows, ref):
                             f"ships at {ref}") for name in unknown]
 
 
-def audit_vault(entry, kit, ref, in_development):
-    """The vault's `revision` block and its `findings`, in the order of the checks."""
+def audit_vault(entry, kit, ref, in_development, me=None):
+    """The vault's `revision` block and its `findings`, in the order of the checks; `me` is
+    the operator's card, from operator.json."""
     vault = Path(entry["path"]).resolve()
     revision, found = revision_check(vault, kit, in_development)
     declared, resolvable = declaration_check(vault, declarations(vault))
-    found += declared + roster_check(vault)
+    found += declared + roster_check(vault, me)
     if revision["verdict"] not in ("ahead", "unverified"):
         rows = [dict(r, state="current" if r["state"] == "ahead" else r["state"])
                 for r in files_block(vault, kit, resolvable) if r["state"] != "own"]
