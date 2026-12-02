@@ -56,7 +56,7 @@ python3 tools/check.py --no-vendor   # what CI runs; `py -3` on Windows
 python3 tools/check.py               # before a release: also runs `claude plugin validate`
 ```
 
-Both must pass, and `main` merges nothing until every job in `.github/workflows/` does.
+Both must pass, and `main` merges nothing until every check `.github/rulesets/main.json` requires passes.
 
 What the checks enforce, and why each is machinery rather than prose, is the docstring of
 `tools/check.py`: dashes, dates, never-ship terms, word caps, the skill and rule-file contracts,

@@ -1,7 +1,7 @@
 # para-os core
 
 <!-- para-os-template: 2026.11.02 -->
-The fixed para-os rules, the same in every vault. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` holds only what is true of that vault, and **wins wherever the two differ**, except over what the kit sets up: its opening lines (title, `**Type:**`, `**Flavor:**`, `**Modules:**`), the roster's link to each person's `<firstname-lastname>.md` card, and the scripts and hooks the kit installs stay as shipped, changed only in the kit, through the steward.
+The fixed para-os rules, the same in every vault. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` holds only what is true of that vault, and **wins wherever it differs from this file or an add-on's**, except over what the kit sets up, which changes only in the kit: the shape of its opening lines (title, `**Type:**`, `**Flavor:**`, `**Modules:**`), the roster's card links, and the kit's hooks and scripts.
 
 **A rule is written once.** The vault's `CLAUDE.md` repeats nothing from this file, a rule file or a skill.
 
@@ -82,7 +82,7 @@ This vault is the memory: never the agent's built-in memory, a `memory/` folder 
 
 A script the agent writes lives in `resources/scripts/` (its `README.md` names the state buckets); credentials, caches and bulk data live under `~/.paraos/`, never in a synced folder.
 
-**A failing integration is repaired or reported, never replaced**: two scripts for one source is a defect, and one for a source no integration covers is first proposed as that gap.
+**A failing integration is repaired or reported, never edited or replaced**: two scripts for one source is a defect, and one for a source no integration covers is first proposed as that gap.
 
 ## Do not add
 

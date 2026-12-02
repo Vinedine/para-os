@@ -1,6 +1,6 @@
 # para-os real-estate flavor
 
-The fixed rules of the real-estate flavor, the same in every vault that declares it. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` **wins wherever the two differ**: a stage table it writes under the same heading replaces the one below.
+The fixed rules of the real-estate flavor, the same in every vault that declares it. `/para-upgrade` replaces this file whole: never edit it. A stage table the vault's own `CLAUDE.md` writes under the same heading replaces the one below.
 
 ## Property lifecycle
 
