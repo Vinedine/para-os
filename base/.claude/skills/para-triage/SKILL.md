@@ -57,7 +57,7 @@ Print the manifest per [para-shared/asking.md](../para-shared/asking.md), its co
 
 **On `preview`, `apply`, `table`, or with no interactive operator**, build the table `| # | Source item | Action | Why | Destination |` after the manifest, gated on "Reply **go** to execute, or tell me what to change." Its `Action` column holds only [the table path's actions](references/approval.md#the-table-path): an entity to create is **Leave in triage**, its Why naming it. Follow-on edits and any draft go under the table in full. `preview` stops at the table; `apply` skips the gate.
 
-**An answer that differs from its recommendation gets one more question** after the last round, with an operator present: why, the likeliest reasons as options and a Skip that records nothing. The reason goes to `record` as that row's `why`; one that states a standing rule (never an action for this sender) is offered as the [exclusion](references/unattended.md#the-interactive-side) or `CLAUDE.md` line it implies, written only on a yes.
+**An answer whose action differs from the recommended one gets one more question** after the last round, on the item-by-item path: why, the likeliest reasons as options and a No reason that records nothing and is not re-asked. A deferral is not asked, a group gets one question whose reason goes on each of its items, and none of these count in the manifest. The reason goes to `record` as that row's `why`; one that states a standing rule (never an action for this sender) is offered as the [exclusion](references/unattended.md#the-interactive-side) or `CLAUDE.md` line it implies, written only on a yes, and a sender declined here is not offered again in the run.
 
 ### Steps 7 and 8: Execute
 

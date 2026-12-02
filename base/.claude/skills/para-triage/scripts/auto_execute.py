@@ -61,8 +61,8 @@ the last interactive decision, each proposed item as `unchanged`, `changed` or `
 skips the vault), and `offers`: each `Delete` or `Dismiss` action whose last 50 interactive
 decisions in the vault were at least 95% the recommendation unchanged, not yet switched on;
 the ledger holds no destination, so `File it` is switched on by the operator, never offered. `record` appends the interactive path's decisions, `{"item", "recommended",
-"chosen"}` plus a fetched thread's `from` and `mailbox`, which `--scan` fills for a staged
-note from its `From` line, and the operator's `why` where `chosen` differs, and moves into `proposals/decided/` (`closed`) every proposal
+"chosen"}` plus the operator's `why` where `chosen` differs, and a fetched thread's `from`
+and `mailbox`, which `--scan` fills for a staged note from its `From` line, and moves into `proposals/decided/` (`closed`) every proposal
 `triage_proposals` shows nothing waits on.
 
 Both return `exclusion_offers`, `status` for the unattended decisions since the last
@@ -254,7 +254,7 @@ def sender(row, entry=None):
     return found if "@" in found["from"] and found["mailbox"] else {}
 
 
-def why(row):
+def operator_why(row):
     """The operator's reason, stripped, on a row whose `chosen` is not its `recommended`."""
     text = str(row.get("why") or "").strip()
     return {"why": text} if text and row["chosen"] != row["recommended"] else {}
@@ -557,7 +557,7 @@ def record(args):
     loose = {e["name"]: e for e in load_json(args.scan)["items"]["loose"]} if args.scan else {}
     added = [{"date": today, "item": r["item"], "recommended": r["recommended"],
               "chosen": r["chosen"], "path": "interactive", **sender(r, loose.get(r["item"])),
-              **why(r)}
+              **operator_why(r)}
              for r in rows]
     state.append(added)
     found, closed = triage_proposals(state.proposals, state.vault), []
