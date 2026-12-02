@@ -397,6 +397,17 @@ class Executor(unittest.TestCase):
         line = auto_execute.State(self.home, "north").decisions()[-1]
         self.assertEqual((line["from"], line["mailbox"]), ("news@club.example", "box@example.org"))
 
+    def test_record_keeps_the_operators_why_only_on_a_changed_decision(self):
+        self.record([
+            {"item": "a.md", "recommended": "Add action", "chosen": "Dismiss (noise)",
+             "why": "  club mail never needs an action "},
+            {"item": "b.md", "recommended": "File it", "chosen": "File it", "why": "fine"},
+            {"item": "c.md", "recommended": "File it", "chosen": "Leave in triage", "why": " "},
+            {"item": "d.md", "recommended": "File it", "chosen": "Leave in triage"}])
+        lines = {ln["item"]: ln for ln in auto_execute.State(self.home, "north").decisions()}
+        self.assertEqual(lines["a.md"]["why"], "club mail never needs an action")
+        self.assertEqual([i for i in "bcd" if "why" in lines[f"{i}.md"]], [])
+
     def test_a_group_domain_on_every_mailbox_holds_its_subdomains(self):
         write(self.home, "triage-exclusions.json", json.dumps(
             {"*": [{"group": "Clubs", "any": [{"domain": "club.example"}], "reason": "r"}]}))
