@@ -17,19 +17,21 @@ measures against), never from its working tree. Run again, an install changes no
   settings        In `.claude/settings.json`, each event of `pipeline/hooks.json` holds the
                   shipped group once: any hook naming `resources/scripts/activity.py` is
                   dropped and the shipped group appended. Only the `hooks` value is rewritten,
-                  at the file's own indent; every other byte stays.
+                  at the file's own indent, and only where it changes; every other byte stays.
   scripts README  A row for `activity.py` in the table of `resources/scripts/README.md` whose
                   header opens on `File`, where the vault keeps one: `readme` says which.
   proof           The wired command, run through each of sh, pwsh and powershell found here
                   against a temporary copy of the script with one synthetic event, must write
-                  one ledger line.
+                  one ledger line in every one.
+  elsewhere       The vault's `.claude/settings.local.json` and the person's own settings,
+                  where either holds an activity hook, which records every event a second time.
 
 `--check` writes nothing and lists `drift`: `declaration` (the module line or the import
-missing), `file` (missing, or not the ref's bytes), `not-wired` (an event without the shipped
-group) and `other-command` (an activity hook that is not the shipped one).
+missing), `file` (missing, or not the ref's bytes), `not-wired` (an event with no activity
+hook), `other-command` (activity hooks other than the shipped group alone) and `elsewhere`.
 
-One JSON document on stdout. Exit codes: 0 installed, or no drift; 1 drift, or a proof in
-which no shell recorded; 2 the shared library is missing; 3 not a vault, or a CLAUDE.md with
+One JSON document on stdout. Exit codes: 0 installed, or no drift; 1 drift, or a shell in
+which the proof recorded nothing; 2 the shared library is missing; 3 not a vault, or a CLAUDE.md with
 no `**Type:**` line or no core import; 4 the clone or the ref cannot be read, or the ref ships
 no activity module; 5 `.claude/settings.json` is not a JSON object.
 """
@@ -174,9 +176,11 @@ def wire(text, shipped):
     line = text[text.rfind("\n", 0, found[0][1]) + 1:] if found else ""
     unit = re.match(r"[ \t]*", line).group(0) or "  "
     hooks = data.get("hooks") if isinstance(data.get("hooks"), dict) else {}
+    at = next((m for m in found if m[0] == "hooks"), None)
+    if at and merged(hooks, shipped) == hooks:
+        return text
     value = json.dumps(merged(hooks, shipped), indent=unit, ensure_ascii=False)
     value = value.replace("\n", nl + unit)
-    at = next((m for m in found if m[0] == "hooks"), None)
     if at:
         return text[:at[1]] + value + text[at[2]:]
     if found:
@@ -216,20 +220,36 @@ def prove(command, script):
     for shell in SHELLS:
         if not shutil.which(shell[0]):
             continue
-        with tempfile.TemporaryDirectory(prefix="activity proof ") as tmp:
-            root = Path(tmp)
-            (root / SCRIPT).parent.mkdir(parents=True)
-            (root / SCRIPT).write_bytes(script)
-            try:
-                subprocess.run(shell + [command.replace("${CLAUDE_PROJECT_DIR}", str(root))],
-                               input=json.dumps({"hook_event_name": "SessionStart",
-                                                 "session_id": "installer-proof"}),
-                               capture_output=True, text=True, timeout=120)
-            except (OSError, subprocess.SubprocessError):
-                pass
-            logs = list((root / "resources" / "logs" / "sessions").glob("*.jsonl"))
-            lines = logs[0].read_text(encoding="utf-8").splitlines() if len(logs) == 1 else []
-            out.append({"shell": shell[0], "recorded": len(lines) == 1})
+        root = Path(tempfile.mkdtemp(prefix="activity proof "))
+        (root / SCRIPT).parent.mkdir(parents=True)
+        (root / SCRIPT).write_bytes(script)
+        try:
+            subprocess.run(shell + [command.replace("${CLAUDE_PROJECT_DIR}", str(root))],
+                           input=json.dumps({"hook_event_name": "SessionStart",
+                                             "session_id": "installer-proof"}),
+                           capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        logs = list((root / "resources" / "logs" / "sessions").glob("*.jsonl"))
+        lines = logs[0].read_text(encoding="utf-8").splitlines() if len(logs) == 1 else []
+        out.append({"shell": shell[0], "recorded": len(lines) == 1})
+        shutil.rmtree(root, ignore_errors=True)   # a timed-out child may still hold the ledger
+    return out
+
+
+def elsewhere(vault):
+    """The settings files besides the vault's own that hold an activity hook, which would
+    record every event a second time: its `settings.local.json` and the person's own."""
+    out = []
+    for path in (vault / ".claude" / "settings.local.json", Path.home() / ".claude" / "settings.json"):
+        try:
+            data = json.loads(read(path).lstrip("﻿"))
+        except (OSError, ValueError):
+            continue
+        hooks = data.get("hooks") if isinstance(data, dict) else None
+        if isinstance(hooks, dict) and any(is_activity(h) for e in hooks for g in groups_of(
+                hooks, e) for h in g.get("hooks") or []):
+            out.append(str(path))
     return out
 
 
@@ -245,14 +265,13 @@ def drift(vault, claude, masters, hooks, shipped):
             out.append({"kind": "file", "path": rel,
                         "state": "differs" if path.is_file() else "missing"})
     for event, groups in shipped.items():
-        if wired(hooks, event, groups[0]):
-            continue
-        other = [h for g in groups_of(hooks, event) for h in g.get("hooks") or []
-                 if is_activity(h) and h not in groups[0]["hooks"]]
-        out += [{"kind": "other-command", "event": event,
-                 "command": " ".join([h.get("command", "")] + list(h.get("args") or []))}
-                for h in other] or [{"kind": "not-wired", "event": event}]
-    return out
+        if not wired(hooks, event, groups[0]):
+            mine = [" ".join([str(h.get("command", ""))] + [str(a) for a in h.get("args") or []])
+                    for g in groups_of(hooks, event) for h in g.get("hooks") or []
+                    if is_activity(h)]
+            out.append({"kind": "other-command", "event": event, "commands": mine}
+                       if mine else {"kind": "not-wired", "event": event})
+    return out + [{"kind": "elsewhere", "path": p} for p in elsewhere(vault)]
 
 
 def main(argv=None):
@@ -288,15 +307,15 @@ def main(argv=None):
         emit({"error": f"{SETTINGS} is not a JSON object"})
         return 5
     report = {"vault": str(vault), "commit": commit}
+    new_claude = declared(claude)
+    if new_claude is None:
+        emit(dict(report, error="CLAUDE.md has no **Type:** line or no core import"))
+        return 3
     if args.check:
         report["drift"] = drift(vault, claude, masters, hooks, shipped)
         emit(report, indent=2)
         return 1 if report["drift"] else 0
 
-    new_claude = declared(claude)
-    if new_claude is None:
-        emit(dict(report, error="CLAUDE.md has no **Type:** line or no core import"))
-        return 3
     changed = []
     writes = [("CLAUDE.md", claude, new_claude),
               (SETTINGS, raw_settings, bom + wire(text, shipped))]
@@ -320,9 +339,10 @@ def main(argv=None):
             path.write_bytes(data)
             changed.append(rel)
     command = shipped["SessionStart"][0]["hooks"][0]["command"]
-    report.update(changed=changed, proof=prove(command, masters[SCRIPT]))
+    report.update(changed=changed, proof=prove(command, masters[SCRIPT]),
+                  elsewhere=elsewhere(vault))
     emit(report, indent=2)
-    return 0 if any(p["recorded"] for p in report["proof"]) else 1
+    return 0 if report["proof"] and all(p["recorded"] for p in report["proof"]) else 1
 
 
 if __name__ == "__main__":

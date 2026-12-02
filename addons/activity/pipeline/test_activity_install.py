@@ -62,10 +62,12 @@ class InstallCase(unittest.TestCase):
                 (root / rel).write_bytes(text.replace("\n", newline).encode("utf-8"))
         return root
 
-    def run_installer(self, root, *extra):
+    def run_installer(self, root, *extra, commit="HEAD"):
+        home = self.tmp / "home"   # the person's own settings are read, never the real ones
         done = subprocess.run([sys.executable, str(INSTALLER), "--vault", str(root),
-                               "--clone", str(self.clone), "--commit", "HEAD", *extra],
-                              capture_output=True, text=True, timeout=300)
+                               "--clone", str(self.clone), "--commit", commit, *extra],
+                              capture_output=True, text=True, timeout=300,
+                              env=dict(os.environ, HOME=str(home), USERPROFILE=str(home)))
         return done.returncode, json.loads(done.stdout)
 
     @staticmethod
@@ -118,11 +120,16 @@ class InstallCase(unittest.TestCase):
             fh.write("# edited\n")
         claude = self.text(root, "CLAUDE.md").replace("@.claude/para-os/activity.md\n", "")
         (root / "CLAUDE.md").write_text(claude, encoding="utf-8")
+        local = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command":
+                 'python3 "$CLAUDE_PROJECT_DIR/resources/scripts/activity.py"'}]}]}}
+        (root / ".claude/settings.local.json").write_text(json.dumps(local), encoding="utf-8")
         code, out = self.run_installer(root, "--check")
         self.assertEqual(code, 1)
-        self.assertEqual(sorted((d["kind"], d.get("event") or d.get("path")) for d in out["drift"]),
-                         [("declaration", "CLAUDE.md"), ("file", installer.SCRIPT),
-                          ("not-wired", "SessionEnd"), ("other-command", "PostToolUse")])
+        self.assertEqual(sorted((d["kind"], d.get("event") or Path(d["path"]).name)
+                                for d in out["drift"]),
+                         [("declaration", "CLAUDE.md"), ("elsewhere", "settings.local.json"),
+                          ("file", "activity.py"), ("not-wired", "SessionEnd"),
+                          ("other-command", "PostToolUse")])
 
     def test_two_vaults_get_byte_identical_hooks_blocks(self):
         bare = self.vault(settings=None, readme=None)
@@ -152,10 +159,21 @@ class InstallCase(unittest.TestCase):
 
     def test_no_vault_or_no_readable_ref_exits_before_writing(self):
         self.assertEqual(self.run_installer(self.tmp / "para-os")[0], 3)
-        done = subprocess.run([sys.executable, str(INSTALLER), "--vault", str(self.vault()),
-                               "--clone", str(self.clone), "--commit", "no-such-ref"],
-                              capture_output=True, text=True, timeout=300)
-        self.assertEqual(done.returncode, 4)
+        self.assertEqual(self.run_installer(self.vault(), commit="no-such-ref")[0], 4)
+
+    def test_settings_already_wired_keep_their_bytes(self):
+        guard = '{\n  "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "g"}]}]}\n}\n'
+        root = self.vault(settings=guard)
+        self.run_installer(root)
+        wired = self.text(root, ".claude/settings.json").replace("\r\n", "\n")
+        compact = json.loads(wired)
+        compact["hooks"]["PreToolUse"] = [{"hooks": [{"type": "command", "command": "g"}]}]
+        (root / ".claude/settings.json").write_text(
+            '{"hooks": ' + json.dumps(compact["hooks"]) + "}\n", encoding="utf-8")
+        before = (root / ".claude/settings.json").read_bytes()
+        code, out = self.run_installer(root)
+        self.assertEqual((code, ".claude/settings.json" in out["changed"]), (0, False))
+        self.assertEqual((root / ".claude/settings.json").read_bytes(), before)
 
     def test_a_vault_it_cannot_declare_in_or_whose_settings_do_not_parse_is_left_alone(self):
         for claude, settings, want in ((CLAUDE.replace("**Type:** test-vault\n", ""), SETTINGS, 3),
