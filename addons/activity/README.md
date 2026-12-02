@@ -31,13 +31,18 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
 
 ## Setup
 
-1. Add `**Modules:** activity` under the `**Type:**` line of the vault's `CLAUDE.md`, comma-separated where the vault already declares one. Copy `para-os/activity.md` to the vault's `.claude/para-os/` and add `@.claude/para-os/activity.md` under the core's import line. Copy `pipeline/activity.py` into the vault at `resources/scripts/`. The vault root is derived from the script's own path, so there is nothing to configure and no machine-specific path in a file that syncs.
+1. Run the installer from the para-os clone, at the commit `/para-upgrade` measures the vault against (its scan's `clone.commit`; `origin/stable` when left out):
 
-2. Merge [`pipeline/hooks.json`](pipeline/hooks.json) into the vault's `.claude/settings.json` unchanged. Its one command runs in `sh`, Git Bash and PowerShell alike and tries `py -3`, then `python3`: the first that starts takes the event, and the other finds nothing left to read.
+   ```bash
+   # Windows: py -3
+   python3 <clone>/addons/activity/pipeline/activity_install.py --vault <vault> --commit <commit>
+   ```
 
-3. Each person accepts the **workspace trust prompt** once, the first time they open the folder. Project hooks do not run before that. It is stored per folder per machine, so it is a first-open step, not a recurring one. Say so in the walkthrough or it reads as a security warning about your own vault.
+   It adds the module to the vault's `CLAUDE.md`, copies `para-os/activity.md` and `activity.py`, merges [`pipeline/hooks.json`](pipeline/hooks.json) into `.claude/settings.json`, adds a row to the scripts README's file table where the vault keeps one, and proves the hook records through every shell it finds. The hooks' one command runs in `sh`, Git Bash and PowerShell alike and tries `py -3`, then `python3`: the first that starts takes the event, and the other finds nothing left to read. Run again, the installer changes nothing; with `--check` it lists what an installed vault has drifted from, and writes nothing.
 
-4. Verify before trusting it: open a session, ask one thing, then look for a file in `resources/logs/sessions/`. No file means the hook did not fire, which is nearly always step 3.
+2. Each person accepts the **workspace trust prompt** once, the first time they open the folder. Project hooks do not run before that. It is stored per folder per machine, so it is a first-open step, not a recurring one. Say so in the walkthrough or it reads as a security warning about your own vault.
+
+3. Verify before trusting it: open a session, ask one thing, then look for a file in `resources/logs/sessions/`. No file means the hook did not fire, which is nearly always step 2.
 
 ## Configuration
 
