@@ -74,7 +74,7 @@ class Pieces(unittest.TestCase):
                           "Work on this action in the b vault: Top"])
 
     def test_an_event_matching_a_meeting_shows_once_and_a_broken_one_is_counted(self):
-        scan = {"meetings": [{"date": "2026-03-10", "start": "09:00", "end": None, "title": "Stand  up", "vault": "a"}]}
+        scan = {"meetings": [{"date": "2026-03-10", "start": "09:00", "end": None, "title": "[Stand  up](n.md)", "vault": "a"}]}
         fetched = [{"date": "2026-03-10", "start": "09:00", "title": "stand up", "source": "cal"},
                    {"date": "2026-03-11", "title": "**Review**", "recurring": True},
                    {"date": "soon", "title": "x"}, {"date": "2026-03-11"}, "junk"]

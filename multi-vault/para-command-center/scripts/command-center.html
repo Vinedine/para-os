@@ -324,6 +324,7 @@ const sev = (s) => SEV[s] || 'ok';
 const dayFmt = (d) => d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'});
 const asDay = (s) => new Date(s + 'T00:00:00Z');
 const make = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const cutText = (s, n) => (s && s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s || '');
 // a task's prompt for a new Claude Code session, copied: the artifact viewer refuses a link that would open one
 const ICON_COPY = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>';
 const ICON_DONE = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"/></svg>';
@@ -367,7 +368,8 @@ dash.draw('today-events', (ul) => {
   for (const e of rows) {
     const li = make('li');
     li.append(make('span', 'cc-when', e.end ? e.start + '-' + e.end : e.start));
-    const t = make('span', null, e.title); t.append(make('span', 'cc-chip', e.source)); li.append(t); ul.append(li);
+    const t = make('span', null, cutText(e.title, 90)); t.append(make('span', 'cc-chip', e.source)); li.append(t); ul.append(li);
+    if (e.title.length > 90) li.title = e.title;
   }
   if (!rows.length) ul.append(make('li', 'cc-note', 'No meetings today'));
 });
@@ -394,14 +396,14 @@ dash.draw('week', (box) => {
   const SHOWN = ['today', 'week', 'next2'];
   const byDay = new Map();
   const add = (date, item) => { if (!byDay.has(date)) byDay.set(date, []); byDay.get(date).push(item); };
-  for (const e of a.data) if (SHOWN.includes(e.band)) add(e.date, {kind: 'event', sort: e.start || '99', time: e.start, text: e.title, tags: [e.source], also: []});
+  for (const e of a.data) if (SHOWN.includes(e.band)) add(e.date, {kind: 'event', sort: e.start || '99', time: e.start, text: e.title, tags: [e.source], also: [], prompts: []});
   // an action that names a meeting of the same day, by its title or its start time, is that meeting: it is shown once
   for (const x of t.data) {
     if (!SHOWN.includes(x.band)) continue;
     const low = String(x.text).toLowerCase();
     const same = (byDay.get(x.date) || []).find((it) => it.kind === 'event' && it.text && (low.includes(String(it.text).toLowerCase()) || (it.time && String(x.text).includes(it.time))));
-    if (same) { if (!same.tags.includes(x.vault)) same.tags.push(x.vault); same.also.push(x.text); }
-    else add(x.date, {kind: 'task', sort: '98', time: '', text: x.text, tags: [x.vault], also: [], prompt: x.prompt});
+    if (same) { if (!same.tags.includes(x.vault)) same.tags.push(x.vault); same.also.push(x.text); same.prompts.push(x.prompt); }
+    else add(x.date, {kind: 'task', sort: '98', time: '', text: x.text, tags: [x.vault], also: [], prompts: [x.prompt]});
   }
   // three weeks of seven days, Monday first, every day drawn even when nothing is on it
   const today = asDay(META.today), start = new Date(today);
@@ -415,10 +417,10 @@ dash.draw('week', (box) => {
       const p = make('p', it.kind === 'task' ? 'cc-task' : null);
       if (it.time) p.append(make('span', 'cc-time', it.time));
       // a long title is cut so the days fit the window, the whole of it on hover
-      const full = String(it.text), short = full.length > 90 ? full.slice(0, 89).trimEnd() + '…' : full;
+      const full = String(it.text), short = cutText(full, 90);
       p.append(document.createTextNode(short));
       for (const tag of it.tags) if (tag) p.append(make('span', 'cc-chip', tag));
-      if (it.prompt) p.append(copyButton(it.prompt));
+      for (const prompt of it.prompts) if (prompt) p.append(copyButton(prompt));
       const tip = [full === short ? '' : full, ...it.also].filter(Boolean);
       if (tip.length) p.title = tip.join('\n');
       day.append(p);
@@ -430,7 +432,6 @@ dash.draw('week', (box) => {
 // the Vaults tab: one vault the operator keeps at a time, holding what its own dashboard shows
 let vaultPick = null;
 const dayDiff = (a, b) => Math.round((asDay(a) - asDay(b)) / 864e5);
-const cutText = (s, n) => (s && s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s || '');
 const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || rank(a) - rank(b);
 const vaultCounts = (v) => {
   const open = v.tasks.filter((t) => !t.waiting);
