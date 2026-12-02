@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -958,6 +959,38 @@ class TestEndToEnd(unittest.TestCase):
             line = lines[0]
             self.assertEqual(line["event"], "UserPromptSubmit")
             self.assertEqual(line["prompt"], "file the invoice")
+
+
+class TestShippedHooks(unittest.TestCase):
+    """hooks.json is the one block every vault wires, so its command records once through
+    each shell a hook can run in: sh on macOS and Linux, Git Bash or PowerShell on Windows."""
+
+    SHELLS = (["sh", "-c"], ["pwsh", "-NoProfile", "-Command"],
+              ["powershell", "-NoProfile", "-Command"])
+
+    def test_every_event_runs_the_same_command(self):
+        block = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        commands = {h["command"] for groups in block.values() for g in groups for h in g["hooks"]}
+        self.assertEqual(len(block), 7)
+        self.assertEqual(len(commands), 1)
+
+    def test_each_shell_here_records_the_event_once(self):
+        block = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        command = block["UserPromptSubmit"][0]["hooks"][0]["command"]
+        if not (shutil.which("py") or shutil.which("python3")):
+            self.skipTest("neither py nor python3 is on PATH")
+        shells = [s for s in self.SHELLS if shutil.which(s[0])]
+        self.assertTrue(shells)
+        for shell in shells:
+            with self.subTest(shell=shell[0]), tempfile.TemporaryDirectory(prefix="a vault ") as tmp:
+                root, _ = scaffold_vault(tmp)
+                done = subprocess.run(
+                    shell + [command.replace("${CLAUDE_PROJECT_DIR}", str(root))],
+                    input=json.dumps({"hook_event_name": "UserPromptSubmit",
+                                      "session_id": "abcdef1234", "prompt": "hi"}),
+                    capture_output=True, text=True, timeout=120)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual([r["event"] for r in session_lines(root)], ["UserPromptSubmit"])
 
 
 if __name__ == "__main__":
