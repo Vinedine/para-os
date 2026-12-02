@@ -25,7 +25,7 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
 
 ## Prerequisites
 
-- **Python 3.9+**, no packages. Examples below use `py` (Windows); `python3` works in its place.
+- **Python 3.9+**, no packages, as `py` or `python3`.
 - **Claude Code**, terminal or the Desktop app's Code tab. Both read the same project settings, and hooks fire in both.
 - **The people using the vault know it is on.** Not a technical prerequisite. See [What to tell people](#what-to-tell-people).
 
@@ -33,25 +33,7 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
 
 1. Add `**Modules:** activity` under the `**Type:**` line of the vault's `CLAUDE.md`, comma-separated where the vault already declares one. Copy `para-os/activity.md` to the vault's `.claude/para-os/` and add `@.claude/para-os/activity.md` under the core's import line. Copy `pipeline/activity.py` into the vault at `resources/scripts/`. The vault root is derived from the script's own path, so there is nothing to configure and no machine-specific path in a file that syncs.
 
-2. Wire the hooks in the vault's `.claude/settings.json`, the program in `command` and the script in `args`, so that no shell runs between them: on Windows without Git Bash a shell command runs in PowerShell, which reads `$CLAUDE_PROJECT_DIR` as empty and records nothing.
-
-   ```json
-   {
-     "hooks": {
-       "SessionStart":        [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }],
-       "UserPromptSubmit":    [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }],
-       "UserPromptExpansion": [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }],
-       "PostToolUse":         [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }],
-       "PostToolUseFailure":  [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }],
-       "PermissionDenied":    [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }],
-       "SessionEnd":          [{ "hooks": [{ "type": "command", "command": "py", "args": ["${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"] }] }]
-     }
-   }
-   ```
-
-   **Not a bare relative path.** A hook inherits the session's working directory, which moves whenever a Bash call `cd`s into a subfolder, and from then on a relative path finds no script. Nothing surfaces it: the ledger stops, and reads as an idle session. `${CLAUDE_PROJECT_DIR}` is the vault root.
-
-   One command serves one platform. A mixed Windows and macOS team needs `py` on one and `python3` on the other, and settings.json has no branch for that: pick the majority platform and install the minority's copy at user level.
+2. Merge [`pipeline/hooks.json`](pipeline/hooks.json) into the vault's `.claude/settings.json` unchanged. Its one command runs in `sh`, Git Bash and PowerShell alike and tries `py`, then `python3`: the first that starts takes the event, and the other finds nothing left to read.
 
 3. Each person accepts the **workspace trust prompt** once, the first time they open the folder. Project hooks do not run before that. It is stored per folder per machine, so it is a first-open step, not a recurring one. Say so in the walkthrough or it reads as a security warning about your own vault.
 

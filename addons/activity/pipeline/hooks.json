@@ -1,0 +1,74 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
