@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
@@ -45,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
@@ -55,7 +55,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
+            "command": "py -3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; python3 \"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py\"; exit 0"
           }
         ]
       }
