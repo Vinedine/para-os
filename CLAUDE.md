@@ -45,6 +45,10 @@ para-os is a kit, not an app. What a vault receives is `base/`, copied whole at 
 | `RELEASES.md` | The same revisions for people: what changes, and whether to do anything |
 | `changelog.d/` | One fragment per pull request, folded into both by `/release` |
 
+**Every vault is set up the same way.** The kit ships one way to set up each thing, installed by
+script where it can and checked for drift; a vault that needs something different gets a kit
+option every vault can take, never a local variant.
+
 ## Before every commit
 
 ```bash
@@ -52,10 +56,7 @@ python3 tools/check.py --no-vendor   # what CI runs; `py -3` on Windows
 python3 tools/check.py               # before a release: also runs `claude plugin validate`
 ```
 
-Both must pass. CI runs the first on Ubuntu, macOS and Windows under Python 3.12, and on Ubuntu
-under 3.9 and 3.14, on every push to `main`, `stable` or a `feat/` branch and on every pull
-request. A second job fails when coverage drops below its floor, and a third runs `actionlint`
-over `.github/workflows/`. `main` merges nothing until all seven pass.
+Both must pass, and `main` merges nothing until every check `.github/rulesets/main.json` requires passes.
 
 What the checks enforce, and why each is machinery rather than prose, is the docstring of
 `tools/check.py`: dashes, dates, never-ship terms, word caps, the skill and rule-file contracts,

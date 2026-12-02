@@ -1,9 +1,9 @@
 # para-os core
 
 <!-- para-os-template: 2026.11.02 -->
-The fixed para-os rules, the same in every vault. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` holds only what is true of that vault, and **wins wherever the two differ**. The lines that open it (title, `**Type:**`, `**Flavor:**`, `**Modules:**`) are machine-read: keep them.
+The fixed para-os rules, the same in every vault. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` holds only what is true of that vault, and **wins wherever it differs from this file or an add-on's**, except over what the kit sets up, which changes only in the kit: the shape of its opening lines (title, `**Type:**`, `**Flavor:**`, `**Modules:**`), the roster's card links, and the kit's hooks and scripts.
 
-**A rule is written once.** The vault's `CLAUDE.md` repeats nothing from this file, a rule file or a skill: it holds what the vault adds and where it departs. Check before adding a line there.
+**A rule is written once.** The vault's `CLAUDE.md` repeats nothing from this file, a rule file or a skill.
 
 ## PARA layout
 
@@ -41,7 +41,7 @@ A row the vault's `CLAUDE.md` writes under the same heading replaces the row of 
 
 An action goes in the `actions.md` of the project or area it belongs to; one about a person in their contact file under `## Next actions`, as far as the `areas/network/` row allows, else with the entity it serves; work tied to no single entity in the area the vault names for it, and a dated go/no-go on an idea there too, linking the idea. There is no root `actions.md`.
 
-How an action is written (what is actionable, how many a file holds, the markers) is in `.claude/rules/writing-actions.md`, which loads when an `actions.md` or a contact card is opened; read it explicitly before writing an action anywhere else.
+How an action is written is in `.claude/rules/writing-actions.md`, which loads with an `actions.md` or a contact card; read it explicitly before writing an action anywhere else.
 
 ### The content frontier
 
@@ -66,7 +66,7 @@ A mailbox or calendar read through a connector is read-only: surface and draft, 
 
 ## Who is working
 
-The operator is the person in the session. Where the vault's `CLAUDE.md` has a `## Who writes this vault` table, their row gives their role: the keeper decides for the vault, a member works in their own areas, the steward keeps the conventions. The table says who owns what; the operator's row is the one whose contact card `~/.paraos/operator.json` names.
+The operator is the person in the session. Where the vault's `CLAUDE.md` has a `## Who writes this vault` table, their row gives their role: the keeper decides for the vault, a member works in their own areas, the steward keeps the conventions. The table says who owns what; the operator's row is the one whose card `~/.paraos/operator.json` names.
 
 Two people saving one file at once is the one real failure of a shared vault, and it is silent: say so before editing a file in someone else's area. A vault several people sync holds no `.git` folder; its history is the sync service's version history plus the vault's mirror.
 
@@ -82,7 +82,7 @@ This vault is the memory: never the agent's built-in memory, a `memory/` folder 
 
 A script the agent writes lives in `resources/scripts/` (its `README.md` names the state buckets); credentials, caches and bulk data live under `~/.paraos/`, never in a synced folder.
 
-**A failing integration is repaired or reported, never replaced**: two scripts for one source is a defect, and one for a source no integration covers is first proposed as that gap.
+**A failing integration is repaired or reported, never edited or replaced**: two scripts for one source is a defect, and one for a source no integration covers is first proposed as that gap.
 
 ## Do not add
 

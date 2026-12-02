@@ -1,6 +1,6 @@
 # para-os activity module
 
-The fixed rules of the activity module, the same in every vault that declares it. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` **wins wherever the two differ**.
+The fixed rules of the activity module, the same in every vault that declares it. `/para-upgrade` replaces this file whole: never edit it.
 
 ## Activity ledger
 
