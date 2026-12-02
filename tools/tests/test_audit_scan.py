@@ -158,15 +158,15 @@ class CloneCase(unittest.TestCase):
         return self.entry_at(self.work, name, **extra)
 
     @classmethod
-    def audit_at(cls, work, name, ref=None, **extra):
+    def audit_at(cls, work, name, ref=None, me=None, **extra):
         block, code, kit = open_clone(cls.clone, ref)
         assert not code, block
         developing = master_template(kit.clone, block["ref"], worktree=True)["marker"]
         return audit_scan.audit_vault(cls.entry_at(work, name, **extra), kit, block["ref"],
-                                      developing if developing > kit.master else None)
+                                      developing if developing > kit.master else None, me)
 
-    def audit(self, name="v", ref=None, **extra):
-        return self.audit_at(self.work, name, ref, **extra)
+    def audit(self, name="v", ref=None, me=None, **extra):
+        return self.audit_at(self.work, name, ref, me, **extra)
 
     def findings(self, row, check):
         return [f for f in row["findings"] if f["check"] == check]
@@ -311,13 +311,13 @@ class RevisionCase(CloneCase):
 # ================================================================ type and declarations
 
 class DeclarationCase(CloneCase):
-    def row(self, roster_rows=None, **vault):
+    def row(self, roster_rows=None, me=None, **vault):
         root = build_vault(self.work / "v", **vault)
         if roster_rows is not None:
             with (root / "CLAUDE.md").open("a", encoding="utf-8") as f:
                 f.write("\n## Who writes this vault\n\n| Person | Role | Lane |\n|---|---|---|\n"
                         + "".join(f"| {p} | {r} | - |\n" for p, r in roster_rows))
-        return self.audit()
+        return self.audit(me=me)
 
     def test_the_type_is_the_vault_s_own_label_never_judged(self):
         self.assertEqual(self.row(type_line="**Type:** personal-vault")["findings"], [])
@@ -342,6 +342,26 @@ class DeclarationCase(CloneCase):
     def test_a_roster_with_every_role_set_is_clean(self):
         row = self.row(roster_rows=[("Ada", "keeper"), ("Bram", "steward")])
         self.assertEqual(self.findings(row, "declarations"), [])
+
+    def roster_linking(self, card, me="bram-claes", person="Bram Claes"):
+        return self.findings(self.row(roster_rows=[
+            ("Ada", "keeper"), (f"[{person}](areas/network/{card}.md)", "steward")], me=me),
+            "declarations")
+
+    def test_the_operator_named_under_another_card_is_a_finding(self):
+        found = self.roster_linking("bram-claes-private")
+        self.assertEqual(len(found), 1)
+        self.assertIn("`bram-claes-private`", found[0]["detail"])
+        self.assertIn("`bram-claes.md`", found[0]["fix"])
+        self.assertEqual(found[0]["route"], "operator")
+
+    def test_an_accented_name_folds_to_the_operator_s_card(self):
+        found = self.roster_linking("zoe-claes-private", me="zoe-claes", person="Zoë Claes")
+        self.assertEqual(len(found), 1)
+
+    def test_the_operator_linked_by_their_card_or_unknown_is_no_finding(self):
+        self.assertEqual(self.roster_linking("bram-claes"), [])
+        self.assertEqual(self.roster_linking("bram-claes-private", me=None), [])
 
     def test_an_unknown_add_on_name_is_a_finding_and_a_known_one_is_not(self):
         row = self.row(extra_header="**Modules:** sales, nonesuch\n",

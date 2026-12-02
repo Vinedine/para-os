@@ -102,14 +102,14 @@ def open_kit(paraos_home=None):
         return None, None, None
 
 
-def kit_signal(entry, kit, ref, in_development):
+def kit_signal(entry, kit, ref, in_development, me=None):
     """audit_scan.py's check as one health signal: the findings count, how many of them
     /para-upgrade applies, and the revision verdict. Unknown where it does not judge."""
     if kit is None:
         return {"level": "unknown", "verdict": None, "findings": None, "upgrade": None,
                 "behind": None}
     try:
-        row = audit_scan.audit_vault(entry, kit, ref, in_development)
+        row = audit_scan.audit_vault(entry, kit, ref, in_development, me)
     except Exception:  # noqa: BLE001
         return {"level": "unknown", "verdict": None, "findings": None, "upgrade": None,
                 "behind": None}
@@ -139,12 +139,12 @@ def deep_clean_audit(vault, paraos_home=None):
             "findings": data.get("findings") if isinstance(data.get("findings"), dict) else {}}
 
 
-def vault_row(entry, report, home, role, shown, kit=None):
+def vault_row(entry, report, home, role, shown, kit=None, me=None):
     t = report["totals"]
     name, machine = entry["name"], entry.get("machine") or None
     return {"name": name, "role": role, "treatment": shown, "machine": machine, "open": t["open"],
             "overdue": t["overdue"], "triage": len(report["triage"]),
-            "health": report["health"], "kit": kit_signal(entry, *(kit or (None, None, None))),
+            "health": report["health"], "kit": kit_signal(entry, *(kit or (None, None, None)), me),
             "deep_clean_audit": deep_clean_audit(entry["path"], home)}
 
 
@@ -259,7 +259,7 @@ def build_report(entries, today, paraos_home=None, model=None, keep_scans=False)
         place = writer(entry["path"], me)
         role = place["role"] if place else None
         shown = treatment(entry, role)
-        out["vaults"].append(vault_row(entry, report, home, role, shown, kit))
+        out["vaults"].append(vault_row(entry, report, home, role, shown, kit, me))
         if shown == "full":
             out["tasks"] += [dict(t, vault=name) for t in report["tasks"]
                              if t["lane"] not in NOT_DATED and t["effective_date"]]

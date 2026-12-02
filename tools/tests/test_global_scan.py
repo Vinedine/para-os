@@ -254,6 +254,14 @@ class KitSignal(unittest.TestCase):
                                                "findings": 1, "upgrade": 1, "behind": 0})
         self.assertEqual((kits["ahead"]["level"], kits["ahead"]["verdict"]), ("unknown", "ahead"))
 
+    def test_the_audit_is_told_the_operator_s_card(self):
+        write(self.home, "operator.json", json.dumps({"card": "ann-smet"}))
+        self.addCleanup((self.home / "operator.json").unlink)
+        with mock.patch.object(global_scan.audit_scan, "audit_vault",
+                               side_effect=OSError) as audit:
+            self.kits()
+        self.assertEqual({call.args[-1] for call in audit.call_args_list}, {"ann-smet"})
+
     def test_a_clone_the_audit_cannot_open_or_a_vault_it_cannot_check_is_unknown(self):
         other = self.tmp / "other-home"
         (other / "para-os").mkdir(parents=True)
