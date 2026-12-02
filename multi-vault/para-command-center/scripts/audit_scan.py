@@ -31,8 +31,8 @@ The five checks of `audit_vault`, every defect a `finding` with its `fix` and a 
                  two flavors, an add-on no `addons/<name>/` holds at the ref, and any other
                  bold line under the title, `**Delivery:**` included. Then the roster: a
                  `## Who writes this vault` row with no role, or one finding where no row
-                 has one; and, where no row links the operator's card (`me`), a row whose
-                 person folds to it, since `writer()` knows the operator only by that link.
+                 has one; and, where no row is read as the operator's card (`me`), a row
+                 whose person folds to it, accents dropped.
 3. rules         Each `.claude/rules/` file base or a declared add-on ships, from the table:
                  missing, behind (`untouched`) or retired. An edited copy is the vault's own.
                  Every rule file on disk, against para-shared/rule-files.md: one with no
@@ -49,6 +49,7 @@ current.
 
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -153,7 +154,8 @@ def revision_check(vault, kit, in_development):
 
 def roster_check(vault, me=None):
     """A roster with no role on any row is one finding; otherwise one per row without one.
-    Then one per row naming the operator under another card than `me`, where no row links it."""
+    Then one per row naming the operator under another card than `me`, where no row is read
+    as it."""
     rows = roster(vault) or []
     fix = "give each person on the roster a Role: keeper, member or steward"
     if rows and all(r["role"] is None for r in rows):
@@ -163,11 +165,15 @@ def roster_check(vault, me=None):
         found = [finding("declarations", f"line {r['line']}: {r['person']} has no role on the "
                          "roster", fix) for r in rows if r["role"] is None]
     if me and all(r["card"] != me for r in rows):
-        found += [finding("declarations", f"line {r['line']}: {r['person']} links "
-                          f"`{r['card']}.md`, not your card `{me}.md`, so para-os does not see "
-                          "you on the roster", f"link that row to `{me}.md`")
-                  for r in rows if norm(r["person"]) == me]
+        found += [finding("declarations", f"line {r['line']}: {r['person']} is read as card "
+                          f"`{r['card']}`, not your card `{me}`, so para-os does not see you on "
+                          "the roster", f"link that row to `{me}.md`")
+                  for r in rows if norm(unaccented(r["person"])) == me]
     return found
+
+
+def unaccented(text):
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
 def _line_of(lines, key):

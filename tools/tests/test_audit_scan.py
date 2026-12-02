@@ -343,17 +343,21 @@ class DeclarationCase(CloneCase):
         row = self.row(roster_rows=[("Ada", "keeper"), ("Bram", "steward")])
         self.assertEqual(self.findings(row, "declarations"), [])
 
-    def roster_linking(self, card, me="bram-claes"):
+    def roster_linking(self, card, me="bram-claes", person="Bram Claes"):
         return self.findings(self.row(roster_rows=[
-            ("Ada", "keeper"), (f"[Bram Claes](areas/network/{card}.md)", "steward")], me=me),
+            ("Ada", "keeper"), (f"[{person}](areas/network/{card}.md)", "steward")], me=me),
             "declarations")
 
     def test_the_operator_named_under_another_card_is_a_finding(self):
         found = self.roster_linking("bram-claes-private")
         self.assertEqual(len(found), 1)
-        self.assertIn("`bram-claes-private.md`", found[0]["detail"])
+        self.assertIn("`bram-claes-private`", found[0]["detail"])
         self.assertIn("`bram-claes.md`", found[0]["fix"])
         self.assertEqual(found[0]["route"], "operator")
+
+    def test_an_accented_name_folds_to_the_operator_s_card(self):
+        found = self.roster_linking("zoe-claes-private", me="zoe-claes", person="Zoë Claes")
+        self.assertEqual(len(found), 1)
 
     def test_the_operator_linked_by_their_card_or_unknown_is_no_finding(self):
         self.assertEqual(self.roster_linking("bram-claes"), [])
