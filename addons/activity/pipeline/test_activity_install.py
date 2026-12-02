@@ -143,6 +143,20 @@ class InstallCase(unittest.TestCase):
         self.assertIn("**Modules:** sales, activity\r\n", text)
         self.assertNotIn("\n", text.replace("\r\n", ""))
 
+    def test_an_empty_settings_object_and_a_readme_with_no_file_table(self):
+        root = self.vault(settings="{}\n", readme="# scripts\n\nNo table here.\n")
+        code, out = self.run_installer(root)
+        self.assertEqual((code, out["readme"]), (0, "no file table"))
+        self.assertEqual(json.loads(self.text(root, ".claude/settings.json")),
+                         {"hooks": self.shipped})
+
+    def test_no_vault_or_no_readable_ref_exits_before_writing(self):
+        self.assertEqual(self.run_installer(self.tmp / "para-os")[0], 3)
+        done = subprocess.run([sys.executable, str(INSTALLER), "--vault", str(self.vault()),
+                               "--clone", str(self.clone), "--commit", "no-such-ref"],
+                              capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 4)
+
     def test_a_vault_it_cannot_declare_in_or_whose_settings_do_not_parse_is_left_alone(self):
         for claude, settings, want in ((CLAUDE.replace("**Type:** test-vault\n", ""), SETTINGS, 3),
                                        (CLAUDE, "{not json", 5)):
