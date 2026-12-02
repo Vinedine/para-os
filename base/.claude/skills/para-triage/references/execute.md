@@ -21,4 +21,4 @@
 
 ## Follow-ons (Step 8)
 
-Written as shown, in the order and voice of the entries beside them; nothing else in the file is rewritten. A meeting record's stage question and draft write nothing.
+Written as shown, in the order and voice of the entries beside them; nothing else in the file is rewritten. A meeting record's stage question and draft write no vault file.

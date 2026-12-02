@@ -62,7 +62,7 @@ How an action is written is in `.claude/rules/writing-actions.md`, which loads w
 
 Name the owning file before answering, and check `triage/` before searching by date. System-of-record data beats a hand-kept table; when they disagree, correct the table. Answer from the operator's own documents by quoting the clause with its file and page.
 
-A mailbox or calendar read through a connector is read-only: surface and draft, never send or change anything in it.
+A mailbox or calendar read through a connector is read-only: surface and draft, never send or change anything in it but saving a draft as `para-shared/drafting.md` allows.
 
 ## Who is working
 
