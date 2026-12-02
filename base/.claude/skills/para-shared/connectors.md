@@ -1,6 +1,6 @@
 # Connector sources
 
-A source is only read, through its MCP server's read tools: no send, reply, forward, trash, label or calendar answer. By the source's kind:
+A source is only read, through its MCP server's read tools: no send, reply, forward, trash, label or calendar answer, and no write but a draft [drafting.md](drafting.md) saves. By the source's kind:
 
 | Kind | Declared as | Endpoint |
 |---|---|---|

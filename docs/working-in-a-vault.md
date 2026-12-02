@@ -26,7 +26,7 @@ Type one at the start of a message, or ask in your own words ("what is overdue?"
 ## Drafts
 
 - **Give an example**: a message you liked, or the earlier one to follow. It works better than a description.
-- **Check before you send.** The assistant writes the draft and never sends it. Read every name, date and figure; anything the vault does not hold is marked, like `[date: not in the vault]`.
+- **Check before you send.** The assistant writes the draft, saves it in your mailbox's drafts where your computer allows it, and never sends it. Read every name, date and figure; anything the vault does not hold is marked, like `[date: not in the vault]`.
 
 ## Keep the vault for the work
 
