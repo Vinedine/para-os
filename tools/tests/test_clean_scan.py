@@ -1518,6 +1518,35 @@ class Aspirational(VaultCase):
         self.assertEqual(self.run_scan("3", today=TODAY)["phase3"]["aspirational"], {})
 
 
+class ClosedPastWindow(VaultCase):
+
+    def test_closed_before_last_month_is_listed_with_its_sub_bullets(self):
+        # TODAY is 22 September: a close in July has sat out August, one on 1 August has not.
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "projects/acme/actions.md",
+              "# Acme\n\n- [x] Pay the invoice ✅ 2026-07-31\n  - paid by transfer\n\n"
+              "  - receipt in the books\n- [x] Sign the lease ✅ 2026-08-01\n- [ ] Still open\n")
+        rows = self.run_scan("3", today=TODAY)["phase3"]["closed_past_window"]
+        self.assertEqual(rows, {"projects/acme/actions.md": [
+            {"line": 3, "end": 6, "text": "Pay the invoice", "done": "2026-07-31"}]})
+
+    def test_a_close_with_no_done_marker_is_measured_on_its_line(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "areas/ops/actions.md", "# Ops\n\n- [x] Old close, never dated\n")
+        git_init(self.root)
+        git_commit_at(self.root, "2026-05-04")
+        rows = self.run_scan("3", today=TODAY)["phase3"]["closed_past_window"]["areas/ops/actions.md"]
+        self.assertEqual(rows[0]["last_touched"], "2026-05-04")
+        write(self.root, "areas/ops/actions.md", "# Ops\n\n- [x] Old close, never dated, edited\n")
+        rows = self.run_scan("3", today=TODAY)["phase3"]["closed_past_window"]["areas/ops/actions.md"]
+        self.assertEqual(rows[0]["unmeasurable"], "line not yet committed")
+
+    def test_an_archived_entity_keeps_its_closed_items(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "archive/projects/old/actions.md", "# Old\n\n- [x] Done ✅ 2026-01-05\n")
+        self.assertEqual(self.run_scan("3", today=TODAY)["phase3"]["closed_past_window"], {})
+
+
 class ProseNextSteps(VaultCase):
 
     def test_not_applicable_when_an_actions_md_exists_anywhere(self):

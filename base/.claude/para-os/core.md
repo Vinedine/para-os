@@ -32,7 +32,7 @@ Root `README.md` is the single source of truth for identity, operating model and
 
 | Bucket | `actions.md` | State |
 |---|---|---|
-| `projects/`, `areas/` | yes | open + closed |
+| `projects/`, `areas/` | yes | open + recently closed |
 | `areas/network/` | yes | any action about the person; `relationship only` keeps replies, introductions, thanks and check-ins; `never` keeps none |
 | `resources/` | **never** | a checkbox here is a filing error |
 | `archive/` | yes | **all closed** - one open `- [ ]` means it was archived too early |
@@ -41,14 +41,14 @@ A row the vault's `CLAUDE.md` writes under the same heading replaces the row of 
 
 An action goes in the `actions.md` of the project or area it belongs to; one about a person in their contact file under `## Next actions`, as far as the `areas/network/` row allows, else with the entity it serves; work tied to no single entity in the area the vault names for it, and a dated go/no-go on an idea there too, linking the idea. There is no root `actions.md`.
 
-How an action is written is in `.claude/rules/writing-actions.md`, which loads with an `actions.md` or a contact card; read it explicitly before writing an action anywhere else.
+How an action is written and closed is in `.claude/rules/writing-actions.md`, which loads with an `actions.md` or a contact card; read it explicitly before writing an action anywhere else.
 
 ### The content frontier
 
 - **Say it once.** Every fact has one owning file; elsewhere it is a link. The full convention is in `.claude/rules/figures.md`; read it explicitly before writing a figure into a brief.
 - **A development log records decisions** and their reasons, not activity.
 - **Superseded content leaves the live buckets.**
-- **Never delete to satisfy this.** Pruning is proposed item by item, *move* or *demote* by default, deletion only for a duplicate whose contents were compared; never a source document or `triage/`.
+- **Never delete to satisfy this.** Pruning is proposed item by item, *move* or *demote* by default, deletion only for a duplicate whose contents were compared or a closed action whose value lives elsewhere (`writing-actions.md`); never a source document or `triage/`.
 
 ## Filing and naming
 

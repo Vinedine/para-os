@@ -16,6 +16,10 @@ A checkbox is something you could act on now or on its marked date. A step behin
 
 `📅 YYYY-MM-DD` due, `🛫` start, `⏳` scheduled, `🔁 every <cadence>` recurring (with `📅` for the next occurrence), `🔺 🔼 🔽 ⏬` priority (none = medium), `✅ YYYY-MM-DD` done. Markers go at the end of the line, and a fuzzy date ("Q4") becomes one concrete marker. A `📅` is a real-world deadline; work gated on an outside event stays undated. One `## Recurring` section per file. Something owed by someone else is `- [ ] Waiting on [<person>](<card>): <what> (since YYYY-MM-DD)`, with no `📅`.
 
+## Closing an action
+
+Closing writes what the item settled into the file that owns it: a decision to the brief, a fact to its owning file, a method to the reference that holds it. The closed line keeps its headline, its `✅` and a link there. It stays until the end of the month after its `✅`, then `/para-deep-clean` removes it with its sub-bullets where nothing is lost: the proof is in a system of record, what it settled is in the file it links to, or its work goes on in a successor line. A dispute stays until it is final and its outcome is in the brief. An archived entity keeps its closed items.
+
 ## A contact card
 
 Relationship context, an optional `## History`, then `## Next actions` from the card's first action on, then any `## Backlog`. A shared workstream lives in the primary contact's file; the others point to it.

@@ -38,7 +38,8 @@ try:
     from paraos_vault import (  # noqa: E402
         DEEP_CLEAN_LOG, FALSELY_OVERDUE_DAYS, FROZEN_MARKER_RE,
         HEADING_RE, LINK_ROOTS, MARKED_SUFFIXES, NOT_CARDS, OPEN_ITEM_CAP, STALE_UNDATED_DAYS,
-        abspath, action_files, cap_count, contact_names, dangling_links, date_arg,
+        abspath, action_files, add_months, cap_count, closed_tasks, contact_names,
+        dangling_links, date_arg,
         deep_clean_stamp, duplicates, emit, entity_candidates, entity_doc, extract_links, field_ci,
         find_clone, git, git_blame_line_date, hashes, header_fields, inbound_references_by_name,
         integration_markers, is_separator_row, iso, kit_files, last_deep_clean, lifecycles,
@@ -900,7 +901,7 @@ def stale_undated_from(vault, files, today):
     blame reports as still uncommitted counts as unmeasurable rather than as a fabricated
     date."""
     out = {}
-    listed = set((git(vault, ["ls-files", "-z"]) or "").split("\0"))
+    listed = tracked_paths(vault)
     for f in files:
         rel = f.relative_to(vault).as_posix()
         tracked = rel in listed
@@ -917,6 +918,11 @@ def stale_undated_from(vault, files, today):
         if items:
             out[rel] = items
     return out
+
+
+def tracked_paths(vault):
+    """Every path git tracks in the vault, none where it has no git."""
+    return set((git(vault, ["ls-files", "-z"]) or "").split("\0"))
 
 
 def line_date(vault, f, line, tracked):
@@ -945,6 +951,49 @@ def aspirational_from(files, vault, today):
         if items:
             out[rel] = items
     return out
+
+
+def closed_past_window_from(vault, files, today):
+    """Each closed item whose `✅` falls before the first of last month, so it has sat out
+    the month after its close, with `end`, the last line of its sub-bullets, so removing it
+    takes them too. One with no `✅` is measured on its own line as `stale_undated_from`
+    measures, reported as `last_touched`, or `unmeasurable` with the reason."""
+    cutoff = add_months(today.replace(day=1), -1)
+    listed = tracked_paths(vault)
+    out = {}
+    for f in files:
+        rel = f.relative_to(vault).as_posix()
+        lines = read_lines(f)
+        items = []
+        for t in closed_tasks(f):
+            entry = {"line": t["line"], "end": item_end(lines, t["line"]), "text": t["text"]}
+            if t["done"]:
+                stamp, key, reason = t["done"], "done", None
+            else:
+                stamp, reason = line_date(vault, f, t["line"], rel in listed)
+                key = "last_touched"
+            if not stamp:
+                items.append(dict(entry, unmeasurable=reason))
+            elif parse_date(stamp) < cutoff:
+                items.append(dict(entry, **{key: stamp}))
+        if items:
+            out[rel] = items
+    return out
+
+
+def item_end(lines, line):
+    """The last line of the list item starting at 1-indexed `line`: the last non-blank line
+    after it indented deeper than it, up to the first line that is not."""
+    indent = len(lines[line - 1]) - len(lines[line - 1].lstrip())
+    end = line
+    for n in range(line + 1, len(lines) + 1):
+        text = lines[n - 1]
+        if not text.strip():
+            continue
+        if len(text) - len(text.lstrip()) <= indent:
+            break
+        end = n
+    return end
 
 
 def live_briefs(vault):
@@ -1051,6 +1100,7 @@ def phase3(vault, today, headings):
     other_files = other_checkbox_files(vault, other_paths)
     stale_undated = stale_undated_from(vault, files + other_paths, today)
     aspirational = aspirational_from(files + other_paths, vault, today)
+    closed_past_window = closed_past_window_from(vault, files + other_paths, today)
     prose = prose_next_steps(vault, headings)
     briefs_to_read, briefs_skipped, growth = briefs(vault)
 
@@ -1061,6 +1111,7 @@ def phase3(vault, today, headings):
 
     return {"over_threshold": over_threshold, "other_checkbox_files": other_files,
             "stale_undated": stale_undated, "aspirational": aspirational,
+            "closed_past_window": closed_past_window,
             "prose_next_steps": prose, "briefs_to_read": briefs_to_read,
             "briefs_skipped": briefs_skipped, "growth": growth, "orphans": orphans(vault),
             "snapshot": snapshot(sorted(touched, key=str))}
