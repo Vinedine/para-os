@@ -23,9 +23,7 @@ See [brief.md](brief.md) for scope. Deadline: full live 2026-08-09.
 
 ## Completed
 
-- [x] Sign NovaPay contract ✅ 2026-04-18
-- [x] Hardware purchase order placed ✅ 2026-04-30
-- [x] Review south stand network survey results with Sofie ✅ 2026-05-08
+- [x] Review south stand network survey results with Sofie: [coverage unreliable, 4G fallback ordered](brief.md#risks-live) ✅ 2026-05-08
 - [x] Q2 budget review with Jan Claes ✅ 2026-05-22
 - [x] Draft the three Q3 cost-recovery options for Jan Claes ✅ 2026-05-29
 - [x] Confirm 4G fallback hardware ETA with NovaPay ✅ 2026-05-29

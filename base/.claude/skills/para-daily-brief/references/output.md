@@ -125,6 +125,7 @@ A look back over the window, every number from the scan's `review` block. The en
 
 - **Done groups by entity**; an archived entity's row adds `(archived)`, and a contact's close is linked by `<person>:<line>` as in Now.
 - **The italic count line renders whenever `undated` is above zero**, whatever the window holds.
+- **A `since` window starting before last month** adds under Done that a deep clean removes older closes once their value lives elsewhere (the vault's `writing-actions.md`), so the count is a floor.
 - **Moved leads with its count**, one line per declared lifecycle and a quiet one included (`**<Lifecycle>:** nothing moved`); a terminal or closed move says so. The board stays `/para-pipeline`'s.
 - **Stuck names `oldest`** and at most three entities with no next step, plus a count.
 - **Moved stays when empty**; with nothing in the window at all, the count line alone says so.
