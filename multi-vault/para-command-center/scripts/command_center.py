@@ -185,7 +185,7 @@ def agenda_rows(scan, fetched, today):
                      "title": plain(str(e["title"])), "source": e.get("source") or "calendar",
                      "recurring": bool(e.get("recurring"))})
     own = [{"date": m["date"], "start": m.get("start") or "", "end": m.get("end") or "",
-            "title": m["title"], "source": m["vault"], "recurring": bool(m.get("recurring"))}
+            "title": plain(m["title"]), "source": m["vault"], "recurring": bool(m.get("recurring"))}
            for m in scan["meetings"]]
     rows, seen = [], set()
     for e in sorted(own + good, key=lambda e: (e["date"], e["start"])):
