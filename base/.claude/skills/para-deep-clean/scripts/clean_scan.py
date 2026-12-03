@@ -26,7 +26,7 @@ import difflib
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -57,6 +57,7 @@ except ImportError as missing:  # para-shared/scripts.md: the skill stops
 
 
 DEFAULT_DATED_PATTERN = r"^\d{8} "
+REVIEW_MONTH_DAYS = 30   # `/para-daily-brief review month`: the days a close must stay visible to it
 DEFAULT_NEXT_STEPS_HEADINGS = ("Next steps", "Open items")
 ENTITY_BASES = ("projects", "areas", "resources/ideas")
 GROWN = 1.5     # a brief past this many times its length at the last deep clean is read again
@@ -954,26 +955,43 @@ def aspirational_from(files, vault, today):
 
 
 def closed_past_window_from(vault, files, today):
-    """Each closed item whose `✅` falls before the first of last month, so it has sat out
-    the month after its close, with `end`, the last line of its sub-bullets, so removing it
-    takes them too. One with no `✅` is measured on its own line as `stale_undated_from`
-    measures, reported as `last_touched`, or `unmeasurable` with the reason."""
-    cutoff = add_months(today.replace(day=1), -1)
+    """Each closed item in an action file or contact card whose `✅` falls before the first
+    of last month and outside a `/para-daily-brief review month` run today, so it has sat
+    out the month after its close, with `end`, the last line of its sub-bullets, so removing
+    it takes them too, and `holds_open`, the open checkboxes nested in that range, which
+    make it no removal. A card keeps its latest dated close, its last touch. One with no
+    `✅` is measured on its own line as `stale_undated_from` measures, reported as
+    `last_touched`, or `unmeasurable` with the reason; a line not yet committed was touched
+    now, so it is not listed."""
+    cutoff = min(add_months(today.replace(day=1), -1),
+                 today - timedelta(days=REVIEW_MONTH_DAYS - 1))
     listed = tracked_paths(vault)
     out = {}
     for f in files:
         rel = f.relative_to(vault).as_posix()
         lines = read_lines(f)
+        closed = closed_tasks(f)
+        latest = None if f.name == "actions.md" else \
+            max((t["done"] for t in closed if t["done"]), default=None)
         items = []
-        for t in closed_tasks(f):
-            entry = {"line": t["line"], "end": item_end(lines, t["line"]), "text": t["text"]}
+        for t in closed:
+            if latest and t["done"] == latest:
+                latest = None
+                continue
+            end = item_end(lines, t["line"])
+            entry = {"line": t["line"], "end": end, "text": t["text"]}
+            nested = [n for n in range(t["line"] + 1, end + 1)
+                      if lines[n - 1].lstrip().startswith("- [ ]")]
+            if nested:
+                entry["holds_open"] = nested
             if t["done"]:
                 stamp, key, reason = t["done"], "done", None
             else:
                 stamp, reason = line_date(vault, f, t["line"], rel in listed)
                 key = "last_touched"
             if not stamp:
-                items.append(dict(entry, unmeasurable=reason))
+                if reason != "line not yet committed":
+                    items.append(dict(entry, unmeasurable=reason))
             elif parse_date(stamp) < cutoff:
                 items.append(dict(entry, **{key: stamp}))
         if items:
@@ -1100,7 +1118,7 @@ def phase3(vault, today, headings):
     other_files = other_checkbox_files(vault, other_paths)
     stale_undated = stale_undated_from(vault, files + other_paths, today)
     aspirational = aspirational_from(files + other_paths, vault, today)
-    closed_past_window = closed_past_window_from(vault, files + other_paths, today)
+    closed_past_window = closed_past_window_from(vault, files, today)
     prose = prose_next_steps(vault, headings)
     briefs_to_read, briefs_skipped, growth = briefs(vault)
 
