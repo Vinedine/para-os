@@ -10,7 +10,7 @@ It pairs with the [processes](../processes/) module, which keeps how the work ru
 
 1. **A fixed file** ([`para-os/it.md`](para-os/it.md)): `## IT page`, naming the three places and what each holds, the rule that a session which adds or changes a system, a connection, a skill, a script or a scheduled task brings them up to date before it ends, and the dated line that holds its date only.
 2. **Skeleton files** ([`skeleton/`](skeleton/)): the IT page `areas/it/brief.md` and the connections page `areas/it/connections.md`, empty, to fill in.
-3. **A check in `/para-deep-clean`'s scan**, run only where the module is declared: a page missing, an own skill the IT page does not name, a server in `.mcp.json` that `## Connections` does not name, a script `resources/scripts/README.md` does not name, a skill or `.mcp.json` changed after a page's dated line, and a dated line missing or holding more than its date.
+3. **A check in `/para-deep-clean`'s scan**, run only where the module is declared: a page missing, an own skill the IT page does not name, a server in `.mcp.json` that `## Connections` does not name, a script `resources/scripts/README.md` does not name, any file of a skill, or `.mcp.json`, changed after a page's dated line (by its last commit where git tracks it, else its modified time), and a dated line missing or holding more than its date.
 
 Not the machine's manifest: `~/.paraos/connections.json` lists the scripts one computer runs, and the connections page everything the business's Claude reaches, on every computer.
 

@@ -49,7 +49,7 @@ try:
         resolve_entity, resolve_link, snapshot, split_lines, strip_code, table_cells,
         triage_items, under_any, utf8_stdout, vault_marker, vault_paths,
     )
-    from paraos_clone import clone_ref, master_template  # noqa: E402
+    from paraos_clone import addon_root, clone_ref, master_template  # noqa: E402
 except ImportError as missing:  # para-shared/scripts.md: the skill stops
     print(f"clean_scan: {missing}. The shared vault library belongs at "
           f"{SHARED_DIR}/paraos_vault.py: install para-shared beside this skill", file=sys.stderr)
@@ -736,83 +736,136 @@ def dated_line(text):
     return None
 
 
-def own_skills(vault):
+def own_skills(vault, shipped=()):
     """The vault's own skills: each folder under `.claude/skills/` with a SKILL.md, less the
-    `para-` names the kit ships. A skill an add-on ships is listed too, for the skill to judge."""
+    `para-` names base ships and the `shipped` names its declared add-ons ship."""
     root = vault / ".claude" / "skills"
-    return sorted(d.name for d in root.iterdir() if d.is_dir() and not d.name.startswith("para-")
-                  and (d / "SKILL.md").is_file()) if root.is_dir() else []
+    return sorted(d.name for d in root.iterdir() if d.is_dir() and (d / "SKILL.md").is_file()
+                  and not d.name.startswith("para-") and d.name not in shipped
+                  ) if root.is_dir() else []
+
+
+def addon_skills(decl, clone, ref):
+    """The skill names a vault's declared flavor and modules ship, read from the para-os
+    clone at `ref`. None found where there is no clone or no such ref: the skill judges
+    those names then."""
+    clone, _ = find_clone(clone)
+    if not clone or not clone_ref(clone, ref):
+        return set()
+    names = set()
+    for name in [decl["flavor"], *decl["modules"]]:
+        root = addon_root(clone, ref, name)
+        if root:
+            names.update((git(clone, ["ls-tree", "--name-only",
+                                      f"{ref}:{root}/.claude/skills"]) or "").split())
+    return names
+
+
+# After a name: no longer name, no path going on, and a full stop only where a sentence ends.
+NAME_END = r"(?![\w-])(?!\.\w)"
 
 
 def names_skill(text, skill):
     """Whether `text` names `/skill` as a command, not as the tail of a path."""
-    return re.search(r"(?<![\w/.])/" + re.escape(skill) + r"(?![\w./-])", text) is not None
+    return re.search(r"(?<![\w/.])/" + re.escape(skill) + r"(?!/)" + NAME_END, text) is not None
 
 
-def changed_on(path):
-    """The day a file last changed, by its modified time; None where it cannot be read."""
+def names_word(text, name):
+    """Whether `text` names `name` whole, not as part of a longer name."""
+    return re.search(r"(?<![\w-])" + re.escape(name) + NAME_END, text) is not None
+
+
+def changed_on(vault, rel, tracked):
+    """The day a file, or the newest file in a folder, last changed: its last commit where git
+    tracks it and the working tree changes none of it, since a clone or a checkout resets every
+    modified time; else its modified time. None where nothing is there."""
+    path = vault / rel
+    if path.is_file():
+        files = [path]
+    elif path.is_dir():
+        files = [f for f in path.rglob("*") if f.is_file() and not any(
+            part.startswith((".", "__")) for part in f.relative_to(path).parts)]
+    else:
+        return None
+    if (rel in tracked or any(t.startswith(rel + "/") for t in tracked)) and not git(
+            vault, ["status", "--porcelain", "--untracked-files=no", "--", rel]):
+        day = (git(vault, ["log", "-1", "--format=%cs", "--", rel]) or "").strip()
+        if day:
+            return day
     try:
-        return date.fromtimestamp(path.stat().st_mtime).isoformat()
+        return max(date.fromtimestamp(f.stat().st_mtime) for f in files).isoformat() \
+            if files else None
     except OSError:
         return None
 
 
 def section_text(lines, title):
-    """The text under a `## <title>` heading, up to the next heading of its level or above."""
+    """The text under the `##` heading whose first word is `title`, up to the next heading of
+    its level or above."""
     out, inside = [], False
     for _, line in live_lines(lines):
         m = HEADING_RE.match(line)
         if m and len(m.group(1)) <= 2:
-            inside = len(m.group(1)) == 2 and m.group(2).strip().lower() == title.lower()
+            word = re.match(r"\w+", m.group(2))
+            inside = len(m.group(1)) == 2 and bool(word) and word.group(0).lower() == title.lower()
             continue
         if inside:
             out.append(line)
     return "\n".join(out)
 
 
+NOT_SCRIPTS = {"node_modules", "tests", "fixtures"}
+
+
+def is_script(path):
+    return path.is_file() and path.suffix.lower() in MARKED_SUFFIXES \
+        and not path.name.startswith("test_")
+
+
 def script_entries(vault):
     """Each script under resources/scripts/ by the name its README should give it: a script
-    file at the top, or the folder that holds one."""
+    file at the top, or a folder holding one directly."""
     folder = vault / "resources" / "scripts"
     return sorted(p.name for p in folder.iterdir()
-                  if not p.name.startswith((".", "__", "test_")) and (
-                      p.is_file() and p.suffix.lower() in MARKED_SUFFIXES or p.is_dir() and any(
-                          f.suffix.lower() in MARKED_SUFFIXES for f in p.rglob("*")))
+                  if not p.name.startswith((".", "__")) and p.name not in NOT_SCRIPTS
+                  and (is_script(p) or p.is_dir() and any(is_script(f) for f in p.iterdir()))
                   ) if folder.is_dir() else []
 
 
-def module_pages(vault, modules):
+def module_pages(vault, decl, clone, ref):
     """Where the pages the it and processes modules keep current no longer match the files,
     for a vault that declares either module; None for any other. `pages` is every such page
     the vault holds, an inventory; `findings` holds candidates only, each key present when it
     found one. A scheduled task lives in the Claude app, not in a file: none of this sees one."""
-    it, processes = "it" in modules, "processes" in modules
+    it, processes = "it" in decl["modules"], "processes" in decl["modules"]
     if not (it or processes):
         return None
-    skills = own_skills(vault)
-    skill_files = [f".claude/skills/{s}/SKILL.md" for s in skills]
-    # Each page, and the files a later change to which leaves it behind.
+    skills = own_skills(vault, addon_skills(decl, clone, ref))
+    skill_dirs = [f".claude/skills/{s}" for s in skills]
+    # Each page, and what a later change to leaves it behind.
     watched = {}
     if it:
-        watched.update({IT_PAGE: skill_files + [".mcp.json"], CONNECTIONS_PAGE: [".mcp.json"]})
+        watched.update({IT_PAGE: skill_dirs + [".mcp.json"], CONNECTIONS_PAGE: [".mcp.json"]})
     registers = []
     if processes:
         registers = [REGISTER] + sorted(rel_posix(vault, p) for p in
                                         (vault / REGISTER_DIR).glob("register-*.md"))
-        watched.update((r, skill_files) for r in registers)
+        watched.update((r, skill_dirs) for r in registers)
     texts = {rel: read_text(vault / rel) for rel in watched if (vault / rel).is_file()}
     found = {}
     missing = [rel for rel in watched if rel not in texts]
     if missing:
         found["missing"] = missing
 
-    for key, pages in (("skills_not_on_it_page", [IT_PAGE] if IT_PAGE in texts else []),
-                       ("skills_not_in_register", registers if REGISTER in texts else [])):
-        text = "\n".join(texts.get(rel, "") for rel in pages)
+    for key, pages in (("skills_not_on_it_page", [IT_PAGE] if it else []),
+                       ("skills_not_in_register", registers)):
+        pages = [rel for rel in pages if rel in texts]
+        text = "\n".join(texts[rel] for rel in pages)
         unnamed = [s for s in skills if pages and not names_skill(text, s)]
         if unnamed:
             found[key] = unnamed
 
+    tracked = tracked_paths(vault)
     for rel, text in texts.items():
         line = dated_line(text)
         if line is None:
@@ -822,10 +875,10 @@ def module_pages(vault, modules):
         if not date_only:
             found.setdefault("dated_line_not_a_date", []).append(rel)
         later = []
-        for f in watched[rel]:
-            changed = changed_on(vault / f)
+        for path in watched[rel]:
+            changed = changed_on(vault, path, tracked)
             if changed and changed > day:
-                later.append({"file": f, "changed": changed})
+                later.append({"path": path, "changed": changed})
         if later:
             found.setdefault("changed_after_dated_line", []).append(
                 {"page": rel, "dated": day, "changed": later})
@@ -834,13 +887,13 @@ def module_pages(vault, modules):
         mcp = read_json(vault / ".mcp.json")
         servers = (mcp.get("mcpServers") if isinstance(mcp, dict) else None) or {}
         listed = section_text(read_lines(vault / "CLAUDE.md"), "Connections")
-        unlisted = [name for name in servers if name not in listed]
+        unlisted = [name for name in servers if not names_word(listed, name)]
         if unlisted:
             found["servers_not_in_connections"] = unlisted
         readme = vault / "resources" / "scripts" / "README.md"
         if readme.is_file():
             named = read_text(readme)
-            unnamed = [name for name in script_entries(vault) if name not in named]
+            unnamed = [name for name in script_entries(vault) if not names_word(named, name)]
             if unnamed:
                 found["scripts_not_in_readme"] = unnamed
     return {"pages": sorted(texts), "findings": found}
@@ -951,7 +1004,7 @@ def own_rules(vault):
             "sections": sections, "near": near, "departs": departs}
 
 
-def phase1(vault, templates_dirs, dated_pattern, generated_dirs=()):
+def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, ref=None):
     touched = set()
 
     map_ = phase1_map(vault)
@@ -1000,7 +1053,7 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=()):
     scripts = unmarked_scripts(vault)
     touched |= {vault / f for f in scripts["unmarked"]}
 
-    pages = module_pages(vault, declarations(vault)["modules"])
+    pages = module_pages(vault, declarations(vault), clone, ref)
     touched |= {vault / f for f in (pages or {}).get("pages", [])}
 
     return {"map": map_, "placeholders": placeholders, "dangling": dangling,
@@ -1348,7 +1401,8 @@ def scan(vault, today, phase, ref, clone, templates_dirs, dated_pattern, heading
     vault = Path(vault).resolve()
     report = {"preconditions": preconditions(vault, clone, ref)}
     if phase == "1":
-        report["phase1"] = phase1(vault, templates_dirs, dated_pattern, generated_dirs)
+        report["phase1"] = phase1(vault, templates_dirs, dated_pattern, generated_dirs,
+                                  clone, ref)
     elif phase == "3":
         report["phase3"] = phase3(vault, today, headings)
     elif phase == "4":
@@ -1409,9 +1463,11 @@ def main(argv=None):
                       help=f"date the pass in {DEEP_CLEAN_LOG}, its last step")
     ap.add_argument("--today", type=date_arg, help="date to measure against (default: the system date)")
     ap.add_argument("--ref", default="origin/stable",
-                    help="committed para-os ref for the template-marker precondition")
+                    help="committed para-os ref for the template-marker precondition and "
+                         "the skills a declared add-on ships")
     ap.add_argument("--clone", help="path to a local para-os clone, for the template-marker "
-                                     "precondition (default: $PARAOS_HOME/para-os)")
+                                     "precondition and the skills a declared add-on ships "
+                                     "(default: $PARAOS_HOME/para-os)")
     ap.add_argument("--templates-dir", action="append", default=[], metavar="DIR",
                     help="a folder the vault names as holding templates, excluded from the "
                          "dangling-link and uncited-contact scans (repeatable)")

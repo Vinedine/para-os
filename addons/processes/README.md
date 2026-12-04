@@ -8,7 +8,7 @@ It pairs with the [it](../it/) module, which keeps the systems these processes r
 
 1. **A fixed file** ([`para-os/processes.md`](para-os/processes.md)): `## Process register`, saying what a row holds, where a process's own page goes, the rule that a session which changes how a process runs updates its row itself, and the dated line that holds its date only.
 2. **A skeleton file** ([`skeleton/`](skeleton/)): the register `resources/processes/register.md`, empty, to fill in.
-3. **A check in `/para-deep-clean`'s scan**, run only where the module is declared: the register missing, an own skill no row names, a skill changed after the register's dated line, and a dated line missing or holding more than its date. A `register-<name>.md` beside the register counts as part of it.
+3. **A check in `/para-deep-clean`'s scan**, run only where the module is declared: the register missing, an own skill no row names, any file of a skill changed after the register's dated line, and a dated line missing or holding more than its date. A `register-<name>.md` beside the register counts as part of it.
 
 ## What the vault supplies
 
