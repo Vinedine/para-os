@@ -352,13 +352,16 @@ class IgnoreRules(MirrorCase):
         shutil.copyfile(HERE / "info-exclude.template", self.mirror / ".git" / "info" / "exclude")
         for rel in ("CLAUDE.md", "CLAUDE.local.md", ".claude/settings.json",
                     ".claude/skills/x/SKILL.md", ".mcp.json", "resources/logs/sessions/s.jsonl",
-                    "resources/scripts/__pycache__/m.pyc", "desktop.ini", "archive/a.md"):
+                    "resources/scripts/__pycache__/m.pyc", "desktop.ini", "archive/a.md",
+                    ".env", "resources/scripts/x/.env", "resources/scripts/x/config.json",
+                    "resources/scripts/x/session-cookie.txt", ".claude/settings.local.json"):
             write(self.vault / rel)
         self.run_mirror()
         self.assertEqual(tracked(self.mirror),
                          {"CLAUDE.md", "CLAUDE.local.md", ".claude/settings.json",
                           ".claude/skills/x/SKILL.md", "archive/a.md"})
-        self.assertFalse((self.mirror / ".mcp.json").exists())
+        for rel in (".mcp.json", ".env", "resources/scripts/x/config.json"):
+            self.assertFalse((self.mirror / rel).exists(), rel)
 
 
 class Unreadable(MirrorCase):

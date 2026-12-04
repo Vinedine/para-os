@@ -8,6 +8,16 @@
 !.claude/
 !.claude/**
 
+# Kept out, as a vault's own .gitignore keeps them out: what can hold a secret, and a
+# machine's own settings. The mirror never reads that .gitignore.
+.mcp.json
+.claude/settings.local.json
+**/config.json
+**/cookies.json
+**/cookies.txt
+**/.env
+resources/scripts/**/*cookie*
+
 # Kept out: the activity log, script caches, operating-system litter.
 resources/logs/
 __pycache__/
