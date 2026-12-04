@@ -19,7 +19,7 @@ Root `README.md` is the single source of truth for identity, operating model and
 
 ### Lifecycle
 
-- `/para-new` creates every project, area, idea and contact.
+- Only `/para-new` creates projects, areas, ideas and contacts.
 - An idea **promotes** to a project when someone waits on a dated deliverable, money or a formal engagement is committed, or a go/no-go is on the calendar; it gets its `actions.md` then. Something on a declared lifecycle moves by its stages instead. Retiring an idea is the operator's call: never started goes to `archive/ideas/`, started and stopped to `archive/projects/`.
 - Scheduled multi-step work is not an idea: it is a project, or an area where the thing is maintained.
 - A big dated push on a maintained asset is a **project alongside its area**; surviving work returns to the area when it archives.
