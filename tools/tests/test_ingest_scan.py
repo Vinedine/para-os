@@ -566,24 +566,32 @@ class Routing(Case):
         self.vault("theirs", [connector_row("theirs@example.org")], claude=TEAM)
         self.entries[-1]["machine"] = "the studio laptop"
         self.vault("held", [connector_row("held@example.org", "Pulled by Lee.")])
+        self.vault("retired", [connector_row("retired@example.org")], active=False)
         self.entries.append({"name": "gone", "path": (self.root / "nowhere").as_posix(),
                              "active": True, "purpose": "Not mounted."})
         self.save_registry()
         self.log("2026-10-23T12:00:00+00:00", source_plan={
             "declaring_vaults": {"gone@example.org": ["gone"]}})
         self.assertEqual(self.routed_by(["asleep@example.org", "theirs@example.org",
-                                         "held@example.org", "gone@example.org"]), [None] * 4)
+                                         "held@example.org", "retired@example.org",
+                                         "gone@example.org"]), [None] * 5)
 
     def test_a_mailbox_someone_else_pulls_is_a_counterparty(self):
         write(self.home, "operator.json", json.dumps({"card": "me"}))
         self.vault("team", [SAM_ROW], claude=TEAM)
         self.vault("client", [connector_row("desk@client.example")], claude=CLIENT)
         self.vault("bare", [connector_row("front@client.example")])
-        for entry in self.entries[-2:]:
+        self.vault("tended", [connector_row("tended@client.example")],
+                   claude=CLIENT + "| [Me](areas/network/me.md) | steward |\n")
+        for entry in self.entries[-3:]:
             entry["machine"] = "the client's laptop"
         self.save_registry()
-        senders = [SHARED, "desk@client.example", "front@client.example"]
+        senders = [SHARED, "desk@client.example", "front@client.example", "tended@client.example"]
         self.assertEqual(self.routed_by(senders), [f"contact: {s}" for s in senders])
+
+    def test_a_row_held_where_the_roster_names_its_puller_is_no_owner_mailbox(self):
+        self.vault("team", [SAM_ROW], claude=TEAM)
+        self.assertEqual(self.routed_by([SHARED]), [f"contact: {SHARED}"])
 
     def test_the_operators_own_addresses_on_their_card_are_no_counterparty(self):
         home = self.vault("home")
