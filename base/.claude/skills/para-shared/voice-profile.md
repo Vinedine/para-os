@@ -1,6 +1,6 @@
 # Voice profile (shared across skills)
 
-How a vault keeps the way one person writes, so a draft in their name reads as theirs. Build, rebuild or correct one only on that person's ask.
+How a vault keeps the way one person writes, so a draft in their name reads as theirs. Build one only on that person's ask.
 
 ## Where it lives
 
@@ -13,22 +13,23 @@ paths:
 ---
 ```
 
-A draft uses the profile whose `**Accounts:**` line names the account it goes out from, never the profile of whoever asked; no match, no profile.
+A draft uses the profile whose `**Accounts:**` line names the account it goes out from, never the profile of whoever asked; no match, no profile. A person who sends from several vaults keeps the profile in one: in each other vault the file holds its own `**Accounts:**` line, a `**Voice:**` line with the path to that profile, and only that vault's own channels and edits.
 
 ## What it holds
 
-A `# <Name>'s voice` title, the `**Accounts:**` line, one line saying it is built per `para-shared/voice-profile.md` with <Name>'s approval from N samples over which dates, then `## Fixed traits` per language where they differ (greeting, sign-off, sentence length, contractions, where the ask lands, what they call their own company), `## Tone by recipient` (one line per case the vault can tell apart: a card's `**Kind:**`, the entity's stage, the thread's language), `## Never uses` (phrases a generic draft reaches for that no sample contains) and `## Sample` (one mail verbatim in a fence, every other person's name, address and figure replaced by a bracketed role). Every line ends in its evidence, `_inferred (n/N samples)_` or `_operator (YYYY-MM-DD, "the correction, quoted")_`: an inferred trait needs three samples showing it, a never-uses entry is absent from all N, and a split is no trait. Positioning, scores and strictness settings are out of scope.
+A `# <Name>'s voice` title, the `**Accounts:**` line, a line saying it is kept per `para-shared/voice-profile.md`, then three sections, each of a fixed size:
+
+- `## Rules`: what the person said about their own writing, each ending `_(YYYY-MM-DD, "their words")_`. Twelve at most.
+- `## Examples`, a heading per channel (mail, chat, a ticket system): messages they sent, each verbatim in a fence under one line saying when and to what kind of recipient. Twelve a channel at most, spread over the recipients the vault can tell apart (a card's `**Kind:**`, the entity's stage).
+- `## Edits`: the last fifteen drafts they changed before sending, each as two fences, the draft and what went out, under its date and channel.
+
+The examples and the edits carry the voice: no trait is counted or described from them. One style holds in every language unless a rule says otherwise, and a typing slip in a fence is not copied. Every other person's name, address and figure in a fence is replaced by a bracketed role.
 
 ## Building it
 
-1. **Samples**: the sending account's sent mail over the last 12 months, or mails the person hands over; with neither, ask for three they were happy with and stop. Fewer than three, or what the vault says about them, builds nothing.
-2. **Keep only their words**: drop the auto-signature, legal footers and quoted or forwarded text.
-3. **Count, then write**, each trait with its count per language, and report the file, N and the dates, and each trait left out for want of three samples.
+Examples come from the sending account's sent mail, messages filed in the vault as sent, or ones the person hands over: their own words only, with no auto-signature, legal footer, quoted or forwarded text, and a message they wrote themselves before one that went out as drafted. Fewer than three for a channel builds nothing for it: ask for three they were happy with. Report the file and how many examples each channel holds.
 
-A rebuild replaces inferred lines only; an `operator` line stays, and an inferred line contradicting it is dropped.
+## Keeping it
 
-## Corrections
-
-A correction stating a standing trait ("I never write Dear") is proposed as a profile line the first time, quoting it, and added on a yes; a one-off ("formal, this is for the notary") is not. A line contradicting an existing one replaces it once the person confirms which holds; one contradicting a working preference is put to them with both quoted.
-
-**A mail sent in place of a draft is a correction too.** Compare the two, the person's words only. Each difference that would hold for any mail (length, greeting, sign-off, where the ask lands, a phrase cut or added) is proposed as a profile line quoting both, and added on a yes as `_operator (YYYY-MM-DD, drafted "...", sent "...")_`; a change of content, figures or recipients is not.
+- **A message that went out changed from its draft** goes into `## Edits` unasked, the person's words only. A change of content, figures or recipients alone is no edit.
+- **A rule is added only when the person states a standing one** ("I never write Dear"), never from an edit and never for a one-off ("formal, this is for the notary"). One contradicting an existing rule replaces it once they confirm which holds; one contradicting a working preference is put to them with both quoted.

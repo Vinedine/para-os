@@ -7,35 +7,19 @@ paths:
 
 **Accounts:** bram@lemmens-advisory.example
 
-How Bram writes, for any draft that goes out from the account above. Built and changed per `para-shared/voice-profile.md`, installed beside the `/para-*` skills, and only with Bram's approval. Built from 23 sent mails, 2025-06-30 to 2026-06-19: 15 in English, 8 in Dutch.
+Kept per `para-shared/voice-profile.md`, installed beside the `/para-*` skills.
 
-## Fixed traits
+## Rules
 
-- **Greeting, English:** "Hi <first name>," _inferred (13/15 samples)_
-- **Greeting, Dutch:** "Hoi <first name>," _inferred (7/8 samples)_
-- **Sign-off, English:** "Thanks, Bram" when the mail asks for something, "Best, Bram" otherwise. _inferred (14/15 samples)_
-- **Sign-off, Dutch:** "Groeten, Bram" _operator (2026-05-19, "Groetjes is for friends; to the club it is Groeten")_
-- **Sentence length:** short, rarely past 20 words; one point per paragraph, three paragraphs at most. _inferred (19/23 samples)_
-- **Contractions:** yes in English: "I'll", "we're", "don't". _inferred (12/15 samples)_
-- **Where the ask lands:** the first paragraph, as a question carrying its date; context after it. _inferred (17/23 samples)_
-- **His own service:** "the programme", never the name of his firm; "I" for his own work, "the club" for BelFoot. _inferred (20/23 samples)_
+- To the club the Dutch sign-off is "Groeten", never "Groetjes". _(2026-05-19, "Groetjes is for friends; to the club it is Groeten")_
+- No exclamation mark in anything to a vendor. _(2026-04-02, "no exclamation marks to vendors, ever")_
+- His own service is "the programme", never the name of his firm. _(2026-03-11, "say the programme, nobody at the club knows my company name")_
 
-## Tone by recipient
+## Examples
 
-- **A club stakeholder** (a card in `areas/network/`): first names, `je` and never `u` in Dutch, the decision needed in the opening line, a technical term only with a one-clause gloss. _inferred (8/8 samples)_
-- **A vendor at Invited or Responded** (`areas/business/vendors.md`): neutral and exact, the question that decides its next stage first and any others numbered below it, nothing about another vendor's position. _inferred (5/5 samples)_
-- **A vendor at Contracted**: first names and direct, the SOW clause cited by number when it settles the point. _inferred (3/3 samples)_
+### Mail
 
-## Never uses
-
-- "I hope this email finds you well" _inferred (0/23 samples)_
-- "Please do not hesitate to contact me" _inferred (0/23 samples)_
-- "Kind regards", "Met vriendelijke groeten" _inferred (0/23 samples)_
-- "Circling back" _inferred (0/23 samples)_
-- "Just a quick note" _operator (2026-06-19, drafted "Just a quick note on the reader firmware", sent "On the reader firmware")_
-- An exclamation mark in anything to a vendor _operator (2026-04-02, "no exclamation marks to vendors, ever")_
-
-## Sample
+2026-06-12, to a vendor at Responded:
 
 ```text
 Hi [vendor contact],
@@ -45,6 +29,54 @@ Can you confirm by Friday 26 June whether the Salesforce connector is supported 
 Two smaller points, no rush:
 1. Which Pro League clubs can I call as references?
 2. Does the price in section 4 include the reader firmware?
+
+Thanks,
+Bram
+```
+
+2026-06-04, to a club stakeholder:
+
+```text
+Hoi [club stakeholder],
+
+Kan je voor dinsdag beslissen of de abonnementen dit seizoen nog via het oude systeem lopen? De programmaplanning hangt eraf.
+
+Het alternatief is een overgang in de winterstop. Dat kost ons zes weken, maar geen wedstrijddag.
+
+Groeten,
+Bram
+```
+
+2026-05-27, to a vendor at Contracted:
+
+```text
+Hi [vendor contact],
+
+Clause 7.2 of the SOW puts the reader firmware on your side, so I'll leave the update with you. Can you tell me which matchday it lands before?
+
+Best,
+Bram
+```
+
+## Edits
+
+2026-06-19, mail, the draft:
+
+```text
+Hi [vendor contact],
+
+Just a quick note on the reader firmware: I wanted to check whether version 4 is included in the price you quoted in section 4, as we discussed briefly on the call.
+
+Thanks,
+Bram
+```
+
+What went out:
+
+```text
+Hi [vendor contact],
+
+On the reader firmware: is version 4 included in the price in section 4?
 
 Thanks,
 Bram
