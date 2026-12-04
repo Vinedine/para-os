@@ -13,11 +13,11 @@ paths:
 ---
 ```
 
-A draft uses the profile whose `**Accounts:**` line names the account it goes out from, never the profile of whoever asked; no match, no profile. A person who sends from several vaults keeps the profile in one: in each other vault the file holds its own `**Accounts:**` line, a `**Voice:**` line with the path to that profile, and only the channels that vault adds.
+A draft uses the profile whose `**Accounts:**` line names the account it goes out from, never the profile of whoever asked; no match, no profile. A person who sends from several vaults keeps the profile in one: in each other vault the file holds its own `**Accounts:**` line, a `**Voice:**` line with the path to that profile, and only that vault's own channels and edits.
 
 ## What it holds
 
-A `# <Name>'s voice` title, the `**Accounts:**` line, then three sections, each of a fixed size:
+A `# <Name>'s voice` title, the `**Accounts:**` line, a line saying it is kept per `para-shared/voice-profile.md`, then three sections, each of a fixed size:
 
 - `## Rules`: what the person said about their own writing, each ending `_(YYYY-MM-DD, "their words")_`. Twelve at most.
 - `## Examples`, a heading per channel (mail, chat, a ticket system): messages they sent, each verbatim in a fence under one line saying when and to what kind of recipient. Twelve a channel at most, spread over the recipients the vault can tell apart (a card's `**Kind:**`, the entity's stage).
@@ -31,6 +31,5 @@ Examples come from the sending account's sent mail, messages filed in the vault 
 
 ## Keeping it
 
-- **A message sent in place of a draft** goes into `## Edits` unasked, the person's words only, and the oldest leaves past fifteen. A change of content, figures or recipients is no edit.
+- **A message that went out changed from its draft** goes into `## Edits` unasked, the person's words only. A change of content, figures or recipients alone is no edit.
 - **A rule is added only when the person states a standing one** ("I never write Dear"), never from an edit and never for a one-off ("formal, this is for the notary"). One contradicting an existing rule replaces it once they confirm which holds; one contradicting a working preference is put to them with both quoted.
-- **Past twelve, a new example replaces the oldest of its kind.**

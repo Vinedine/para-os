@@ -56,6 +56,8 @@ paths:
 
 **Accounts:** owner@example.com
 
+Kept per `para-shared/voice-profile.md`.
+
 ## Rules
 
 - Never opens on "Great news". _(2026-01-12, "I never open with great news, just say the thing")_

@@ -7,9 +7,11 @@ paths:
 
 **Accounts:** bram@lemmens-advisory.example
 
+Kept per `para-shared/voice-profile.md`, installed beside the `/para-*` skills.
+
 ## Rules
 
-- In Dutch the sign-off is "Groeten", to the club and to vendors alike. _(2026-05-19, "Groetjes is for friends; to the club it is Groeten")_
+- To the club the Dutch sign-off is "Groeten", never "Groetjes". _(2026-05-19, "Groetjes is for friends; to the club it is Groeten")_
 - No exclamation mark in anything to a vendor. _(2026-04-02, "no exclamation marks to vendors, ever")_
 - His own service is "the programme", never the name of his firm. _(2026-03-11, "say the programme, nobody at the club knows my company name")_
 
