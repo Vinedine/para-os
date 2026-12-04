@@ -86,9 +86,10 @@ Steps 7 and 8 run once a month, on what has merged into `main`.
 Record the commit under test, `<sha>`, that `git fetch origin && git rev-parse origin/main`
 prints. If `git ls-tree --name-only <sha> changelog.d/` lists more than its `README.md`,
 fold it first (steps 2-6). Run `tools/field_test.py --head <sha>` and read its report: a crash
-on `<sha>` is a finding, and so is a change no merged pull request explains. On `<sha>`, run
-[`tools/eval.py --shell --compare origin/stable`](../../../evals/README.md#checking-a-skill-change):
-a regression case that missed a trial, a case it reports lower after its added trials and one
+on `<sha>` is a finding, and so is a change no merged pull request explains. Compare `<sha>`
+with the last revision: [`tools/eval.py --shell --compare origin/stable`](../../../evals/README.md#checking-a-skill-change)
+on `<sha>` under Linux, macOS or WSL2, or on native Windows `gh workflow run evals.yml --ref
+main -f compare=origin/stable` and its run summary. A regression case that missed a trial, a case it reports lower after its added trials and one
 the last weekly summary flags are findings. Run the `claude-api` skill's `prompt-audit` at
 `<sha>` on the shipped files the revision changed
 (`git diff --name-only origin/stable...<sha> -- base addons multi-vault`) and each shipped

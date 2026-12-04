@@ -17,8 +17,12 @@ on:
         description: "Model the cases run on, such as haiku; empty runs the default"
         required: false
         default: ""
+      compare:
+        description: "Compare against this ref instead, such as origin/stable (/release step 7)"
+        required: false
+        default: ""
 
-# actions: read lets the run fetch the history the last finished run uploaded.
+# actions: read lets the run fetch the history an earlier run uploaded.
 permissions:
   contents: read
   actions: read
@@ -34,6 +38,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.compare && '0' || '1' }}  # a comparison reads the other ref
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -66,23 +72,25 @@ jobs:
             sudo systemctl reload apparmor
           fi
           bwrap --ro-bind / / true
-      # The history each run appends to, carried from the newest finished run that uploaded it,
-      # a failed one included: its line is kept, marked partial where it was. The first run, or
-      # one after the artifact expired, starts a new history and says so.
+      # The history each run appends to, from the newest eval-history artifact a run on main
+      # uploaded, a failed run's included. Only no such artifact starts a new history; a failed
+      # lookup stops the run, so an empty history never replaces a real one.
       - name: Fetch the eval history
+        if: ${{ !inputs.compare }}
         env:
           GH_TOKEN: ${{ github.token }}
           DEST: ${{ runner.temp }}/paraos/data/eval-runs
         run: |
           mkdir -p "$DEST"
-          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml \
-            --status completed --limit 5 --json databaseId --jq '.[].databaseId'); do
-            if gh run download "$id" --repo "$GITHUB_REPOSITORY" -n eval-history -D "$DEST"; then
-              echo "history from run $id: $(wc -l < "$DEST/history.jsonl") earlier runs"
-              exit 0
-            fi
-          done
-          echo "no earlier history: this run starts it"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=eval-history&per_page=30" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
+                  | .[0].workflow_run.id // empty')
+          if [ -z "$id" ]; then
+            echo "no earlier history: this run starts it"
+            exit 0
+          fi
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" -n eval-history -D "$DEST"
+          echo "history from run $id: $(wc -l < "$DEST/history.jsonl") earlier runs"
       # Three trials a case, so a summary reads a pass rate rather than one draw. --threshold 0:
       # a low score never fails the job. --keep-temp keeps the traces the summary reads the model
       # from. TMPDIR keeps case folders off /tmp, which the shell cannot write.
@@ -93,6 +101,7 @@ jobs:
           TMPDIR: ${{ runner.temp }}
           CASE: ${{ inputs.case }}
           MODEL: ${{ inputs.model }}
+          COMPARE: ${{ inputs.compare }}
         run: |
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             echo "::error::No CLAUDE_CODE_OAUTH_TOKEN secret: run claude setup-token and add it"
@@ -100,6 +109,7 @@ jobs:
           fi
           args=(--shell --summary "$GITHUB_STEP_SUMMARY")
           if [ -n "$CASE" ]; then args+=(--case "$CASE"); fi
+          if [ -n "$COMPARE" ]; then args+=(--compare "$COMPARE"); fi
           vendor=(--runs 3 --threshold 0 --concurrency 4 --max-cost-usd 60 --keep-temp)
           if [ -n "$MODEL" ]; then vendor+=(--model "$MODEL"); fi
           python tools/eval.py "${args[@]}" -- "${vendor[@]}"

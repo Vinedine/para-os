@@ -81,7 +81,8 @@ run lacks.
 **A case joins the regression set** once it passed every trial in each of the last three
 weekly runs, graded by code (a pattern, a file, a tool call) rather than a model judge where it
 can be: tag it `regression`. It leaves when it fails two runs running: fix the test or the rule,
-or drop the tag and it is back in the capability set.
+or drop the tag and it is back in the capability set. The first set came from one-trial runs:
+the cases that passed every check in the last five full runs before three trials began.
 
 ## Checking a skill change
 
@@ -104,7 +105,8 @@ the checks that differ and a verdict: lower or higher where the pass rates diffe
 or more (2 of 6 trials), else same or within noise, with "missed a trial" on a regression case
 that did. A trial that errored counts on neither side and buys no more trials, and a side that
 writes no result stops the comparison. It appends nothing to the history. Without `--case` or `--tag` it runs the cases the change touches and prints the rule
-that picked each (`touched_cases` in `tools/eval.py`). Add `-- --keep-temp` to keep each run's
+that picked each (`touched_cases` in `tools/eval.py`). A skill's description can also change
+which skill another case's prompt reaches: add such cases with `--case`. Add `-- --keep-temp` to keep each run's
 `trace.jsonl`, which is the only way to see why a regex grader failed.
 
 Read the failures on both sides before blaming the change. The `para-triage` prose cut

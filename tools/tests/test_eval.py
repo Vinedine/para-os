@@ -252,7 +252,7 @@ class History(unittest.TestCase):
             "run": "20990101T000000", "startedAt": "start", "commit": "abc1234",
             "claudeVersion": "2.1.0", "model": "m", "partial": False, "costUsd": 0.6123})
         self.assertEqual(line["cases"]["a"], {
-            "trials": 3, "passed": 2, "graders": {"g1": 3, "g2": 1}, "errors": 1,
+            "trials": 3, "passed": 2, "graders": {"g1": 2, "g2": 1}, "errors": 1,
             "costUsd": 0.6, "regression": True, "without": {"trials": 3, "passed": 1}})
         self.assertEqual(line["cases"]["b"]["regression"], False)
         self.assertNotIn("without", line["cases"]["b"])
@@ -278,6 +278,10 @@ class Flags(unittest.TestCase):
         earlier = [entry("1", {"a": stats(2, regression=True)})]
         self.assertEqual(self.flag(stats(2, regression=True), earlier),
                          {"a": "failing two runs running"})
+
+    def test_an_errored_trial_is_no_miss(self):
+        earlier = [entry("1", {"a": stats(2, regression=True, errors=1)})]
+        self.assertEqual(self.flag(stats(2, regression=True, errors=1), earlier), {})
 
     def test_a_capability_case_short_twice_is_only_a_fall_or_nothing(self):
         self.assertEqual(self.flag(stats(2), [entry("1", {"a": stats(2)})]), {})
@@ -349,23 +353,26 @@ class Summary(unittest.TestCase):
         regression, capability = text.split("### Capability set")
         self.assertIn("### Regression set (must pass every trial)", regression)
         self.assertIn("| steady | 2/3 |", regression)
-        self.assertIn("| wide | 1/1 |", capability)
+        self.assertIn("| wide | 0/1 |", capability)
         self.assertNotIn("steady", capability)
 
     def test_the_header_counts_cases_that_passed_every_trial(self):
-        self.assertIn("1 of 2 cases passed every trial. Claude Code 2.1.0", self.two_sets())
+        self.assertIn("0 of 2 cases passed every trial that ran. Claude Code 2.1.0",
+                      self.two_sets())
+        self.assertIn("1 of 1 cases passed every trial that ran.",
+                      self.summary([trial(True), trial(False, error="timeout")]))
 
     def test_each_row_names_its_delta_missed_checks_and_errors(self):
         text = self.two_sets()
         self.assertIn("| steady | 2/3 |  | +0.50 | g2 2/3 |  |", text)
-        self.assertIn("| wide | 1/1 |  |  | g2 0/1 | 1: usage limit hit |", text)
+        self.assertIn("| wide | 0/1 |  |  |  | 1: usage limit hit |", text)
 
     def test_last_run_reads_the_previous_comparable_run(self):
         history = [entry("1", {"steady": stats(1), "wide": stats(0)}, model="?"),
                    entry("2", {"steady": stats(3)}, model="?", partial=True)]
         text = self.two_sets(history)
         self.assertIn("| steady | 2/3 | 1/3 |", text)
-        self.assertIn("| wide | 1/1 | 0/3 |", text)
+        self.assertIn("| wide | 0/1 | 0/3 |", text)
 
     def test_flags_are_listed(self):
         history = [entry("1", {"steady": stats(1, regression=True)}, model="?")]

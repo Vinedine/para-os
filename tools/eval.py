@@ -213,17 +213,19 @@ def ran(stats):
 def case_stats(case):
     """One case's trials as counts: the with-skill arm's trials, passes, passes per scored
     grader and errors, the cost of every arm (the harness's own costUsd, judges excluded, as
-    its total is), and the no-skill arm's trials and passes where it ran."""
+    its total is), and the no-skill arm's trials and passes where it ran. A trial that errored
+    counts in trials and errors only."""
     arms = case.get("arms", {})
     runs = arms.get("with", [])
+    ok = [r for r in runs if not r.get("error")]
     graders = {}
-    for r in runs:
+    for r in ok:
         for g in r.get("graders", []):
             if g.get("scored", True):
                 name = g.get("name", "?")
                 graders[name] = graders.get(name, 0) + bool(g.get("passed"))
-    stats = {"trials": len(runs), "passed": sum(bool(r.get("passed")) for r in runs),
-             "graders": graders, "errors": sum(1 for r in runs if r.get("error")),
+    stats = {"trials": len(runs), "passed": sum(bool(r.get("passed")) for r in ok),
+             "graders": graders, "errors": len(runs) - len(ok),
              "costUsd": round(sum(r.get("costUsd", 0) for arm in arms.values() for r in arm), 4)}
     without = arms.get("without", [])
     if without:
@@ -306,7 +308,7 @@ def flags(line, history):
         prev = prior[-1]
         if len(prior) >= 2 and not any(s["passed"] for s in (now, *prior[-2:])):
             out.append((name, BROKEN))
-        elif now.get("regression") and all(s["passed"] < s["trials"] for s in (now, prev)):
+        elif now.get("regression") and all(s["passed"] < ran(s) for s in (now, prev)):
             out.append((name, "failing two runs running"))
         elif _order(prev, now) < 0:
             out.append((name, f"fell from {ratio(prev)} to {ratio(now)}, not a finding on its own"))
@@ -334,8 +336,8 @@ def summary_markdown(result, line, history=()):
         lines += [f"**Partial run** ({result.get('partialReason', 'no reason given')}): "
                   f"leave it out of any trend.", ""]
     stats = line["cases"]
-    full = sum(bool(s["trials"]) and s["passed"] == s["trials"] for s in stats.values())
-    lines += [f"{full} of {len(stats)} cases passed every trial. "
+    full = sum(measured(s) and s["passed"] == ran(s) for s in stats.values())
+    lines += [f"{full} of {len(stats)} cases passed every trial that ran. "
               f"Claude Code {result.get('claudeVersion', '?')}, model {line['model']}, judge "
               f"{suite.get('judgeModel', '?')}, ablation {suite.get('ablation', '?')}, "
               f"{result.get('costUsd', 0):.2f} USD at list price, "
@@ -346,8 +348,8 @@ def summary_markdown(result, line, history=()):
         s, prior = stats[name], past(runs, name)
         errors = [r["error"] for r in case.get("arms", {}).get("with", []) if r.get("error")]
         delta = case.get("aggregates", {}).get("delta")
-        missed = ", ".join(f"{g} {k}/{s['trials']}" for g, k in s["graders"].items()
-                           if k < s["trials"])
+        missed = ", ".join(f"{g} {k}/{ran(s)}" for g, k in s["graders"].items()
+                           if k < ran(s))
         rows[s["regression"]].append(
             f"| {name} | {ratio(s)} | {ratio(prior[-1]) if prior else ''} | "
             f"{'' if delta is None else f'{delta:+.2f}'} | {cell(missed, 200)} | "
@@ -576,9 +578,9 @@ def touched_cases(paths, cases):
     """(names, [(rule, names)], unmoved paths): the cases among `cases` ({name: tags}) that a
     change to `paths` can move, each rule with what it selected. A skill's folder selects the
     cases tagged with its name less its prefix (para-daily-brief gives daily-brief,
-    property-dealsheet dealsheet), or every case where none is, as its description can take a
-    trigger from any case; para-shared, or a file loose in a skills folder, selects every
-    case. A path evals/_fixture/kit links to also selects the cases whose setup reads the kit,
+    property-dealsheet dealsheet), or every case where none is; para-shared, or a file loose in
+    a skills folder, selects every case. A description edit can also change which skill
+    another case's prompt reaches: only --case or --tag adds such a case. A path evals/_fixture/kit links to also selects the cases whose setup reads the kit,
     and examples/ the cases whose setup reads an example vault. Any other path, evals/
     included, is the same in both plugins and moves nothing."""
     every = set(cases)
