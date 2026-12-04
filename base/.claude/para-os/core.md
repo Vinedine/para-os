@@ -82,7 +82,7 @@ This vault is the memory: never the agent's built-in memory, a `memory/` folder 
 
 A script the agent writes lives in `resources/scripts/` (its `README.md` names the state buckets); credentials, caches and bulk data live under `~/.paraos/`, never in a synced folder.
 
-**A failing integration is repaired or reported, never edited or replaced**: two scripts for one source is a defect, and one for a source no integration covers is first proposed as that gap.
+**A failing integration is repaired or reported, never replaced**: two scripts for one source is a defect, and one for a source no integration covers is first proposed as that gap.
 
 ## Do not add
 
