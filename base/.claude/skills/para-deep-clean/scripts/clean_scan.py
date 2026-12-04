@@ -39,13 +39,13 @@ try:
         DEEP_CLEAN_LOG, FALSELY_OVERDUE_DAYS, FROZEN_MARKER_RE,
         HEADING_RE, LINK_ROOTS, MARKED_SUFFIXES, NOT_CARDS, OPEN_ITEM_CAP, STALE_UNDATED_DAYS,
         abspath, action_files, add_months, cap_count, closed_tasks, contact_names,
-        dangling_links, date_arg,
+        dangling_links, date_arg, declarations,
         deep_clean_stamp, duplicates, emit, entity_candidates, entity_doc, extract_links, field_ci,
         find_clone, git, git_blame_line_date, hashes, header_fields, inbound_references_by_name,
         integration_markers, is_separator_row, iso, kit_files, last_deep_clean, lifecycles,
         link_files, link_spans, live_lines,
         log_entries, misplaced_checkboxes, norm, open_tasks, operator_card, other_checkbox_paths,
-        over_grown_briefs, parse_date, read_lines, read_text, reference_shape, rel_posix,
+        over_grown_briefs, parse_date, read_json, read_lines, read_text, reference_shape, rel_posix,
         resolve_entity, resolve_link, snapshot, split_lines, strip_code, table_cells,
         triage_items, under_any, utf8_stdout, vault_marker, vault_paths,
     )
@@ -713,6 +713,139 @@ def unmarked_scripts(vault):
             "unmarked": unmarked}
 
 
+# The pages the it and processes modules keep current (addons/it, addons/processes).
+IT_PAGE = "areas/it/brief.md"
+CONNECTIONS_PAGE = "areas/it/connections.md"
+REGISTER_DIR = "resources/processes"
+REGISTER = f"{REGISTER_DIR}/register.md"
+# The italic line under a page's title that opens on a label and a date, in any language
+# (`_Last checked: 2026-12-04._`), and what may follow the date on it: nothing.
+DATED_LINE_RE = re.compile(r"^_[^_:]{2,40}:\s*(\d{4}-\d{2}-\d{2})(.*)$")
+DATE_ONLY_TAIL_RE = re.compile(r"^\.?_\s*$")
+
+
+def dated_line(text):
+    """(date, whether the line holds its date only) for a page's dated line, the first one
+    above its first `##` heading; None where it has none."""
+    for line in split_lines(text):
+        if line.startswith("## "):
+            break
+        m = DATED_LINE_RE.match(line.strip())
+        if m:
+            return m.group(1), bool(DATE_ONLY_TAIL_RE.match(m.group(2)))
+    return None
+
+
+def own_skills(vault):
+    """The vault's own skills: each folder under `.claude/skills/` with a SKILL.md, less the
+    `para-` names the kit ships. A skill an add-on ships is listed too, for the skill to judge."""
+    root = vault / ".claude" / "skills"
+    return sorted(d.name for d in root.iterdir() if d.is_dir() and not d.name.startswith("para-")
+                  and (d / "SKILL.md").is_file()) if root.is_dir() else []
+
+
+def names_skill(text, skill):
+    """Whether `text` names `/skill` as a command, not as the tail of a path."""
+    return re.search(r"(?<![\w/.])/" + re.escape(skill) + r"(?![\w./-])", text) is not None
+
+
+def changed_on(path):
+    """The day a file last changed, by its modified time; None where it cannot be read."""
+    try:
+        return date.fromtimestamp(path.stat().st_mtime).isoformat()
+    except OSError:
+        return None
+
+
+def section_text(lines, title):
+    """The text under a `## <title>` heading, up to the next heading of its level or above."""
+    out, inside = [], False
+    for _, line in live_lines(lines):
+        m = HEADING_RE.match(line)
+        if m and len(m.group(1)) <= 2:
+            inside = len(m.group(1)) == 2 and m.group(2).strip().lower() == title.lower()
+            continue
+        if inside:
+            out.append(line)
+    return "\n".join(out)
+
+
+def script_entries(vault):
+    """Each script under resources/scripts/ by the name its README should give it: a script
+    file at the top, or the folder that holds one."""
+    folder = vault / "resources" / "scripts"
+    return sorted(p.name for p in folder.iterdir()
+                  if not p.name.startswith((".", "__", "test_")) and (
+                      p.is_file() and p.suffix.lower() in MARKED_SUFFIXES or p.is_dir() and any(
+                          f.suffix.lower() in MARKED_SUFFIXES for f in p.rglob("*")))
+                  ) if folder.is_dir() else []
+
+
+def module_pages(vault, modules):
+    """Where the pages the it and processes modules keep current no longer match the files,
+    for a vault that declares either module; None for any other. `pages` is every such page
+    the vault holds, an inventory; `findings` holds candidates only, each key present when it
+    found one. A scheduled task lives in the Claude app, not in a file: none of this sees one."""
+    it, processes = "it" in modules, "processes" in modules
+    if not (it or processes):
+        return None
+    skills = own_skills(vault)
+    skill_files = [f".claude/skills/{s}/SKILL.md" for s in skills]
+    # Each page, and the files a later change to which leaves it behind.
+    watched = {}
+    if it:
+        watched.update({IT_PAGE: skill_files + [".mcp.json"], CONNECTIONS_PAGE: [".mcp.json"]})
+    registers = []
+    if processes:
+        registers = [REGISTER] + sorted(rel_posix(vault, p) for p in
+                                        (vault / REGISTER_DIR).glob("register-*.md"))
+        watched.update((r, skill_files) for r in registers)
+    texts = {rel: read_text(vault / rel) for rel in watched if (vault / rel).is_file()}
+    found = {}
+    missing = [rel for rel in watched if rel not in texts]
+    if missing:
+        found["missing"] = missing
+
+    for key, pages in (("skills_not_on_it_page", [IT_PAGE] if IT_PAGE in texts else []),
+                       ("skills_not_in_register", registers if REGISTER in texts else [])):
+        text = "\n".join(texts.get(rel, "") for rel in pages)
+        unnamed = [s for s in skills if pages and not names_skill(text, s)]
+        if unnamed:
+            found[key] = unnamed
+
+    for rel, text in texts.items():
+        line = dated_line(text)
+        if line is None:
+            found.setdefault("no_dated_line", []).append(rel)
+            continue
+        day, date_only = line
+        if not date_only:
+            found.setdefault("dated_line_not_a_date", []).append(rel)
+        later = []
+        for f in watched[rel]:
+            changed = changed_on(vault / f)
+            if changed and changed > day:
+                later.append({"file": f, "changed": changed})
+        if later:
+            found.setdefault("changed_after_dated_line", []).append(
+                {"page": rel, "dated": day, "changed": later})
+
+    if it:
+        mcp = read_json(vault / ".mcp.json")
+        servers = (mcp.get("mcpServers") if isinstance(mcp, dict) else None) or {}
+        listed = section_text(read_lines(vault / "CLAUDE.md"), "Connections")
+        unlisted = [name for name in servers if name not in listed]
+        if unlisted:
+            found["servers_not_in_connections"] = unlisted
+        readme = vault / "resources" / "scripts" / "README.md"
+        if readme.is_file():
+            named = read_text(readme)
+            unnamed = [name for name in script_entries(vault) if name not in named]
+            if unnamed:
+                found["scripts_not_in_readme"] = unnamed
+    return {"pages": sorted(texts), "findings": found}
+
+
 NEAR_RATIO = 0.6      # a sentence this close in words to a kit sentence is a reworded copy
 SENTENCE_MIN = 6      # a shorter one matches by accident
 SENTENCE_RE = re.compile(r"(?<=[.;:])\s+")
@@ -867,12 +1000,16 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=()):
     scripts = unmarked_scripts(vault)
     touched |= {vault / f for f in scripts["unmarked"]}
 
+    pages = module_pages(vault, declarations(vault)["modules"])
+    touched |= {vault / f for f in (pages or {}).get("pages", [])}
+
     return {"map": map_, "placeholders": placeholders, "dangling": dangling,
             "wikilinks": wikilinks, "uncited_contacts": uncited,
             "uncited_exempt": uncited_exempt, "inline_contact_details": inline_details,
             "duplicates": dup, "figure_pairs": figs, "archive": archive,
             "resources_loose": res_loose, "stale_drafts": drafts,
             "conflict_copies": conflicts, "scripts": scripts, "own_rules": own_rules(vault),
+            "module_pages": pages,
             "snapshot": snapshot(sorted(touched | {vault / "CLAUDE.md"}, key=str))}
 
 
@@ -1220,7 +1357,7 @@ def scan(vault, today, phase, ref, clone, templates_dirs, dated_pattern, heading
 
 
 INVENTORY = ("map/top_level", "uncited_exempt", "duplicates/skipped", "scripts/marked",
-             "scripts/unmarked", "own_rules")
+             "scripts/unmarked", "own_rules", "module_pages/pages")
 
 
 def item_count(value, path=""):

@@ -1224,6 +1224,97 @@ class Scripts(VaultCase):
         self.assertEqual(self.run_scan("1")["phase1"]["scripts"], {"marked": [], "unmarked": []})
 
 
+class ModulePages(VaultCase):
+    """The pages the it and processes modules keep current, against the vault's own files."""
+
+    def declare(self, modules, rest=""):
+        write(self.root, "CLAUDE.md", f"# Vault\n\n**Modules:** {modules}\n\n{rest}")
+
+    def skill(self, name, day=None):
+        path = write(self.root, f".claude/skills/{name}/SKILL.md", f"# {name}\n")
+        if day:
+            stamp = time.mktime(date.fromisoformat(day).timetuple()) + 12 * 3600
+            os.utime(path, (stamp, stamp))
+        return path
+
+    def page(self, rel, body="", line="_Last checked: 2026-12-01._"):
+        write(self.root, rel, f"# Page\n\n{line}\n\n{body}\n\n## Section\n")
+
+    def findings(self):
+        return self.run_scan("1")["phase1"]["module_pages"]["findings"]
+
+    def test_a_vault_declaring_neither_module_gets_no_check(self):
+        self.declare("sales")
+        self.assertIsNone(self.run_scan("1")["phase1"]["module_pages"])
+
+    def test_each_module_looks_only_for_its_own_pages(self):
+        self.declare("it")
+        self.assertEqual(self.findings(), {"missing": ["areas/it/brief.md",
+                                                       "areas/it/connections.md"]})
+        self.declare("processes")
+        self.assertEqual(self.findings(), {"missing": ["resources/processes/register.md"]})
+
+    def test_an_own_skill_the_it_page_does_not_name_as_a_command(self):
+        self.declare("it")
+        for name in ("weekly-report", "invoices", "para-triage"):
+            self.skill(name, "2026-11-01")
+        self.page("areas/it/brief.md", "`/weekly-report` runs on Mondays; see ../x/invoices.md.")
+        self.page("areas/it/connections.md")
+        self.assertEqual(self.findings(), {"skills_not_on_it_page": ["invoices"]})
+
+    def test_a_register_beside_the_register_counts_as_part_of_it(self):
+        self.declare("processes")
+        for name in ("weekly-report", "invoices"):
+            self.skill(name, "2026-11-01")
+        self.page("resources/processes/register.md", "| Reporting | `/weekly-report` |")
+        self.assertEqual(self.findings(), {"skills_not_in_register": ["invoices"]})
+        self.page("resources/processes/register-board.md", "| Invoices | `/invoices` |")
+        got = self.run_scan("1")["phase1"]["module_pages"]
+        self.assertEqual(got["findings"], {})
+        self.assertEqual(got["pages"], ["resources/processes/register-board.md",
+                                        "resources/processes/register.md"])
+
+    def test_a_dated_line_holds_its_date_and_nothing_else_in_any_language(self):
+        self.declare("it")
+        self.page("areas/it/brief.md",
+                  line="_Last checked: 2026-12-01 for the new task; 2026-11-30 for the mail._")
+        self.page("areas/it/connections.md", line="_Zuletzt geprüft: 2026-12-01._")
+        self.assertEqual(self.findings(), {"dated_line_not_a_date": ["areas/it/brief.md"]})
+        self.page("areas/it/brief.md", line="Checked recently.")
+        self.assertEqual(self.findings(), {"no_dated_line": ["areas/it/brief.md"]})
+
+    def test_a_skill_or_server_list_changed_after_a_page_was_dated(self):
+        self.declare("it", "## Connections\n\n- **crm** (server): reads.\n")
+        self.skill("weekly-report", "2026-12-05")
+        mcp = write(self.root, ".mcp.json", json.dumps({"mcpServers": {"crm": {}}}))
+        stamp = time.mktime(date(2026, 11, 20).timetuple())
+        os.utime(mcp, (stamp, stamp))
+        self.page("areas/it/brief.md", "`/weekly-report`")
+        self.page("areas/it/connections.md")
+        self.assertEqual(self.findings(), {"changed_after_dated_line": [{
+            "page": "areas/it/brief.md", "dated": "2026-12-01",
+            "changed": [{"file": ".claude/skills/weekly-report/SKILL.md",
+                         "changed": "2026-12-05"}]}]})
+
+    def test_a_server_counts_as_named_only_under_connections(self):
+        self.declare("it", "## Connections\n\n- **crm** (server): reads.\n\n"
+                           "## Do not add\n\n- Nothing from books.\n")
+        write(self.root, ".mcp.json", json.dumps({"mcpServers": {"crm": {}, "books": {}}}))
+        self.page("areas/it/brief.md", line="_Last checked: 2099-01-01._")
+        self.page("areas/it/connections.md", line="_Last checked: 2099-01-01._")
+        self.assertEqual(self.findings(), {"servers_not_in_connections": ["books"]})
+
+    def test_a_script_the_scripts_readme_does_not_name(self):
+        self.declare("it")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        write(self.root, "resources/scripts/README.md", "# scripts\n\n- `sync.py`: the sync.\n")
+        for rel in ("sync.py", "sync.config.json", "test_sync.py", "mail/mail.py",
+                    "notes/readme.md"):
+            write(self.root, f"resources/scripts/{rel}", "x\n")
+        self.assertEqual(self.findings(), {"scripts_not_in_readme": ["mail"]})
+
+
 class ConflictCopies(VaultCase):
 
     def test_sync_conflict_copies_are_listed_with_their_survivor(self):
