@@ -10,9 +10,9 @@ exit 0, so an interactive `/para-upgrade` still writes kit files.
 
 A run is unattended when `PARAOS_UNATTENDED=1` is set, or when its session transcript opens on a
 scheduled task: Claude Code writes `"turnOrigin": "scheduled"` on that first user record and wraps
-its prompt in `<scheduled-task`. A subagent's transcript is read together with its session's. A
-transcript the input names but that cannot be read counts as unattended, since refusing a kit
-write costs a retry and allowing a planted one costs every later session.
+its prompt in `<scheduled-task`. A subagent's transcript is read together with its session's. Either
+one that cannot be read counts as unattended, since refusing a kit write costs a retry and
+allowing a planted one costs every later session.
 
 It sees only the file tools: a shell command that writes a file passes it.
 """
@@ -70,7 +70,7 @@ def unattended(event):
     if not named:
         return False
     answers = [opens_scheduled(t) for t in transcripts(named)]
-    return answers[0] is None or any(answers)
+    return None in answers or any(answers)
 
 
 def main():

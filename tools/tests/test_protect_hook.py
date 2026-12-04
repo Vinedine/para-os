@@ -81,6 +81,11 @@ class Refuses(HookCase):
         r = self.run_hook("Write", self.vault / ".mcp.json", sub)
         self.assertEqual(r.returncode, 2)
 
+    def test_a_subagent_whose_session_transcript_is_unreadable(self):
+        sub = self.transcript(HUMAN, rel="abc/subagents/agent-1.jsonl")
+        r = self.run_hook("Write", self.vault / "CLAUDE.md", sub)
+        self.assertEqual(r.returncode, 2)
+
     def test_an_unreadable_transcript(self):
         r = self.run_hook("Write", self.vault / "CLAUDE.md", self.root / "missing.jsonl")
         self.assertEqual(r.returncode, 2)
