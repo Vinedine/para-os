@@ -8,6 +8,7 @@ ones: everything else here is filename arithmetic, but a redaction bug writes a 
 file contents into a log and nothing downstream would ever notice.
 """
 
+import datetime
 import importlib.util
 import io
 import json
@@ -275,7 +276,7 @@ class TestConfig(unittest.TestCase):
             script = Path(tmp) / "activity.py"
             script.touch()
             script.with_name("activity.config.json").write_text("{not json", encoding="utf-8")
-            self.assertEqual(ledger.load_config(script), ledger.DEFAULTS)
+            self.assertEqual(ledger.load_config(script), dict(ledger.DEFAULTS, retention_days=0))
 
     def test_a_setting_of_the_wrong_type_falls_back_to_its_default(self):
         # A string where a number belongs reaches arithmetic before the line is written,
@@ -297,7 +298,34 @@ class TestConfig(unittest.TestCase):
             script.touch()
             script.with_name("activity.config.json").write_text(
                 '[{"record_prompts": false}]', encoding="utf-8")
-            self.assertEqual(ledger.load_config(script), ledger.DEFAULTS)
+            self.assertEqual(ledger.load_config(script), dict(ledger.DEFAULTS, retention_days=0))
+
+
+class TestRetentionSetting(unittest.TestCase):
+    """A retention the hook cannot read keeps every day: a typing error never deletes one."""
+
+    def days(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "activity.py"
+            script.touch()
+            if text is not None:
+                script.with_name("activity.config.json").write_text(text, encoding="utf-8")
+            return ledger.load_config(script)["retention_days"]
+
+    def test_no_config_or_no_setting_keeps_thirty_days(self):
+        self.assertEqual(self.days(None), 30)
+        self.assertEqual(self.days('{"record_prompts": false}'), 30)
+
+    def test_the_vault_sets_its_own_number_and_zero_keeps_everything(self):
+        self.assertEqual(self.days('{"retention_days": 365}'), 365)
+        self.assertEqual(self.days('{"retention_days": 0}'), 0)
+
+    def test_a_setting_or_a_file_that_cannot_be_read_keeps_everything(self):
+        for text in ('{"retention_days": "365"}', '{"retention_days": 365.0}',
+                     '{"retention_days": true}', '{"retention_days": null}',
+                     '{"retention_days": 365,}', '[365]'):
+            with self.subTest(text=text):
+                self.assertEqual(self.days(text), 0)
 
 
 class TestPersonalOverride(unittest.TestCase):
@@ -823,6 +851,88 @@ class TestSessionEndEndToEnd(unittest.TestCase):
             self.assertNotIn("summary", line)
 
 
+class TestRetention(unittest.TestCase):
+    """prune() deletes whole day files past the retention, and nothing else."""
+
+    TODAY = datetime.datetime(2026, 3, 31, 9, 0)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name).resolve() / "resources" / "logs" / "sessions"
+        self.folder.mkdir(parents=True)
+
+    def day(self, days_ago, tail="ann-abcd1234.jsonl", folder=None):
+        stamp = (self.TODAY - datetime.timedelta(days=days_ago)).strftime("%Y%m%d")
+        path = (folder or self.folder) / f"{stamp}-{tail}"
+        path.write_text('{"event": "SessionStart"}\n', encoding="utf-8")
+        return path
+
+    def names(self):
+        return sorted(p.name for p in self.folder.iterdir())
+
+    def test_days_past_the_retention_are_deleted_and_the_rest_kept(self):
+        gone = [self.day(31), self.day(31, "bob-ffff0000.jsonl"), self.day(400)]
+        kept = [self.day(0), self.day(1), self.day(30)]
+        ledger.prune(self.folder, self.TODAY, 30)
+        self.assertEqual(self.names(), sorted(p.name for p in kept))
+        self.assertFalse(any(p.exists() for p in gone))
+
+    def test_a_sync_clients_conflict_copy_of_a_day_file_goes_with_its_day(self):
+        self.day(31, "ann-abcd1234 (1).jsonl")
+        self.day(31, "ann-abcd1234-conflict.jsonl")
+        ledger.prune(self.folder, self.TODAY, 30)
+        self.assertEqual(self.names(), [])
+
+    def test_zero_or_less_keeps_everything(self):
+        self.day(31)
+        self.day(4000)
+        for days in (0, -1, 10 ** 7, 10 ** 12):
+            with self.subTest(days=days):
+                ledger.prune(self.folder, self.TODAY, days)
+                self.assertEqual(len(self.names()), 2)
+
+    def test_a_file_that_is_not_a_day_file_is_never_deleted(self):
+        foreign = ["README.md", "notes.jsonl", "20200101.jsonl", "20200101-ann-abcd1234.jsonl.bak",
+                   "20200101-ann-abcd1234.json", "x20200101-ann-abcd1234.jsonl",
+                   "20201340-ann-abcd1234.jsonl", "2020-01-01-ann-abcd1234.jsonl"]
+        for name in foreign:
+            (self.folder / name).write_text("kept", encoding="utf-8")
+        folder_named_like_a_day = self.folder / "20200101-ann-abcd1234.jsonl.d"
+        folder_named_like_a_day.mkdir()
+        as_a_folder = self.folder / "20200102-ann-abcd1234.jsonl"
+        as_a_folder.mkdir()
+        (as_a_folder / "inside.txt").write_text("kept", encoding="utf-8")
+        below = self.day(400, folder=folder_named_like_a_day)
+        above = self.day(400, folder=self.folder.parent)
+        ledger.prune(self.folder, self.TODAY, 30)
+        self.assertEqual(self.names(), sorted(foreign + [folder_named_like_a_day.name,
+                                                         as_a_folder.name]))
+        self.assertTrue(below.exists() and above.exists())
+        self.assertTrue((as_a_folder / "inside.txt").exists())
+
+    def test_a_file_that_cannot_be_deleted_is_left_and_the_others_still_go(self):
+        held = self.day(40)
+        self.day(41, "bob-ffff0000.jsonl")
+        real = os.unlink
+
+        def unlink(path, *a, **kw):
+            if Path(path).name == held.name:
+                raise PermissionError("held by the sync client")
+            return real(path, *a, **kw)
+
+        with mock.patch("os.unlink", side_effect=unlink):
+            ledger.prune(self.folder, self.TODAY, 30)
+        self.assertEqual(self.names(), [held.name])
+
+    def test_a_folder_that_is_missing_or_cannot_be_listed_does_not_raise(self):
+        ledger.prune(self.folder / "gone", self.TODAY, 30)
+        self.day(40)
+        with mock.patch("os.scandir", side_effect=PermissionError("locked")):
+            ledger.prune(self.folder, self.TODAY, 30)
+        self.assertEqual(len(self.names()), 1)
+
+
 class TestHookInProcess(unittest.TestCase):
     """main() run in this process against an installed copy's location.
 
@@ -901,6 +1011,46 @@ class TestHookInProcess(unittest.TestCase):
         line = session_lines(self.root)[0]
         self.assertEqual(line["touched"], ["resources/customers/c0.md", "resources/customers/c1.md"])
         self.assertEqual(line["touched_total"], 5)
+
+    def old_day(self, days_ago=45):
+        stamp = (datetime.datetime.now() - datetime.timedelta(days=days_ago)).strftime("%Y%m%d")
+        return self.write(f"resources/logs/sessions/{stamp}-ann-smith-0ld0ld0l.jsonl")
+
+    def test_a_session_start_deletes_the_days_past_the_retention_and_records_itself(self):
+        old, recent = self.old_day(45), self.old_day(5)
+        self.run_hook({"hook_event_name": "SessionStart", "session_id": "abcdef123456"})
+        self.assertFalse(old.exists())
+        self.assertTrue(recent.exists())
+        [own] = (self.root / "resources" / "logs" / "sessions").glob("*-abcdef12.jsonl")
+        self.assertEqual(json.loads(own.read_text(encoding="utf-8"))["event"], "SessionStart")
+
+    def test_no_other_event_deletes_anything(self):
+        old = self.old_day()
+        for name in ("UserPromptSubmit", "PostToolUse", "SessionEnd"):
+            self.run_hook({"hook_event_name": name, "session_id": "abcdef123456"})
+        self.assertTrue(old.exists())
+
+    def test_a_retention_of_zero_or_one_that_cannot_be_read_keeps_every_day(self):
+        old = self.old_day(4000)
+        for settings in ({"retention_days": 0}, {"retention_days": "30"}):
+            with self.subTest(settings=settings):
+                self.configure(**settings)
+                self.run_hook({"hook_event_name": "SessionStart", "session_id": "abcdef123456"})
+                self.assertTrue(old.exists())
+
+    def test_a_longer_retention_keeps_what_the_default_would_delete(self):
+        old = self.old_day(45)
+        self.configure(retention_days=60)
+        self.run_hook({"hook_event_name": "SessionStart", "session_id": "abcdef123456"})
+        self.assertTrue(old.exists())
+
+    def test_a_delete_that_fails_still_records_the_session_start(self):
+        old = self.old_day()
+        with mock.patch("os.unlink", side_effect=PermissionError("held by the sync client")):
+            self.run_hook({"hook_event_name": "SessionStart", "session_id": "abcdef123456"})
+        self.assertTrue(old.exists())
+        self.assertEqual(len(list((self.root / "resources" / "logs" / "sessions").glob(
+            "*-abcdef12.jsonl"))), 1)
 
     def test_a_session_end_summarises_its_own_session_only(self):
         # One file per session is what keeps concurrent sessions from reading as one.

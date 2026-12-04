@@ -12,7 +12,7 @@ Git tells you what changed in a vault. This tells you what someone **asked for**
 
 ## What it adds
 
-1. **A fixed file** ([`para-os/activity.md`](para-os/activity.md)): `## Activity ledger`, stating that the vault records its use, where the ledger lives, and that nothing moves, rewrites or deletes a ledger file.
+1. **A fixed file** ([`para-os/activity.md`](para-os/activity.md)): `## Activity ledger`, stating that the vault records its use, where the ledger lives, and that no skill and no hand edit changes a ledger file.
 2. **The ledger script** ([`pipeline/activity.py`](pipeline/activity.py)), copied into the vault's `resources/scripts/`. Its `para-os-integration: activity` marker puts it in `/para-upgrade`'s drift check like any integration.
 
 ## When it earns its place
@@ -60,6 +60,7 @@ Optional `resources/scripts/activity.config.json`, beside the script:
 | `touched_max_files` | `40` | Cap on paths listed in one line. The uncapped count survives as `touched_total` |
 | `touched_slack_ms` | `2000` | How far before the tool's own start the window reaches, covering this hook's start-up. Raise it on a slow machine; every extra second widens the window for a false positive |
 | `record_summary` | `true` | The `SessionEnd` summary below. Set `false` to drop it |
+| `retention_days` | `30` | Days of ledger kept: each session start deletes the session files of older days. `0` keeps every day, and so does a value that is not a whole number or a config file that does not parse |
 
 Each person can also keep their own words out of a shared ledger with `{"record_prompts": false}` in `~/.paraos/activity.json`, on their own machine and outside the vault. Only `record_prompts` is read from it, and the stricter of the two files wins.
 
@@ -121,6 +122,22 @@ Whoever uses the vault should hear this before the first session, in their words
 - What is recorded: what you ask, which tools run, what fails. Not file contents, not your conversation.
 - Why: to fix the parts of this that do not work, which is otherwise guesswork.
 - Where it lives: in your own vault, in your own tenant. Readable by everyone who can open the vault folder, so in a shared vault by every writer.
+- How long it is kept: the number of days the vault's `retention_days` says.
 - What it is not: an audit of individuals or a measure of anyone's output.
 
 If any of that is uncomfortable to say plainly, that discomfort is the finding, and the honest move is not to install this.
+
+## Removing it
+
+Only on the keeper's word, and only while no session is open in the vault on any machine.
+
+1. Run the installer with `--remove`:
+
+   ```bash
+   # Windows: py -3
+   python3 <clone>/addons/activity/pipeline/activity_install.py --vault <vault> --remove
+   ```
+
+   It takes the hooks out of `.claude/settings.json` first, then the module out of `CLAUDE.md` and the row out of the scripts README, and deletes `activity.md`, `activity.py` and `activity.config.json`. A settings file it lists under `elsewhere` still holds an activity hook: take it out there by hand.
+
+2. Delete `resources/logs/sessions/`, in the vault and in its mirror.
