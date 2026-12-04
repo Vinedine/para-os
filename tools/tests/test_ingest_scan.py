@@ -551,6 +551,54 @@ class Routing(Case):
         self.assertEqual([(t["candidates"], "contacts" in t) for t in got["to_judge"]],
                          [(["alpha", "beta"], False)])
 
+    def test_a_mailbox_the_run_does_not_pull_is_no_counterparty(self):
+        self.vault("asleep", [connector_row("asleep@example.org")], active=False)
+        self.vault("theirs", [connector_row("theirs@example.org")])
+        self.entries[-1]["machine"] = "the studio laptop"
+        self.vault("held", [connector_row("held@example.org", "Pulled by Lee.")])
+        self.vault("team", [SAM_ROW], claude=TEAM)
+        write(self.home, "operator.json", json.dumps({"card": "me"}))
+        self.entries.append({"name": "gone", "path": (self.root / "nowhere").as_posix(),
+                             "active": True, "purpose": "Not mounted."})
+        self.save_registry()
+        self.log("2026-10-23T12:00:00+00:00", source_plan={
+            "declaring_vaults": {"gone@example.org": ["gone"]}})
+        senders = ["asleep@example.org", "theirs@example.org", "held@example.org", SHARED,
+                   "gone@example.org"]
+        write(self.alpha, "areas/network/office.md", "\n".join(senders) + "\n")
+        prepared = self.prepare()
+        self.assertEqual(list(self.plan(prepared)["mailboxes"]), [WORK])
+        got = self.route(prepared, [gmail_thread(f"t{n}", sender=s)
+                                    for n, s in enumerate(senders)])
+        self.assertEqual([(t["thread_id"], "contacts" in t) for t in got["to_judge"]],
+                         [(f"t{n}", False) for n in range(len(senders))])
+
+    def test_the_operators_card_in_any_vault_is_no_counterparty(self):
+        home = self.vault("home")
+        write(home, "areas/network/me.md", "# Me\n\nalias@example.invalid\n")
+        write(self.home, "operator.json", json.dumps({"card": "me"}))
+        write(self.alpha, "areas/network/office.md", "alias@example.invalid\n")
+        got = self.route(self.prepare(), [gmail_thread(sender="Me <alias@example.invalid>")])
+        self.assertEqual(["contacts" in t for t in got["to_judge"]], [False])
+
+    def test_a_writer_on_any_roster_is_no_counterparty(self):
+        team = self.vault("team", claude=TEAM, active=False)
+        write(team, "areas/network/sam.md", "# Sam\n\nsam@team.example\n")
+        write(self.alpha, "areas/network/sam.md", "# Sam\n\nsam@team.example\n")
+        got = self.route(self.prepare(), [gmail_thread(sender="Sam <sam@team.example>")])
+        self.assertEqual(["contacts" in t for t in got["to_judge"]], [False])
+
+    def test_senders_are_ordered_by_their_instant_across_offsets(self):
+        write(self.alpha, "areas/network/anna.md", "anna@client.example\n")
+        write(self.alpha, "areas/network/bob.md", "bob@client.example\n")
+        thread = gmail_thread(received="2026-10-24T09:30:00+02:00")
+        thread["messages"].append({"message_id": "<t1b@client.example>",
+                                   "from": "Bob <bob@client.example>",
+                                   "received": "2026-10-24T08:00:00Z",
+                                   "subject": "Re: Quarterly report", "preview": "Agreed."})
+        routed = self.run_file(self.route(self.prepare(), [thread]))["threads"][0]
+        self.assertEqual(routed["reason"], "contact: anna@client.example")
+
     def test_a_roster_writer_is_no_counterparty_for_their_vault(self):
         claude = ("# alpha\n\n## Who writes this vault\n\n| Person | Role |\n|---|---|\n"
                   "| [Sam](areas/network/sam.md) | member |\n")

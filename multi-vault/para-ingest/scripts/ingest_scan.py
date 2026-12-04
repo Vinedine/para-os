@@ -43,13 +43,13 @@ thread shape without `routed` and `reason`), then, per thread:
 - passes a connector thread marked `"signin": true`, which needs only its mailbox, thread id
   and each message's `received` and `message_id`, straight to the run file;
 - decides it unrouted where the operator's exclusions drop it;
-- applies routing rule 1. A counterparty is a sender other than the plan's mailboxes, a message
-  its fetch script marks `from_owner`, and, per vault, its roster writers' card addresses. Each
-  candidate vault is searched for the address in the `.md` and `.txt` files of
-  `areas/network/` and every lifecycle PARA home (cut at its first placeholder), never under
-  `triage/` or a `sources/` folder. Where the addresses known to just one vault all name the
-  same vault, that vault decides, `contact: <address>`; otherwise the vaults the hits name
-  narrow the candidates, for the model to judge.
+- applies routing rule 1. A counterparty is a sender neither marked `from_owner` by its fetch
+  script nor in the plan's `owner_addresses`: every mailbox any registered vault declares and
+  every address on the operator's or a roster writer's card. Each candidate vault is searched
+  for it in the `.md` and `.txt` files of `areas/network/` and every lifecycle PARA home (cut
+  at its first placeholder), never under `triage/` or a `sources/` folder. Where the addresses
+  known to just one vault all name the same vault, that vault decides, `contact: <address>`;
+  otherwise the vaults the hits name narrow the candidates, for the model to judge.
 
 It writes `run.json` beside the plan, ready for stage.py: every thread kept, `routed` null and
 `candidates` set where undecided, with the run's `invocation`, `window_days` (its widest
@@ -329,22 +329,24 @@ def prepare(mode, paraos_home=None, now=None, days=None):
     invocation = f"/para-ingest {mode}" + (f" --days {days}" if days else "")
     logs, ledger = ingest_logs(home), read_ledger(home)
     card = operator_card(home)
-    vaults, mailboxes, syncs, skipped, held_rows, errors = [], {}, [], [], [], []
+    vaults, mailboxes, syncs, skipped, held_rows, errors, owners = [], {}, [], [], [], [], set()
 
     for entry in entries:
+        name, root = entry.get("name"), Path(str(entry.get("path") or ""))
+        sources, writers = triage_sources(root), roster(root)
+        owners |= {row["mailbox"].lower() for row in sources["rows"] if row["mailbox"]}
+        for c in {w["card"] for w in writers or []} | ({card} if card else set()):
+            owners |= addresses_in(root, (root / "areas" / "network").rglob(f"{c}.md"))
         if not ingested_here(entry):
             continue
-        name, root = entry.get("name"), Path(str(entry.get("path") or ""))
         if not (root / "CLAUDE.md").is_file():
             error = f"{name}: not mounted, or no CLAUDE.md at {entry.get('path')}"
             vaults.append({"name": name, "path": entry.get("path"), "declared": False,
                            "error": error})
             errors.append(error)
             continue
-        sources = triage_sources(root)
         vaults.append({"name": name, "path": entry.get("path"), "declared": sources["declared"],
                        "error": None})
-        writers = roster(root)
         me = writer(root, card) if writers else None
         for row in sources["rows"]:
             verdict, detail = reserved_for(row, writers, me)
@@ -377,6 +379,7 @@ def prepare(mode, paraos_home=None, now=None, days=None):
         declared = next((log["declaring_vaults"] for log in logs
                          if any(unread in names for names in
                                 (log["declaring_vaults"] or {}).values())), {})
+        owners |= {mailbox.lower() for mailbox, names in declared.items() if unread in names}
         for mailbox, names in declared.items():
             if unread in names and mailbox in mailboxes:
                 mailboxes[mailbox]["vaults"].append(unread)
@@ -411,6 +414,7 @@ def prepare(mode, paraos_home=None, now=None, days=None):
             "mailboxes": {mb: {k: held[k] for k in ("kind", "connector", "vaults",
                                                      "relevant_when", "since")}
                           for mb, held in mailboxes.items()},
+            "owner_addresses": sorted(owners),
             "purposes": {e.get("name"): e.get("purpose") for e in entries},
             "sync_runs": sync_runs, "fetch_runs": fetch_runs, "skipped": skipped,
             "errors": errors, "undelivered": still, "resolved": resolved,
@@ -466,7 +470,7 @@ def addresses_in(root, homes):
 
 
 class VaultIndex:
-    """Per vault, read once: the addresses rule 1 searches, less its writers'."""
+    """Per vault, read once: the addresses rule 1 searches."""
 
     def __init__(self, entries):
         self.entries, self.cache = entries, {}
@@ -474,11 +478,7 @@ class VaultIndex:
     def get(self, name):
         if name not in self.cache:
             root = Path(str(self.entries[name].get("path")))
-            writers = set()
-            for row in roster(root) or []:
-                cards = sorted((root / "areas" / "network").rglob(f"{row['card']}.md"))
-                writers |= addresses_in(root, cards)
-            self.cache[name] = addresses_in(root, home_paths(root)) - writers
+            self.cache[name] = addresses_in(root, home_paths(root))
         return self.cache[name]
 
 
@@ -550,14 +550,13 @@ def newest_of(thread, where):
     return instant, message, key
 
 
-def rule_one(thread, candidates, index, mailboxes):
+def rule_one(thread, candidates, index, owners):
     """(decided vault, address) or (None, None), and the hits: address to candidate vaults."""
-    owner = {mb.lower() for mb in mailboxes} | {address(m.get("from")) for m in thread["messages"]
-                                                if m.get("from_owner")}
+    own = set(owners) | {address(m.get("from")) for m in thread["messages"] if m.get("from_owner")}
     senders = []
-    for message in sorted(thread["messages"], key=lambda m: str(m.get("received"))):
+    for message in sorted(thread["messages"], key=lambda m: received_instant(m["received"])):
         sender = address(message.get("from"))
-        if sender and sender not in owner and sender not in senders:
+        if sender and sender not in own and sender not in senders:
             senders.append(sender)
     hits = {}
     for sender in senders:
@@ -625,7 +624,7 @@ def route(work, connectors=None, paraos_home=None, unread=()):
     index = VaultIndex(entries)
     to_judge, decided, vaults = [], [], {}
     for thread in survivors:
-        vault, hit, hits = rule_one(thread, thread["candidates"], index, plan["mailboxes"])
+        vault, hit, hits = rule_one(thread, thread["candidates"], index, plan["owner_addresses"])
         newest = thread["newest"]
         line = {"mailbox": thread["mailbox"], "thread_id": thread["thread_id"],
                 "subject": thread.get("subject") or newest.get("subject"),
