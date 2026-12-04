@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Install the activity module into a vault, or check an installed one, from a para-os clone
-at a committed ref.
+at a committed ref; or remove it.
 
 para-os-integration: activity 2026.12.01
 
     py -3 activity_install.py --vault <path> [--clone <path>] [--commit <ref>] [--check]
+    py -3 activity_install.py --vault <path> --remove
 
 Every file comes from the clone at `--commit` (default `origin/stable`, the ref /para-upgrade
 measures against), never from its working tree. Run again, an install changes nothing:
@@ -30,10 +31,16 @@ measures against), never from its working tree. Run again, an install changes no
 missing), `file` (missing, or not the ref's bytes), `not-wired` (an event with no activity
 hook), `other-command` (activity hooks other than the shipped group alone) and `elsewhere`.
 
-One JSON document on stdout. Exit codes: 0 installed, or no drift; 1 drift, or a shell in
-which the proof recorded nothing; 2 the shared library is missing; 3 not a vault, or a CLAUDE.md with
-no `**Type:**` line or no core import; 4 the clone or the ref cannot be read, or the ref ships
-no activity module; 5 `.claude/settings.json` is not a JSON object.
+`--remove` reads no clone and undoes the install in this order: every activity hook out of
+`.claude/settings.json`, with each group and event that leaves empty; the module off the
+`**Modules:**` line and its import out of `CLAUDE.md`; the scripts README's row; then the two
+files and `resources/scripts/activity.config.json`, deleted. The ledger stays, and `elsewhere`
+lists the settings files that still hold an activity hook.
+
+One JSON document on stdout. Exit codes: 0 installed, removed, or no drift; 1 drift, or a
+shell in which the proof recorded nothing; 2 the shared library is missing; 3 not a vault, or
+a CLAUDE.md with no `**Type:**` line or no core import; 4 the clone or the ref cannot be read,
+or the ref ships no activity module; 5 `.claude/settings.json` is not a JSON object.
 """
 
 import argparse
@@ -62,6 +69,7 @@ HOOKS = "addons/activity/pipeline/hooks.json"
 SETTINGS = ".claude/settings.json"
 README = "resources/scripts/README.md"
 SCRIPT = "resources/scripts/activity.py"
+CONFIG = "resources/scripts/activity.config.json"
 IMPORT, CORE = "@.claude/para-os/activity.md", "@.claude/para-os/core.md"
 FIELD_RE = re.compile(r"^\*\*(Type|Flavor|Modules):\*\*[ \t]*(.*?)[ \t]*$")
 SHELLS = (["sh", "-c"], ["pwsh", "-NoProfile", "-Command"],
@@ -116,6 +124,24 @@ def declared(text):
     return nl.join(lines)
 
 
+def undeclared(text):
+    """CLAUDE.md without the module on the `**Modules:**` line above its first `##`, a line
+    that leaves empty going whole, and without the import."""
+    nl, out, head = newline(text), [], True
+    for line in text.split(nl):
+        head = head and not line.startswith("## ")
+        m = FIELD_RE.match(line) if head else None
+        if m and m.group(1) == "Modules":
+            names = [n.strip() for n in m.group(2).split(",") if n.strip()]
+            if names == ["activity"]:
+                continue
+            if "activity" in names:
+                line = "**Modules:** " + ", ".join(n for n in names if n != "activity")
+        if line.strip() != IMPORT:
+            out.append(line)
+    return nl.join(out)
+
+
 # ----------------------------------------------------------------------------- settings
 
 def members(text):
@@ -167,19 +193,33 @@ def merged(hooks, shipped):
     return out
 
 
-def wire(text, shipped):
-    """settings.json's text with the shipped hooks merged in, its other bytes kept."""
+def unwired(hooks):
+    """The hooks without an activity hook, or a group or an event one leaves empty."""
+    out = {}
+    for event, groups in hooks.items():
+        if any(is_activity(h) for g in groups_of(hooks, event) for h in g.get("hooks") or []):
+            groups = [dict(g, hooks=[h for h in g.get("hooks") or [] if not is_activity(h)])
+                      for g in groups_of(hooks, event)]
+            groups = [g for g in groups if g["hooks"]]
+            if not groups:
+                continue
+        out[event] = groups
+    return out
+
+
+def wire(text, change):
+    """settings.json's text with its hooks changed, its other bytes kept."""
     if text is None:
-        return json.dumps({"hooks": shipped}, indent=2, ensure_ascii=False) + "\n"
+        return json.dumps({"hooks": change({})}, indent=2, ensure_ascii=False) + "\n"
     found, close = members(text)
     data, nl = json.loads(text), newline(text)
     line = text[text.rfind("\n", 0, found[0][1]) + 1:] if found else ""
     unit = re.match(r"[ \t]*", line).group(0) or "  "
     hooks = data.get("hooks") if isinstance(data.get("hooks"), dict) else {}
     at = next((m for m in found if m[0] == "hooks"), None)
-    if at and merged(hooks, shipped) == hooks:
+    if change(hooks) == hooks:
         return text
-    value = json.dumps(merged(hooks, shipped), indent=unit, ensure_ascii=False)
+    value = json.dumps(change(hooks), indent=unit, ensure_ascii=False)
     value = value.replace("\n", nl + unit)
     if at:
         return text[:at[1]] + value + text[at[2]:]
@@ -210,6 +250,12 @@ def with_row(text):
         lines.insert(end, "| " + " | ".join(cells[:len(head)]) + " |")
         return nl.join(lines), "row added"
     return None, "no file table"
+
+
+def without_row(text):
+    nl = newline(text)
+    return nl.join(line for line in text.split(nl) if not (
+        line.lstrip().startswith("|") and table_cells(line)[0] == "`activity.py`"))
 
 
 # ----------------------------------------------------------------------------- the proof
@@ -274,18 +320,56 @@ def drift(vault, claude, masters, hooks, shipped):
     return out + [{"kind": "elsewhere", "path": p} for p in elsewhere(vault)]
 
 
+def written(vault, writes):
+    """Each (path, old text, new text) that differs, written in order: the paths."""
+    changed = []
+    for rel, old, new in writes:
+        if new != old:
+            (vault / rel).parent.mkdir(parents=True, exist_ok=True)
+            with open(vault / rel, "w", encoding="utf-8", newline="") as fh:
+                fh.write(new)
+            changed.append(rel)
+    return changed
+
+
+def remove(vault):
+    """The install undone, the hooks first. The exit code."""
+    writes = []
+    for rel, change in ((SETTINGS, lambda text: wire(text, unwired)), ("CLAUDE.md", undeclared),
+                        (README, without_row)):
+        if (vault / rel).is_file():
+            old = read(vault / rel)
+            bom = "﻿" if old.startswith("﻿") else ""
+            try:
+                writes.append((rel, old, bom + change(old[len(bom):])))
+            except ValueError:
+                emit({"error": f"{rel} is not a JSON object"})
+                return 5
+    changed = written(vault, writes)
+    for rel in [*FILES, CONFIG]:
+        if (vault / rel).is_file():
+            (vault / rel).unlink()
+            changed.append(rel)
+    emit({"vault": str(vault), "changed": changed, "elsewhere": elsewhere(vault)}, indent=2)
+    return 0
+
+
 def main(argv=None):
     utf8_stdout()
     ap = argparse.ArgumentParser(description="Install or check the activity module in a vault.")
     ap.add_argument("--vault", required=True)
     ap.add_argument("--clone", default=str(CLONE))
     ap.add_argument("--commit", default="origin/stable")
-    ap.add_argument("--check", action="store_true", help="report drift and write nothing")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="report drift and write nothing")
+    mode.add_argument("--remove", action="store_true", help="take the module out of the vault")
     args = ap.parse_args(argv)
     vault = Path(args.vault).resolve()
     if not vault_root(vault)["root"]:
         emit({"error": f"{vault} is not a vault root"})
         return 3
+    if args.remove:
+        return remove(vault)
     ref = clone_ref(args.clone, args.commit)
     commit = ref and ref["commit"]
     masters = {rel: clone_read(args.clone, commit, m) for rel, m in FILES.items()} if commit else {}
@@ -316,9 +400,8 @@ def main(argv=None):
         emit(report, indent=2)
         return 1 if report["drift"] else 0
 
-    changed = []
     writes = [("CLAUDE.md", claude, new_claude),
-              (SETTINGS, raw_settings, bom + wire(text, shipped))]
+              (SETTINGS, raw_settings, bom + wire(text, lambda hooks: merged(hooks, shipped)))]
     readme = vault / README
     if readme.is_file():
         row, report["readme"] = with_row(read(readme))
@@ -326,12 +409,7 @@ def main(argv=None):
             writes.append((README, None, row))
     else:
         report["readme"] = "no scripts README"
-    for rel, old, new in writes:
-        if new != old:
-            (vault / rel).parent.mkdir(parents=True, exist_ok=True)
-            with open(vault / rel, "w", encoding="utf-8", newline="") as fh:
-                fh.write(new)
-            changed.append(rel)
+    changed = written(vault, writes)
     for rel, data in masters.items():
         path = vault / rel
         if not path.is_file() or normalised(path.read_bytes()) != normalised(data):

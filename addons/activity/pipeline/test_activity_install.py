@@ -183,6 +183,63 @@ class InstallCase(unittest.TestCase):
             self.assertEqual(self.run_installer(root)[0], want)
             self.assertEqual({p: p.read_bytes() for p in root.rglob("*") if p.is_file()}, before)
 
+    def test_remove_undoes_an_install_needs_no_ref_and_leaves_the_ledger(self):
+        with_sales = CLAUDE.replace("**Type:** test-vault\n",
+                                    "**Type:** test-vault\n**Modules:** sales\n")
+        for claude, newline in ((CLAUDE, "\n"), (with_sales, "\r\n")):
+            with self.subTest(claude=claude):
+                root = self.vault(claude=claude, newline=newline)
+                before = {rel: self.text(root, rel)
+                          for rel in ("CLAUDE.md", "resources/scripts/README.md")}
+                self.run_installer(root)
+                config = root / "resources/scripts/activity.config.json"
+                config.write_text('{"retention_days": 90}', encoding="utf-8")
+                day = root / "resources/logs/sessions/20260105-ann-abcd1234.jsonl"
+                day.parent.mkdir(parents=True, exist_ok=True)
+                day.write_text("{}\n", encoding="utf-8")
+                code, out = self.run_installer(root, "--remove", commit="no-such-ref")
+                self.assertEqual(code, 0, out)
+                self.assertEqual({rel: self.text(root, rel) for rel in before}, before)
+                settings = self.text(root, ".claude/settings.json")
+                self.assertTrue(settings.startswith(SETTINGS[:-3].replace("\n", newline)))
+                self.assertEqual(json.loads(settings), dict(json.loads(SETTINGS), hooks={}))
+                gone = [*installer.FILES, "resources/scripts/activity.config.json"]
+                self.assertEqual([rel for rel in gone if (root / rel).exists()], [])
+                self.assertTrue(day.is_file())
+                self.assertEqual(out["changed"], [".claude/settings.json", "CLAUDE.md",
+                                                  "resources/scripts/README.md", *gone])
+                self.assertEqual(self.run_installer(root, "--remove")[1]["changed"], [])
+
+    def test_remove_takes_every_activity_hook_and_no_other(self):
+        guard = {"type": "command", "command": "g"}
+        old = {"hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [guard]}],
+            "SessionStart": [{"hooks": [guard, {"type": "command", "command":
+                             'python3 "$CLAUDE_PROJECT_DIR/resources/scripts/activity.py"'}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": "py", "args":
+                     ["-3", "${CLAUDE_PROJECT_DIR}\\resources\\scripts\\activity.py"]}]}]}}
+        root = self.vault(settings=json.dumps(old, indent=4) + "\n")
+        self.run_installer(root)
+        self.assertEqual(self.run_installer(root, "--remove")[0], 0)
+        self.assertEqual(json.loads(self.text(root, ".claude/settings.json")), {"hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [guard]}],
+            "SessionStart": [{"hooks": [guard]}]}})
+
+    def test_remove_names_a_hook_left_elsewhere_and_stops_on_settings_it_cannot_read(self):
+        root = self.vault(settings=None, readme=None)
+        local = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command":
+                 'python3 "$CLAUDE_PROJECT_DIR/resources/scripts/activity.py"'}]}]}}
+        (root / ".claude").mkdir()
+        (root / ".claude/settings.local.json").write_text(json.dumps(local), encoding="utf-8")
+        code, out = self.run_installer(root, "--remove")
+        self.assertEqual((code, out["changed"]), (0, []))
+        self.assertEqual([Path(p).name for p in out["elsewhere"]], ["settings.local.json"])
+        broken = self.vault(settings="{not json", claude=CLAUDE.replace(
+            "## Notes", "@.claude/para-os/activity.md\n\n## Notes"))
+        before = {p: p.read_bytes() for p in broken.rglob("*") if p.is_file()}
+        self.assertEqual(self.run_installer(broken, "--remove")[0], 5)
+        self.assertEqual({p: p.read_bytes() for p in broken.rglob("*") if p.is_file()}, before)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

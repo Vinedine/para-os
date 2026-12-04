@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append-only record of how a vault actually gets used.
+"""Append-only record of how a vault actually gets used, kept for its retention.
 
 para-os-integration: activity 2026.12.01
 
@@ -52,6 +52,7 @@ DEFAULTS = {
     "touched_max_files": 40,
     "touched_slack_ms": 2000,
     "record_summary": True,
+    "retention_days": 30,
 }
 
 # Tools whose input names a file the vault owns. Everything else records its name only:
@@ -95,30 +96,38 @@ def vault_root(script_path):
     return Path(script_path).resolve().parents[2]
 
 
-def read_settings(path):
-    """The settings in one config file that match their default's type, or none.
+def read_object(path):
+    """One config file's JSON object: empty where there is no file, None where the file
+    holds anything else."""
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    except Exception:
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
+def typed(loaded):
+    """The settings that match their default's type.
 
     Type-checked rather than trusted, because a value reaches arithmetic before the line is
     written: `"touched_slack_ms": "2s"` would raise, the catch-all in __main__ would swallow
     it, and the whole ledger would stop being written with nothing to show why. A wrong type
     falls back to the default instead - this hook fails open, including on its own config.
     """
-    try:
-        loaded = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    except Exception:
-        return {}
-    if not isinstance(loaded, dict):
-        return {}
     return {k: v for k, v in loaded.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])}
 
 
 def load_config(script_path):
     """The defaults, then the vault's config beside the script, then the person's own
-    `activity.json` in PARAOS_HOME, which can only switch prompts off: the stricter wins."""
+    `activity.json` in PARAOS_HOME, which can only switch prompts off: the stricter wins.
+    A `retention_days` that cannot be read keeps every day, so a typing error deletes none."""
     cfg = dict(DEFAULTS)
-    cfg.update(read_settings(Path(script_path).resolve().with_name("activity.config.json")))
+    vault = read_object(Path(script_path).resolve().with_name("activity.config.json"))
+    cfg.update(typed(vault or {}))
+    if vault is None or type(vault.get("retention_days", 0)) is not int:
+        cfg["retention_days"] = 0
     home = Path(os.environ.get("PARAOS_HOME") or Path.home() / ".paraos")
-    if read_settings(home / "activity.json").get("record_prompts") is False:
+    if typed(read_object(home / "activity.json") or {}).get("record_prompts") is False:
         cfg["record_prompts"] = False
     return cfg
 
@@ -230,9 +239,9 @@ def touched_paths(root, since_epoch, limit):
             for entry in entries:
                 try:
                     if entry.is_dir(follow_symlinks=False):
-                        # The ledger is pruned at descent, not filtered after. It is the one
-                        # folder in the vault that grows without bound, and this hook is what
-                        # grows it, so walking it would cost more every session forever.
+                        # The ledger is skipped at descent, not filtered after. It is the one
+                        # folder in the vault this hook grows, so walking it would cost more
+                        # with every session it keeps.
                         if entry.name not in SKIP_DIRS and entry.path != ledger:
                             stack.append(entry.path)
                         continue
@@ -443,6 +452,33 @@ def log_path(root, user, session, today):
     return root / "resources" / "logs" / "sessions" / name
 
 
+_DAY_FILE = re.compile(r"(\d{8})-.+\.jsonl")
+
+
+def prune(folder, now, days):
+    """Delete the ledger's day files older than `days` days; 0 keeps them all.
+
+    Only a file directly in `folder` whose name opens on a real date, as `log_path` writes
+    it, is deleted. One that cannot be deleted stays for the next session start.
+    """
+    if days <= 0:
+        return
+    try:
+        cutoff = (now - datetime.timedelta(days=days)).date()
+        with os.scandir(folder) as it:
+            entries = list(it)
+    except (OSError, OverflowError):   # a retention longer than the calendar keeps them all
+        return
+    for entry in entries:
+        m = _DAY_FILE.fullmatch(entry.name)
+        try:
+            if (m and datetime.datetime.strptime(m.group(1), "%Y%m%d").date() < cutoff
+                    and entry.is_file(follow_symlinks=False)):
+                os.unlink(entry.path)
+        except (OSError, ValueError):
+            continue
+
+
 def main():
     if sys.stdin.isatty():   # no piped event, e.g. someone running this by hand - nothing to log
         return
@@ -481,6 +517,8 @@ def main():
         record["summary"] = summarise_session(read_session_records(path), record["at"])
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    if record["event"] == "SessionStart":
+        prune(path.parent, now, cfg["retention_days"])
 
 
 if __name__ == "__main__":
