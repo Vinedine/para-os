@@ -1,6 +1,7 @@
-# Runs the eval suite on a model, weekly and on demand from the Actions tab, never on a push or
-# a pull request: every run is a real model call on the maintainer's Claude subscription. It
-# reports and never gates on a score. evals/README.md#in-ci has what a red run means.
+# Runs the eval suite on a model, three trials a case, weekly and on demand from the Actions tab,
+# never on a push or a pull request: every run is a real model call on the maintainer's Claude
+# subscription. It reports and never gates on a score. evals/README.md#in-ci has what a red run
+# means and how to read the regression set, the capability set and the flags.
 name: evals
 
 on:
@@ -16,9 +17,15 @@ on:
         description: "Model the cases run on, such as haiku; empty runs the default"
         required: false
         default: ""
+      compare:
+        description: "Compare against this ref instead, such as origin/stable (/release step 7)"
+        required: false
+        default: ""
 
+# actions: read lets the run fetch the history an earlier run uploaded.
 permissions:
   contents: read
+  actions: read
 
 # One run at a time: two would share the plan's rate limit and score each other's throttling.
 concurrency:
@@ -28,9 +35,11 @@ concurrency:
 jobs:
   evals:
     runs-on: ubuntu-24.04  # the sandbox cannot start on 26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.compare && '0' || '1' }}  # a comparison reads the other ref
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -63,8 +72,28 @@ jobs:
             sudo systemctl reload apparmor
           fi
           bwrap --ro-bind / / true
-      # --threshold 0: a low score never fails the job. --keep-temp keeps the traces the summary
-      # reads the model from. TMPDIR keeps case folders off /tmp, which the shell cannot write.
+      # The history each run appends to, from the newest eval-history artifact a run on main
+      # uploaded, a failed run's included. Only no such artifact starts a new history; a failed
+      # lookup stops the run, so an empty history never replaces a real one.
+      - name: Fetch the eval history
+        if: ${{ !inputs.compare }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEST: ${{ runner.temp }}/paraos/data/eval-runs
+        run: |
+          mkdir -p "$DEST"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=eval-history&per_page=30" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
+                  | .[0].workflow_run.id // empty')
+          if [ -z "$id" ]; then
+            echo "no earlier history: this run starts it"
+            exit 0
+          fi
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" -n eval-history -D "$DEST"
+          echo "history from run $id: $(wc -l < "$DEST/history.jsonl") earlier runs"
+      # Three trials a case, so a summary reads a pass rate rather than one draw. --threshold 0:
+      # a low score never fails the job. --keep-temp keeps the traces the summary reads the model
+      # from. TMPDIR keeps case folders off /tmp, which the shell cannot write.
       - name: Evals
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -72,6 +101,7 @@ jobs:
           TMPDIR: ${{ runner.temp }}
           CASE: ${{ inputs.case }}
           MODEL: ${{ inputs.model }}
+          COMPARE: ${{ inputs.compare }}
         run: |
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             echo "::error::No CLAUDE_CODE_OAUTH_TOKEN secret: run claude setup-token and add it"
@@ -79,7 +109,8 @@ jobs:
           fi
           args=(--shell --summary "$GITHUB_STEP_SUMMARY")
           if [ -n "$CASE" ]; then args+=(--case "$CASE"); fi
-          vendor=(--runs 1 --threshold 0 --concurrency 4 --max-cost-usd 40 --keep-temp)
+          if [ -n "$COMPARE" ]; then args+=(--compare "$COMPARE"); fi
+          vendor=(--runs 3 --threshold 0 --concurrency 4 --max-cost-usd 60 --keep-temp)
           if [ -n "$MODEL" ]; then vendor+=(--model "$MODEL"); fi
           python tools/eval.py "${args[@]}" -- "${vendor[@]}"
       - uses: actions/upload-artifact@v7
@@ -87,4 +118,11 @@ jobs:
         with:
           name: eval-results
           path: ${{ runner.temp }}/paraos/data/eval-runs/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-history
+          path: ${{ runner.temp }}/paraos/data/eval-runs/history.jsonl
+          retention-days: 90
           if-no-files-found: warn

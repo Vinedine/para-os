@@ -56,35 +56,58 @@ when you report it.
 
 ## In CI
 
-[`.github/workflows/evals.yml`](../.github/workflows/evals.yml) runs every case once, in both
-arms, each Friday evening and whenever it is started from the Actions tab, where a `case`
+[`.github/workflows/evals.yml`](../.github/workflows/evals.yml) runs every case three times, in
+both arms, each Friday evening and whenever it is started from the Actions tab, where a `case`
 glob narrows it and `model` names another model to run them on, a run read against the same
 cases on the default model. It runs on the maintainer's subscription through the
 `CLAUDE_CODE_OAUTH_TOKEN` repository secret, the one-year token `claude setup-token` prints.
 
 It reports and never gates: `--threshold 0` keeps any score from failing the job, so a red run
 means the suite did not run (no token or an expired one, the cost ceiling, a case file that did
-not load, a sandbox the runner could not provide). The run's summary page lists each case's
-score, its delta over the no-skill arm and its run errors, and the artifact holds `report.html`.
-A case with errors hit a usage limit or a timeout rather than regressing, and one week's drop
-is a reason to [check the change](#checking-a-skill-change) with three runs, not a finding.
+not load, a sandbox the runner could not provide). The artifact holds `report.html`. The
+summary page has two tables: the **regression set**, the cases tagged `regression`, which must
+pass every trial, then the **capability set**, which reports. Each row gives the case's passes
+over its trials beside the last run's, its delta over the no-skill arm, each check that missed
+a trial, and its run errors: a case with errors hit a usage limit or a timeout, not a regression.
+
+Each run appends its counts to `history.jsonl`, carried between runs as the `eval-history`
+artifact (kept 90 days), and the summary's flags read it against earlier complete runs on the
+same model: a regression case short of a trial two runs running; a case with no pass three runs
+running, checked as a broken test first, by reading its transcripts; a case that fell since the
+last run. A fall alone is not a finding: at three trials one week's draw is noise, and only a
+pattern counts. The summary carries no error bars, which at three trials claim a precision the
+run lacks.
+
+**A case joins the regression set** once it passed every trial in each of the last three
+weekly runs, graded by code (a pattern, a file, a tool call) rather than a model judge where it
+can be: tag it `regression`. It leaves when it fails two runs running: fix the test or the rule,
+or drop the tag and it is back in the capability set. The first set came from one-trial runs:
+the cases that passed every check in the last five full runs before three trials began.
 
 ## Checking a skill change
 
 A cut or a rewrite of a skill's prose is checked by running the same cases on the commit
-before the change and on the change, three runs each, and comparing per grader. **One run
-is not a verdict**: two single runs of `triage-preview-manifest` each missed a different
-fixed phrase, on either side of the same change.
+before the change and on the change, three trials each in one sitting, and comparing per
+grader. **One run is not a verdict**: two single runs of `triage-preview-manifest` each missed
+a different fixed phrase, on either side of the same change.
 
 ```bash
-git worktree add --detach ../before <change>^
-(cd ../before && python3 tools/eval.py --case 'triage-*' -- --runs 3 --ablation none --keep-temp)
-python3 tools/eval.py --case 'triage-*' -- --runs 3 --ablation none --keep-temp
-git worktree remove ../before
+python3 tools/eval.py --compare main                    # the cases the change touches
+python3 tools/eval.py --compare main --case 'triage-*'  # or the cases named
+python3 tools/eval.py --shell --compare origin/stable   # /release step 7
 ```
 
-`--ablation none` drops the no-skill arm, which answers a different question. `--keep-temp`
-keeps each run's `trace.jsonl`, which is the only way to see why a regex grader failed.
+`--compare REF` builds one plugin from the skills, the example vault and the kit as `REF` has
+them and one from the working tree, runs the working tree's cases on both with three trials and
+`--ablation none` (the no-skill arm answers a different question), adds three more trials on
+both for each case whose pass counts differ, and prints each case's passes before and after,
+the checks that differ and a verdict: lower or higher where the pass rates differ by a third
+or more (2 of 6 trials), else same or within noise, with "missed a trial" on a regression case
+that did. A trial that errored counts on neither side and buys no more trials, and a side that
+writes no result stops the comparison. It appends nothing to the history. Without `--case` or `--tag` it runs the cases the change touches and prints the rule
+that picked each (`touched_cases` in `tools/eval.py`). A skill's description can also change
+which skill another case's prompt reaches: add such cases with `--case`. Add `-- --keep-temp` to keep each run's
+`trace.jsonl`, which is the only way to see why a regex grader failed.
 
 Read the failures on both sides before blaming the change. The `para-triage` prose cut
 (9,088 to 6,410 words) scored the same or better on every case, and the failures it did show
@@ -230,7 +253,7 @@ text graders score.
 an ordinary run. To run only these:
 
 ```bash
-python3 tools/eval.py -- --tag write
+python3 tools/eval.py --tag write
 ```
 
 A run with `--max-cost-usd 0` loads and checks every selected case, graders included, and

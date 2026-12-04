@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: pipeline-next-action-prefers-overdue
-tags: [pipeline, shell]
+tags: [pipeline, shell, regression]
 context:
   scaffold_script: setup.sh

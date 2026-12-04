@@ -86,15 +86,17 @@ Steps 7 and 8 run once a month, on what has merged into `main`.
 Record the commit under test, `<sha>`, that `git fetch origin && git rev-parse origin/main`
 prints. If `git ls-tree --name-only <sha> changelog.d/` lists more than its `README.md`,
 fold it first (steps 2-6). Run `tools/field_test.py --head <sha>` and read its report: a crash
-on `<sha>` is a finding, and so is a change no merged pull request explains. Start the evals with `gh workflow run evals.yml --ref main`; a case
-that dropped since the last weekly run is a finding only if the drop holds over
-[three runs on both commits](../../../evals/README.md#checking-a-skill-change). Run the
-`claude-api` skill's `prompt-audit` at `<sha>` on the shipped files the revision changed
+on `<sha>` is a finding, and so is a change no merged pull request explains. Compare `<sha>`
+with the last revision: [`tools/eval.py --shell --compare origin/stable`](../../../evals/README.md#checking-a-skill-change)
+on `<sha>` under Linux, macOS or WSL2, or on native Windows `gh workflow run evals.yml --ref
+main -f compare=origin/stable` and its run summary. A regression case that missed a trial, a case it reports lower after its added trials and one
+the last weekly summary flags are findings. Run the `claude-api` skill's `prompt-audit` at
+`<sha>` on the shipped files the revision changed
 (`git diff --name-only origin/stable...<sha> -- base addons multi-vault`) and each shipped
 `SKILL.md` with no `reviewed with` line, or on every shipped skill when a Claude model has
 shipped since the last revision. Its proposed edits are findings.
 On a new model, a case whose delta fell to about zero or below since the previous model's last
-run proposes removing its rule; a removal is checked like a drop, and takes its case with it.
+run proposes removing its rule; a removal is checked with `--compare`, and takes its case with it.
 The maintainer syncs installed skills from `<sha>`, then upgrades two vaults of different shapes
 with `/para-upgrade --ref <sha>`: one on the previous revision, one further behind or on an
 add-on. In each, run every skill the revision changed with `--test`. Give the maintainer the
