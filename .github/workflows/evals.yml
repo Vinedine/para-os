@@ -1,6 +1,7 @@
-# Runs the eval suite on a model, weekly and on demand from the Actions tab, never on a push or
-# a pull request: every run is a real model call on the maintainer's Claude subscription. It
-# reports and never gates on a score. evals/README.md#in-ci has what a red run means.
+# Runs the eval suite on a model, three trials a case, weekly and on demand from the Actions tab,
+# never on a push or a pull request: every run is a real model call on the maintainer's Claude
+# subscription. It reports and never gates on a score. evals/README.md#in-ci has what a red run
+# means and how to read the regression set, the capability set and the flags.
 name: evals
 
 on:
@@ -17,8 +18,10 @@ on:
         required: false
         default: ""
 
+# actions: read lets the run fetch the history the last finished run uploaded.
 permissions:
   contents: read
+  actions: read
 
 # One run at a time: two would share the plan's rate limit and score each other's throttling.
 concurrency:
@@ -28,7 +31,7 @@ concurrency:
 jobs:
   evals:
     runs-on: ubuntu-24.04  # the sandbox cannot start on 26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -63,8 +66,26 @@ jobs:
             sudo systemctl reload apparmor
           fi
           bwrap --ro-bind / / true
-      # --threshold 0: a low score never fails the job. --keep-temp keeps the traces the summary
-      # reads the model from. TMPDIR keeps case folders off /tmp, which the shell cannot write.
+      # The history each run appends to, carried from the newest finished run that uploaded it,
+      # a failed one included: its line is kept, marked partial where it was. The first run, or
+      # one after the artifact expired, starts a new history and says so.
+      - name: Fetch the eval history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEST: ${{ runner.temp }}/paraos/data/eval-runs
+        run: |
+          mkdir -p "$DEST"
+          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml \
+            --status completed --limit 5 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" -n eval-history -D "$DEST"; then
+              echo "history from run $id: $(wc -l < "$DEST/history.jsonl") earlier runs"
+              exit 0
+            fi
+          done
+          echo "no earlier history: this run starts it"
+      # Three trials a case, so a summary reads a pass rate rather than one draw. --threshold 0:
+      # a low score never fails the job. --keep-temp keeps the traces the summary reads the model
+      # from. TMPDIR keeps case folders off /tmp, which the shell cannot write.
       - name: Evals
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -79,7 +100,7 @@ jobs:
           fi
           args=(--shell --summary "$GITHUB_STEP_SUMMARY")
           if [ -n "$CASE" ]; then args+=(--case "$CASE"); fi
-          vendor=(--runs 1 --threshold 0 --concurrency 4 --max-cost-usd 40 --keep-temp)
+          vendor=(--runs 3 --threshold 0 --concurrency 4 --max-cost-usd 60 --keep-temp)
           if [ -n "$MODEL" ]; then vendor+=(--model "$MODEL"); fi
           python tools/eval.py "${args[@]}" -- "${vendor[@]}"
       - uses: actions/upload-artifact@v7
@@ -87,4 +108,11 @@ jobs:
         with:
           name: eval-results
           path: ${{ runner.temp }}/paraos/data/eval-runs/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-history
+          path: ${{ runner.temp }}/paraos/data/eval-runs/history.jsonl
+          retention-days: 90
           if-no-files-found: warn
