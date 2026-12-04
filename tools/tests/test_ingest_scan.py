@@ -544,6 +544,13 @@ class Routing(Case):
         got = self.route(self.prepare(), [gmail_thread(sender=f"Me <{WORK}>")])
         self.assertEqual(len(got["to_judge"]), 1)
 
+    def test_another_mailbox_of_the_run_is_no_counterparty(self):
+        self.vault("gamma", [connector_row(MIXED)])
+        write(self.alpha, "areas/network/sam.md", f"# Sam\n\n{MIXED}\n")
+        got = self.route(self.prepare(), [gmail_thread(sender=f"Sam <{MIXED.lower()}>")])
+        self.assertEqual([(t["candidates"], "contacts" in t) for t in got["to_judge"]],
+                         [(["alpha", "beta"], False)])
+
     def test_a_roster_writer_is_no_counterparty_for_their_vault(self):
         claude = ("# alpha\n\n## Who writes this vault\n\n| Person | Role |\n|---|---|\n"
                   "| [Sam](areas/network/sam.md) | member |\n")

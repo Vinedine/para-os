@@ -43,8 +43,8 @@ thread shape without `routed` and `reason`), then, per thread:
 - passes a connector thread marked `"signin": true`, which needs only its mailbox, thread id
   and each message's `received` and `message_id`, straight to the run file;
 - decides it unrouted where the operator's exclusions drop it;
-- applies routing rule 1. A counterparty is a sender other than the mailbox, a message its
-  fetch script marks `from_owner`, and, per vault, its roster writers' card addresses. Each
+- applies routing rule 1. A counterparty is a sender other than the plan's mailboxes, a message
+  its fetch script marks `from_owner`, and, per vault, its roster writers' card addresses. Each
   candidate vault is searched for the address in the `.md` and `.txt` files of
   `areas/network/` and every lifecycle PARA home (cut at its first placeholder), never under
   `triage/` or a `sources/` folder. Where the addresses known to just one vault all name the
@@ -550,10 +550,10 @@ def newest_of(thread, where):
     return instant, message, key
 
 
-def rule_one(thread, candidates, index):
+def rule_one(thread, candidates, index, mailboxes):
     """(decided vault, address) or (None, None), and the hits: address to candidate vaults."""
-    owner = {thread["mailbox"].lower()} | {address(m.get("from")) for m in thread["messages"]
-                                           if m.get("from_owner")}
+    owner = {mb.lower() for mb in mailboxes} | {address(m.get("from")) for m in thread["messages"]
+                                                if m.get("from_owner")}
     senders = []
     for message in sorted(thread["messages"], key=lambda m: str(m.get("received"))):
         sender = address(message.get("from"))
@@ -625,7 +625,7 @@ def route(work, connectors=None, paraos_home=None, unread=()):
     index = VaultIndex(entries)
     to_judge, decided, vaults = [], [], {}
     for thread in survivors:
-        vault, hit, hits = rule_one(thread, thread["candidates"], index)
+        vault, hit, hits = rule_one(thread, thread["candidates"], index, plan["mailboxes"])
         newest = thread["newest"]
         line = {"mailbox": thread["mailbox"], "thread_id": thread["thread_id"],
                 "subject": thread.get("subject") or newest.get("subject"),
