@@ -21,7 +21,7 @@ cat > CLAUDE.md <<'EOF'
 
 ## Authoritative sources
 
-Name the owning file before answering, and check `triage/` before searching by date. System-of-record data beats a hand-kept table; when they disagree, correct the table. Answer from the operator's own documents by quoting the clause with its file and page.
+Read the owning file before answering or asserting, and check `triage/` before searching by date. System-of-record data beats a hand-kept table; when they disagree, correct the table. Answer from the operator's own documents by quoting the clause with its file and page.
 EOF
 
 cat > README.md <<'EOF'
