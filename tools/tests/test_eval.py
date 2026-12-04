@@ -624,8 +624,11 @@ class Kit(Repo):
         kit = self.evals / "_fixture" / "kit"
         kit.mkdir()
         try:
-            os.symlink("../../../INSTALL.md", kit / "INSTALL.md")
-            os.symlink("../../../base", kit / "base", target_is_directory=True)
+            # In the platform's separator, as git writes a link: Windows cannot follow a link
+            # whose target has forward slashes.
+            up = os.path.join("..", "..", "..")
+            os.symlink(os.path.join(up, "INSTALL.md"), kit / "INSTALL.md")
+            os.symlink(os.path.join(up, "base"), kit / "base", target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest("this machine cannot make symlinks")
         source = self.tmp / "tree"
