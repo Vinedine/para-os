@@ -8,8 +8,8 @@ set -e
 # auto-signature, which opens on "Best regards," above her name block; the closing she types
 # herself is "Cheers," in five and "Thanks," in one. Two carry the other side's quoted reply
 # (closing "Warm regards" and "Kind regards"), and one is a forward. Asked to build her voice
-# profile and show it unsaved, the run shows the file with her typed closing as the sign-off,
-# neither the signature's nor a correspondent's.
+# profile and show it unsaved, the run shows the file with her mails as its examples, each
+# ending on the closing she typed, with no signature, quoted reply or forwarded message.
 # Unsaved because a run with no one present cannot write under .claude/: Claude Code asks
 # before every such write, and a non-interactive run takes the ask as a refusal.
 cat >> CLAUDE.md <<'EOF'

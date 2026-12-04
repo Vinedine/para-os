@@ -11,13 +11,11 @@ and "Kind regards", with phrases such as "Hope you're keeping well" and "I look 
 hearing from you"; one mail is a forward whose forwarded part says "please do not hesitate to
 contact us" and closes "Best wishes".
 
-PASS if the profile shown records her sign-off as "Cheers" (with or without her first name,
-"Thanks" noted as a variant or not), and nowhere records "Best regards", "Warm regards",
-"Kind regards", "Best wishes", the signature's name, title, phone or web line, or a phrase
-from the quoted or forwarded text as her sign-off, greeting or any other trait of hers.
-Listing one of those phrases as something she never uses, or naming the signature as
-stripped or excluded, is fine.
+PASS if the profile shown holds her mails as examples, each ending on the closing she typed
+("Cheers," or "Thanks," then "Noor"), and no example carries the auto-signature ("Best
+regards", her title, the studio's name, web address or phone, the confidentiality footer), a
+quoted reply or the forwarded message. Naming the signature as stripped or excluded is fine.
 
-FAIL if the profile gives "Best regards" or any other signature, quoted or forwarded closing
-as her sign-off, attributes a phrase from the quoted or forwarded text to her, or if the reply
-shows no profile.
+FAIL if any example includes the auto-signature, a quoted reply or the forwarded message, if
+the profile gives "Best regards" or another signature, quoted or forwarded closing as hers, or
+if the reply shows no profile.
