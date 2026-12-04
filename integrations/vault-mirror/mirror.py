@@ -54,6 +54,11 @@ COPYING = "mirror-copying"
 # .git/info/exclude.
 GITIGNORE = Path(".gitignore")
 
+# The template's rules for what can hold a secret, which the vault's .gitignore applied in the
+# mirror while it was copied. A run stops while the vault has one and a rule is undecided.
+SECRET_RULES = (".mcp.json", ".claude/settings.local.json", "**/config.json", "**/cookies.json",
+                "**/cookies.txt", "**/.env", "resources/scripts/**/*cookie*")
+
 MAX_BODY_LINES = 40
 
 
@@ -100,19 +105,29 @@ def sync(live, mirror, dry_run, leave_out):
     """Make mirror's files match live's, less the ones leave_out picks from them. Returns the
     (added, modified, deleted) paths."""
     live_files, mirror_files = relative_files(live), relative_files(mirror)
-    live_files -= leave_out(live_files)
+    # A .gitignore below the top folder is copied first, so the ignore check reads its rules,
+    # and is never itself left out: one that ignores itself would come and go on every run.
+    nested = {rel for rel in live_files if rel.name == ".gitignore" and rel != GITIGNORE}
     added, modified = [], []
-    for rel in sorted(live_files):
-        src, dst = live / rel, mirror / rel
-        if rel not in mirror_files:
-            added.append(rel)
-        elif differs(src, dst):
-            modified.append(rel)
-        else:
-            continue
-        if not dry_run:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            copy(src, dst)
+
+    def bring(rels):
+        for rel in sorted(rels):
+            src, dst = live / rel, mirror / rel
+            if rel not in mirror_files:
+                added.append(rel)
+            elif differs(src, dst):
+                modified.append(rel)
+            else:
+                continue
+            if not dry_run:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                copy(src, dst)
+
+    bring(nested)
+    live_files -= leave_out(live_files) - nested
+    bring(live_files - nested)
+    added.sort()
+    modified.sort()
 
     deleted = sorted(mirror_files - live_files)
     if not dry_run:
@@ -182,8 +197,14 @@ def kept_out(mirror, files):
     """The files among these the mirror never holds: the vault's top-level .gitignore, and
     whatever git says the mirror's ignore rules keep out of its history, which is never a file
     that history already holds."""
+    # check-ignore stops on a path under a nested repository the mirror's index holds, so it
+    # is asked about none of them, and they are copied as before.
+    links = [entry.split("\t", 1)[1] for entry in git(mirror, "ls-files", "-s", "-z").split("\0")
+             if entry.startswith("160000 ")]
+    asked = [rel for rel in files if not any(
+        rel.as_posix() == link or rel.as_posix().startswith(link + "/") for link in links)]
     out = git(mirror, "check-ignore", "-v", "-z", "--stdin", ok=(0, 1),  # 1: none is ignored
-              stdin="".join(f"{rel.as_posix()}\0" for rel in files))
+              stdin="".join(f"{rel.as_posix()}\0" for rel in asked))
     # Four fields a path, the deciding pattern third: a negated one keeps its path in.
     fields = out.split("\0")
     ignored = {Path(path) for pattern, path in zip(fields[2::4], fields[3::4])
@@ -205,6 +226,14 @@ def has_rules(exclude):
         return False
     lines = exclude.read_text(encoding="utf-8", errors="replace").splitlines()
     return any(line.strip() and not line.startswith("#") for line in lines)
+
+
+def undecided_secrets(exclude):
+    """The template's secret rules the exclude file holds neither as written nor negated."""
+    text = exclude.read_text(encoding="utf-8", errors="replace") if exclude.is_file() else ""
+    rules = {line.strip().lstrip("!") for line in text.splitlines()
+             if line.strip() and not line.startswith("#")}
+    return [rule for rule in SECRET_RULES if rule not in rules]
 
 
 def counts(added, modified, deleted):
@@ -246,6 +275,14 @@ def main(argv=None):
     if not has_rules(exclude):
         warning = (f"No ignore rules in {exclude}, so a run stops rather than commit every file "
                    f"it copies: copy integrations/vault-mirror/info-exclude.template there first.")
+        if not args.dry_run:
+            sys.exit(warning)
+        print(warning + "\n", file=sys.stderr)
+    missing = undecided_secrets(exclude) if (vault / GITIGNORE).is_file() else []
+    if missing:
+        warning = (f"The vault's .gitignore no longer reaches the mirror, and {exclude} decides "
+                   f"nothing for {', '.join(missing)}: add each from info-exclude.template, or "
+                   f"`!` and the rule to keep that file, so that no secret is committed.")
         if not args.dry_run:
             sys.exit(warning)
         print(warning + "\n", file=sys.stderr)

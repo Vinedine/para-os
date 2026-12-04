@@ -333,6 +333,7 @@ class IgnoreRules(MirrorCase):
         self.assertEqual(tracked(self.mirror), {"secret.txt", "code/.gitignore"})
 
     def test_a_gitignore_an_earlier_run_copied_is_deleted_and_the_exclude_file_decides(self):
+        shutil.copyfile(HERE / "info-exclude.template", self.mirror / ".git" / "info" / "exclude")
         self.commit_in_mirror({".gitignore": "secret.txt\n", "notes.md": "n"})
         for rel, text in ((".gitignore", "secret.txt\n"), ("notes.md", "n"), ("secret.txt", "s")):
             write(self.vault / rel, text)
@@ -341,6 +342,35 @@ class IgnoreRules(MirrorCase):
         self.assertIn("- .gitignore", self.message())
         self.run_mirror()  # the first run still read the .gitignore it deleted
         self.assertEqual(tracked(self.mirror), {"notes.md", "secret.txt"})
+
+    def test_a_folder_whose_gitignore_ignores_itself_settles_on_the_first_run(self):
+        write(self.vault / "tool" / "cache" / ".gitignore", "*\n")
+        write(self.vault / "tool" / "cache" / "a.txt")
+        write(self.vault / "notes.md")
+        outputs = [self.run_mirror() for _ in range(3)]
+        self.assertFalse((self.mirror / "tool" / "cache" / "a.txt").exists())
+        self.assertEqual(tracked(self.mirror), {"notes.md"})
+        for out in outputs[1:]:
+            self.assertIn("copied: 0 added, 0 modified, 0 deleted", out)
+
+    def test_a_secret_rule_the_exclude_file_leaves_undecided_stops_the_run(self):
+        write(self.vault / ".gitignore", ".env\n")
+        write(self.vault / ".env", "TOKEN=x")
+        self.assertIn("**/.env", self.refused())
+        self.assertFalse((self.mirror / ".env").exists())
+        shutil.copyfile(HERE / "info-exclude.template", self.mirror / ".git" / "info" / "exclude")
+        self.run_mirror()
+        self.assertFalse((self.mirror / ".env").exists())
+
+    def test_a_nested_repository_in_the_mirrors_index_does_not_stop_the_run(self):
+        self.commit_in_mirror({"notes.md": "n"})
+        sha = git(self.mirror, "rev-parse", "HEAD").strip()
+        git(self.mirror, "update-index", "--add", "--cacheinfo", f"160000,{sha},code")
+        git(self.mirror, "commit", "-q", "-m", "a nested repository")
+        (self.mirror / "code").mkdir()
+        write(self.vault / "notes.md", "n")
+        write(self.vault / "code" / "a.py")
+        self.assertIn("copied:", self.run_mirror())
 
     def test_a_global_gitignore_keeps_claude_files_out_without_the_reinclude(self):
         write(self.vault / "CLAUDE.md")
@@ -354,7 +384,8 @@ class IgnoreRules(MirrorCase):
                     ".claude/skills/x/SKILL.md", ".mcp.json", "resources/logs/sessions/s.jsonl",
                     "resources/scripts/__pycache__/m.pyc", "desktop.ini", "archive/a.md",
                     ".env", "resources/scripts/x/.env", "resources/scripts/x/config.json",
-                    "resources/scripts/x/session-cookie.txt", ".claude/settings.local.json"):
+                    "resources/scripts/x/session-cookie.txt", ".claude/settings.local.json",
+                    ".claude/x.lock", "resources/scripts/x/m.pyc", ".pytest_cache/v/lastfailed"):
             write(self.vault / rel)
         self.run_mirror()
         self.assertEqual(tracked(self.mirror),

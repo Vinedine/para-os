@@ -12,6 +12,7 @@
 # machine's own settings. The mirror never reads that .gitignore.
 .mcp.json
 .claude/settings.local.json
+.claude/*.lock
 **/config.json
 **/cookies.json
 **/cookies.txt
@@ -21,6 +22,8 @@ resources/scripts/**/*cookie*
 # Kept out: the activity log, script caches, operating-system litter.
 resources/logs/
 __pycache__/
+*.pyc
+.pytest_cache/
 node_modules/
 desktop.ini
 Thumbs.db
