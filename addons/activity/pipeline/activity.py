@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append-only record of how a vault actually gets used.
+"""Append-only record of how a vault actually gets used, kept for its retention.
 
 para-os-integration: activity 2026.12.01
 
@@ -100,7 +100,7 @@ def read_object(path):
     """One config file's JSON object: empty where there is no file, None where the file
     holds anything else."""
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        loaded = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
     except Exception:
         return None
     return loaded if isinstance(loaded, dict) else None
@@ -239,9 +239,9 @@ def touched_paths(root, since_epoch, limit):
             for entry in entries:
                 try:
                     if entry.is_dir(follow_symlinks=False):
-                        # The ledger is pruned at descent, not filtered after. It is the one
-                        # folder in the vault that grows without bound, and this hook is what
-                        # grows it, so walking it would cost more every session forever.
+                        # The ledger is skipped at descent, not filtered after. It is the one
+                        # folder in the vault this hook grows, so walking it would cost more
+                        # with every session it keeps.
                         if entry.name not in SKIP_DIRS and entry.path != ledger:
                             stack.append(entry.path)
                         continue
@@ -464,7 +464,7 @@ def prune(folder, now, days):
     if days <= 0:
         return
     try:
-        cutoff = (now - datetime.timedelta(days=days)).strftime("%Y%m%d")
+        cutoff = (now - datetime.timedelta(days=days)).date()
         with os.scandir(folder) as it:
             entries = list(it)
     except (OSError, OverflowError):   # a retention longer than the calendar keeps them all
@@ -472,7 +472,7 @@ def prune(folder, now, days):
     for entry in entries:
         m = _DAY_FILE.fullmatch(entry.name)
         try:
-            if (m and m.group(1) < cutoff and datetime.datetime.strptime(m.group(1), "%Y%m%d")
+            if (m and datetime.datetime.strptime(m.group(1), "%Y%m%d").date() < cutoff
                     and entry.is_file(follow_symlinks=False)):
                 os.unlink(entry.path)
         except (OSError, ValueError):

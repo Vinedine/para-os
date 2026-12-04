@@ -320,6 +320,14 @@ class TestRetentionSetting(unittest.TestCase):
         self.assertEqual(self.days('{"retention_days": 365}'), 365)
         self.assertEqual(self.days('{"retention_days": 0}'), 0)
 
+    def test_a_config_saved_with_a_byte_order_mark_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "activity.py"
+            script.touch()
+            script.with_name("activity.config.json").write_text(
+                '{"retention_days": 7}', encoding="utf-8-sig")
+            self.assertEqual(ledger.load_config(script)["retention_days"], 7)
+
     def test_a_setting_or_a_file_that_cannot_be_read_keeps_everything(self):
         for text in ('{"retention_days": "365"}', '{"retention_days": 365.0}',
                      '{"retention_days": true}', '{"retention_days": null}',
@@ -891,6 +899,12 @@ class TestRetention(unittest.TestCase):
             with self.subTest(days=days):
                 ledger.prune(self.folder, self.TODAY, days)
                 self.assertEqual(len(self.names()), 2)
+
+    def test_a_retention_reaching_back_before_the_year_1000_keeps_everything(self):
+        # Compared as dates: a platform may write a year under 1000 with three digits.
+        self.day(31)
+        ledger.prune(self.folder, self.TODAY, 500000)
+        self.assertEqual(len(self.names()), 1)
 
     def test_a_file_that_is_not_a_day_file_is_never_deleted(self):
         foreign = ["README.md", "notes.jsonl", "20200101.jsonl", "20200101-ann-abcd1234.jsonl.bak",
