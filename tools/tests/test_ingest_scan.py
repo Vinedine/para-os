@@ -143,6 +143,8 @@ TEAM = ("# Team\n\n## Who writes this vault\n\n| Person | Role |\n|---|---|\n"
         "| [Me](areas/network/me.md) | keeper |\n"
         "| [Sam](areas/network/sam.md) | member |\n")
 SAM_ROW = f"| sam | connector: google-workspace | `{SHARED}`, pulled by Sam | Sam's mail. |"
+CLIENT = ("# Client\n\n## Who writes this vault\n\n| Person | Role |\n|---|---|\n"
+          "| [Kim](areas/network/kim.md) | keeper |\n")
 
 
 # A thread an earlier write run staged in alpha and still owed beta, as stage.py logs it.
@@ -551,13 +553,90 @@ class Routing(Case):
         self.assertEqual([(t["candidates"], "contacts" in t) for t in got["to_judge"]],
                          [(["alpha", "beta"], False)])
 
+    def routed_by(self, senders):
+        """A thread from each sender, all known to an alpha card, as its reason or None."""
+        write(self.alpha, "areas/network/office.md", "\n".join(senders) + "\n")
+        got = self.route(self.prepare(), [gmail_thread(f"t{n}", sender=s)
+                                          for n, s in enumerate(senders)])
+        return [t["reason"] for t in self.run_file(got)["threads"]]
+
+    def test_a_mailbox_of_the_operators_vaults_the_run_does_not_pull_is_no_counterparty(self):
+        write(self.home, "operator.json", json.dumps({"card": "me"}))
+        self.vault("asleep", [connector_row("asleep@example.org")], claude=TEAM, active=False)
+        self.vault("theirs", [connector_row("theirs@example.org")], claude=TEAM)
+        self.entries[-1]["machine"] = "the studio laptop"
+        self.vault("held", [connector_row("held@example.org", "Pulled by Lee.")])
+        self.vault("retired", [connector_row("retired@example.org")], active=False)
+        self.entries.append({"name": "gone", "path": (self.root / "nowhere").as_posix(),
+                             "active": True, "purpose": "Not mounted."})
+        self.save_registry()
+        self.log("2026-10-23T12:00:00+00:00", source_plan={
+            "declaring_vaults": {"gone@example.org": ["gone"]}})
+        self.assertEqual(self.routed_by(["asleep@example.org", "theirs@example.org",
+                                         "held@example.org", "retired@example.org",
+                                         "gone@example.org"]), [None] * 5)
+
+    def test_a_mailbox_someone_else_pulls_is_a_counterparty(self):
+        write(self.home, "operator.json", json.dumps({"card": "me"}))
+        self.vault("team", [SAM_ROW], claude=TEAM)
+        self.vault("client", [connector_row("desk@client.example")], claude=CLIENT)
+        self.vault("bare", [connector_row("front@client.example")])
+        self.vault("tended", [connector_row("tended@client.example")],
+                   claude=CLIENT + "| [Me](areas/network/me.md) | steward |\n")
+        for entry in self.entries[-3:]:
+            entry["machine"] = "the client's laptop"
+        self.save_registry()
+        senders = [SHARED, "desk@client.example", "front@client.example", "tended@client.example"]
+        self.assertEqual(self.routed_by(senders), [f"contact: {s}" for s in senders])
+
+    def test_a_row_held_where_the_roster_names_its_puller_is_no_owner_mailbox(self):
+        self.vault("team", [SAM_ROW], claude=TEAM)
+        self.assertEqual(self.routed_by([SHARED]), [f"contact: {SHARED}"])
+
+    def test_the_operators_own_addresses_on_their_card_are_no_counterparty(self):
+        home = self.vault("home")
+        write(home, "areas/network/me.md", "# Me\n\n## Contact\n\nalias@example.invalid\n\n"
+                                           "## Next actions\n\n- [ ] Call bea@client.example\n")
+        write(self.home, "operator.json", json.dumps({"card": "me"}))
+        self.assertEqual(self.routed_by(["alias@example.invalid", "bea@client.example"]),
+                         [None, "contact: bea@client.example"])
+
+    def test_a_writer_of_a_client_vault_is_routed_by_their_card_elsewhere(self):
+        write(self.home, "operator.json", json.dumps({"card": "me"}))
+        client = self.vault("client", claude=CLIENT + "| [Me](areas/network/me.md) | steward |\n",
+                            active=False)
+        write(client, "areas/network/kim.md", "# Kim\n\nkim@client.example\n")
+        self.assertEqual(self.routed_by(["kim@client.example"]), ["contact: kim@client.example"])
+
+    def test_a_plan_without_owner_addresses_takes_its_mailboxes(self):
+        self.vault("gamma", [connector_row(MIXED)])
+        write(self.alpha, "areas/network/sam.md", f"# Sam\n\n{MIXED}\n")
+        prepared = self.prepare()
+        plan = self.plan(prepared)
+        del plan["owner_addresses"]
+        write(prepared["work"], "plan.json", json.dumps(plan))
+        got = self.route(prepared, [gmail_thread(sender=f"Sam <{MIXED.lower()}>")])
+        self.assertEqual(["contacts" in t for t in got["to_judge"]], [False])
+
+    def test_senders_are_ordered_by_their_instant_across_offsets(self):
+        write(self.alpha, "areas/network/anna.md", "anna@client.example\n")
+        write(self.alpha, "areas/network/bob.md", "bob@client.example\n")
+        thread = gmail_thread(received="2026-10-24T09:30:00+02:00")
+        thread["messages"].append({"message_id": "<t1b@client.example>",
+                                   "from": "Bob <bob@client.example>",
+                                   "received": "2026-10-24T08:00:00Z",
+                                   "subject": "Re: Quarterly report", "preview": "Agreed."})
+        routed = self.run_file(self.route(self.prepare(), [thread]))["threads"][0]
+        self.assertEqual(routed["reason"], "contact: anna@client.example")
+
     def test_a_roster_writer_is_no_counterparty_for_their_vault(self):
         claude = ("# alpha\n\n## Who writes this vault\n\n| Person | Role |\n|---|---|\n"
                   "| [Sam](areas/network/sam.md) | member |\n")
         write(self.alpha, "CLAUDE.md", claude + SOURCES.format(rows=connector_row(WORK)))
-        write(self.alpha, "areas/network/sam.md", "# Sam\n\nsam@team.example\n")
-        got = self.route(self.prepare(), [gmail_thread(sender="Sam <sam@team.example>")])
-        self.assertEqual(len(got["to_judge"]), 1)
+        write(self.alpha, "areas/network/sam.md", "# Sam\n\nsam@team.example\n\n"
+                                                  "## History\n\nMet anna@client.example.\n")
+        self.assertEqual(self.routed_by(["sam@team.example", "anna@client.example"]),
+                         [None, "contact: anna@client.example"])
 
     def test_a_hit_in_triage_or_sources_does_not_count(self):
         write(self.alpha, "triage/note.md", "anna@client.example\n")
