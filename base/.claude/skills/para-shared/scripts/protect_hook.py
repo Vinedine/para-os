@@ -56,11 +56,8 @@ def opens_scheduled(transcript):
 def transcripts(path):
     """The transcript the input names and, for a subagent's, its session's."""
     path = Path(path)
-    found = [path]
-    if path.parent.name == "subagents":
-        session = path.parent.parent
-        found.append(session.with_name(session.name + ".jsonl"))
-    return found
+    sessions = [p.parent for p in path.parents if p.name == "subagents"][:1]
+    return [path] + [s.with_name(s.name + ".jsonl") for s in sessions]
 
 
 def unattended(event):
