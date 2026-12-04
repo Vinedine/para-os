@@ -315,10 +315,11 @@ class IgnoreRules(MirrorCase):
     def test_a_file_the_history_holds_follows_the_vault_whatever_a_later_rule_says(self):
         self.commit_in_mirror({"archive/a.md": "old"})
         self.exclude("archive/")
-        write(self.vault / "archive" / "a.md", "new")
+        # Another size: a copy of the same size and the same second counts as no change.
+        write(self.vault / "archive" / "a.md", "a newer copy")
         write(self.vault / "archive" / "b.md")
         self.run_mirror()
-        self.assertEqual((self.mirror / "archive" / "a.md").read_text(), "new")
+        self.assertEqual((self.mirror / "archive" / "a.md").read_text(), "a newer copy")
         self.assertFalse((self.mirror / "archive" / "b.md").exists())
         self.assertIn("~ archive/a.md", self.message())
 
