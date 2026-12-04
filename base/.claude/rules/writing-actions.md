@@ -22,4 +22,4 @@ Closing writes what the item settled into the file that owns it: a decision to t
 
 ## A contact card
 
-Relationship context, an optional `## History`, then `## Next actions` from the card's first action on, then any `## Backlog`. A shared workstream lives in the primary contact's file; the others point to it.
+Relationship context, an optional `## History`, then `## Next actions` from the card's first action on, then any `## Backlog`. A shared workstream lives in the primary contact's file; the others point to it. A card may be written in this shape directly, several at once, or by `/para-new`.
