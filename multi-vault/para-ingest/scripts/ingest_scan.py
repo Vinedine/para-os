@@ -43,13 +43,13 @@ thread shape without `routed` and `reason`), then, per thread:
 - passes a connector thread marked `"signin": true`, which needs only its mailbox, thread id
   and each message's `received` and `message_id`, straight to the run file;
 - decides it unrouted where the operator's exclusions drop it;
-- applies routing rule 1. A counterparty is a sender neither marked `from_owner` by its fetch
-  script nor in the plan's `owner_addresses`: every mailbox any registered vault declares and
-  every address on the operator's or a roster writer's card. Each candidate vault is searched
-  for it in the `.md` and `.txt` files of `areas/network/` and every lifecycle PARA home (cut
-  at its first placeholder), never under `triage/` or a `sources/` folder. Where the addresses
-  known to just one vault all name the same vault, that vault decides, `contact: <address>`;
-  otherwise the vaults the hits name narrow the candidates, for the model to judge.
+- applies routing rule 1 to each sender not marked `from_owner` and outside both the plan's
+  `owner_addresses` (each mailbox a vault ingested here or naming the operator on its roster
+  leaves to no other writer, and the operator's card) and a candidate's own roster writers'
+  cards, a card read for its relationship context. Each candidate is searched in the `.md` and
+  `.txt` files of `areas/network/` and every lifecycle PARA home, never under `triage/` or
+  `sources/`. Where every address known to just one vault names the same vault, it decides,
+  `contact: <address>`; else the hits narrow the candidates.
 
 It writes `run.json` beside the plan, ready for stage.py: every thread kept, `routed` null and
 `candidates` set where undecided, with the run's `invocation`, `window_days` (its widest
@@ -92,7 +92,7 @@ from paraos_mail import (  # noqa: E402
     note_name_parts, received_instant, thread_hash, watermark,
 )
 from paraos_vault import (  # noqa: E402
-    EMAIL_RE, TEXT_SUFFIXES, down_drives, emit, ingested_here, lifecycles, operator_card,
+    EMAIL_RE, TEXT_SUFFIXES, down_drives, emit, ingested_here, lifecycles, norm, operator_card,
     paraos_home_dir, read_text, registry, reserved_for, roster, triage_sources, utf8_stdout, writer,
 )
 
@@ -107,6 +107,8 @@ WOULD_WRITE_RE = re.compile(r"would write:\s*(\d+)")
 WROTE_RE = re.compile(r"(?<!would )wrote:\s*(\d+)")
 SKIPPED_KIND = {"drive": "a drive row is /para-triage's lookup",
                 "recording": "/para-triage pulls recordings in its own vault"}
+MAIL_KINDS = ("connector", "fetch-script")
+CARD_TAIL_RE = re.compile(r"^##[ \t]+(?:History|Next actions|Backlog)[ \t\r]*$", re.I | re.M)
 
 
 def parse_now(text):
@@ -334,9 +336,11 @@ def prepare(mode, paraos_home=None, now=None, days=None):
     for entry in entries:
         name, root = entry.get("name"), Path(str(entry.get("path") or ""))
         sources, writers = triage_sources(root), roster(root)
-        owners |= {row["mailbox"].lower() for row in sources["rows"] if row["mailbox"]}
-        for c in {w["card"] for w in writers or []} | ({card} if card else set()):
-            owners |= addresses_in(root, (root / "areas" / "network").rglob(f"{c}.md"))
+        me = writer(root, card) if writers else None
+        owners |= card_addresses(root, {card} if card and entry.get("path") else set())
+        if entry.get("path") and (ingested_here(entry) or me):
+            owners |= {r["mailbox"].lower() for r in sources["rows"] if r["kind"] in MAIL_KINDS
+                       and r["mailbox"] and reserved_for(r, writers, me)[0] != "skip"}
         if not ingested_here(entry):
             continue
         if not (root / "CLAUDE.md").is_file():
@@ -347,7 +351,6 @@ def prepare(mode, paraos_home=None, now=None, days=None):
             continue
         vaults.append({"name": name, "path": entry.get("path"), "declared": sources["declared"],
                        "error": None})
-        me = writer(root, card) if writers else None
         for row in sources["rows"]:
             verdict, detail = reserved_for(row, writers, me)
             if verdict == "held":
@@ -359,7 +362,7 @@ def prepare(mode, paraos_home=None, now=None, days=None):
                                 else SKIPPED_KIND[row["kind"]]})
             elif row["kind"] == "sync-script":
                 syncs.append((name, root, row["path"]))
-            elif row["kind"] in ("connector", "fetch-script") and row["mailbox"]:
+            elif row["kind"] in MAIL_KINDS and row["mailbox"]:
                 held = mailboxes.setdefault(row["mailbox"], {
                     "kind": row["kind"], "connector": row["connector"], "vaults": [],
                     "relevant_when": {}, "source": None})
@@ -469,17 +472,17 @@ def addresses_in(root, homes):
     return found
 
 
-class VaultIndex:
-    """Per vault, read once: the addresses rule 1 searches."""
+def card_addresses(root, cards):
+    """The addresses on each card of `cards`, cut at its first CARD_TAIL_RE heading."""
+    paths = (root / "areas" / "network").rglob("*.md") if cards else ()
+    return {a.lower() for p in paths if norm(p.stem) in cards
+            for a in EMAIL_RE.findall(CARD_TAIL_RE.split(read_text(p), 1)[0])}
 
-    def __init__(self, entries):
-        self.entries, self.cache = entries, {}
 
-    def get(self, name):
-        if name not in self.cache:
-            root = Path(str(self.entries[name].get("path")))
-            self.cache[name] = addresses_in(root, home_paths(root))
-        return self.cache[name]
+def vault_addresses(root):
+    """The addresses rule 1 searches in a vault, less its roster writers'."""
+    writers = {w["card"] for w in roster(root) or []}
+    return addresses_in(root, home_paths(root)) - card_addresses(root, writers)
 
 
 def seen_by_vault(home, vault, thread_id, newest_date, newest_key):
@@ -621,10 +624,12 @@ def route(work, connectors=None, paraos_home=None, unread=()):
     exclusions, _ = load_exclusions(home)
     survivors, dropped, _ = apply_exclusions(kept, exclusions)
     counts["excluded"] = len(dropped)
-    index = VaultIndex(entries)
+    roots = {v: Path(str(entries[v].get("path"))) for t in survivors for v in t["candidates"]}
+    index = {v: vault_addresses(root) for v, root in roots.items()}
+    owners = plan.get("owner_addresses", [mb.lower() for mb in plan["mailboxes"]])
     to_judge, decided, vaults = [], [], {}
     for thread in survivors:
-        vault, hit, hits = rule_one(thread, thread["candidates"], index, plan["owner_addresses"])
+        vault, hit, hits = rule_one(thread, thread["candidates"], index, owners)
         newest = thread["newest"]
         line = {"mailbox": thread["mailbox"], "thread_id": thread["thread_id"],
                 "subject": thread.get("subject") or newest.get("subject"),
