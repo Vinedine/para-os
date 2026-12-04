@@ -16,7 +16,7 @@ A phased cleanup of a PARA vault with per-entity `sources/`, against the vault's
 |---|---|
 | *(none)* | Every phase, from Phase 1 |
 | `phase1`, `phase2`, `phase3`, `phase4` | That phase only |
-| `audit` | Phase 1 and Phase 4, structure only: writes nothing in the vault. The scan runs with `--record`, so the findings count lands under `$PARAOS_HOME` for the brief's health card |
+| `audit` | Phase 1 and Phase 4, observe only: writes nothing in the vault. The scan runs with `--record`, so the findings count lands under `$PARAOS_HOME` for the brief's health card |
 | `ref=<git-ref>` | The committed para-os ref precondition 3 compares against instead of `origin/stable`, with any of the above. A working-tree path is refused. |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
@@ -62,11 +62,10 @@ Close items from documents on file, surface what is time-sensitive, groom action
 Read-only, and the second half of `audit`. A scan row with `pass: false` is a residual issue unless Phase 1's exclusions or an operator decision this run accounts for it. A `pass: None` row's verdict is the agent's. Then check what no row covers:
 
 - The root README passes the Step 1.1 shape check, every README follows the structure `CLAUDE.md` documents, and active entities' Open items hold only real work.
-- Outside `audit`, every contradiction Phase 3 found is corrected in the copies or is an open item on its entity.
 - Status tables ("where do we stand": cost basis, stage, key numbers) are present and current, where the vault uses them.
 - **`/para-daily-brief` runs** against the cleaned vault, terminal only, and its counts look right.
 
-Report a clean state, or the residual issues with proposed fixes.
+Report a clean state, or the residual issues with proposed fixes; where Phase 3 did not run, say that contradictions between files were not checked.
 
 ## Output
 
