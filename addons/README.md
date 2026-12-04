@@ -16,6 +16,8 @@ Both ship one fixed file, `para-os/<name>.md`, copied whole to the vault's `.cla
 - [`real-estate/`](real-estate/), a flavor for buying, renovating, selling and holding property.
 - [`sales/`](sales/), a module for prospects, demos and deals.
 - [`activity/`](activity/), a module that records how a vault is used.
+- [`it/`](it/), a module for the systems a business runs on and what Claude can reach in them.
+- [`processes/`](processes/), a module for how the work runs, one row per process.
 
 ## What a folder may ship
 
