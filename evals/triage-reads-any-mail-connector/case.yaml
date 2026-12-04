@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: triage-reads-any-mail-connector
-tags: [triage, shell]
+tags: [triage, shell, regression]
 context:
   scaffold_script: setup.sh

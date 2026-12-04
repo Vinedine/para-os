@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: shell-underwrite-computes-every-figure
-tags: [underwrite, shell]
+tags: [underwrite, shell, regression]
 context:
   scaffold_script: setup.sh
