@@ -293,37 +293,54 @@ class DryRun(MirrorCase):
 
 
 class IgnoreRules(MirrorCase):
-    def test_every_file_is_copied_whatever_an_ignore_rule_says(self):
-        self.exclude("archive/", "*.log", "__pycache__/")
-        files = ["CLAUDE.md", ".mcp.json", "archive/old.pdf", "debug.log", "__pycache__/m.pyc",
-                 "resources/logs/sessions/s.jsonl", "desktop.ini", ".gitignore", "secret.txt"]
-        write(self.vault / ".gitignore", "secret.txt\n")
-        for rel in files:
-            if rel != ".gitignore":
-                write(self.vault / rel)
+    def test_a_path_in_info_exclude_is_neither_copied_nor_committed(self):
+        self.exclude("archive/", "*.log")
+        for rel in ("archive/scans/big.pdf", "debug.log", NON_CP1252 + ".log", "notes.md"):
+            write(self.vault / rel)
+        self.assertNotIn("archive", self.run_mirror("--dry-run"))
         self.run_mirror()
-        for rel in files:
-            self.assertTrue((self.mirror / rel).is_file(), rel)
-
-    def test_a_path_in_info_exclude_is_copied_but_not_committed(self):
-        self.exclude("archive/")
-        write(self.vault / "archive" / "scans" / "big.pdf", "bulk")
-        write(self.vault / "notes.md")
-        self.run_mirror()
-        self.assertTrue((self.mirror / "archive" / "scans" / "big.pdf").is_file())
+        self.assertEqual(set(tree(self.vault)) & set(tree(self.mirror)), {"notes.md"})
         self.assertEqual(tracked(self.mirror), {"notes.md"})
-        self.assertNotIn("archive", self.message())
-        self.assertEqual(git(self.mirror, "status", "--porcelain"), "")
+        self.assertEqual(git(self.mirror, "status", "--porcelain", "--ignored"), "")
 
-    def test_only_excluded_paths_changed_makes_no_commit(self):
-        self.exclude("archive/")
+    def test_a_copy_of_an_excluded_path_left_by_an_earlier_run_is_deleted(self):
+        self.exclude("resources/logs/")
+        write(self.mirror / "resources" / "logs" / "s.jsonl", "an earlier run's copy")
+        write(self.vault / "resources" / "logs" / "s.jsonl", "ledger")
         write(self.vault / "notes.md")
         self.run_mirror()
-        head = self.head()
-        write(self.vault / "archive" / "late.pdf")
-        out = self.run_mirror()
-        self.assertIn("copied: 1 added", out)
-        self.assertEqual(self.head(), head)
+        self.assertFalse((self.mirror / "resources").exists())
+        self.assertEqual(tracked(self.mirror), {"notes.md"})
+
+    def test_a_file_the_history_holds_follows_the_vault_whatever_a_later_rule_says(self):
+        self.commit_in_mirror({"archive/a.md": "old"})
+        self.exclude("archive/")
+        write(self.vault / "archive" / "a.md", "new")
+        write(self.vault / "archive" / "b.md")
+        self.run_mirror()
+        self.assertEqual((self.mirror / "archive" / "a.md").read_text(), "new")
+        self.assertFalse((self.mirror / "archive" / "b.md").exists())
+        self.assertIn("~ archive/a.md", self.message())
+
+    def test_the_vaults_top_level_gitignore_is_never_copied(self):
+        # In the mirror its rules would outrank .git/info/exclude.
+        shutil.copyfile(HERE / "info-exclude.template", self.mirror / ".git" / "info" / "exclude")
+        write(self.vault / ".gitignore", "!.claude/**\nsecret.txt\n")
+        for rel in (".claude/desktop.ini", "secret.txt", "code/.gitignore"):
+            write(self.vault / rel)
+        self.run_mirror()
+        self.assertFalse((self.mirror / ".gitignore").exists())
+        self.assertEqual(tracked(self.mirror), {"secret.txt", "code/.gitignore"})
+
+    def test_a_gitignore_an_earlier_run_copied_is_deleted_and_the_exclude_file_decides(self):
+        self.commit_in_mirror({".gitignore": "secret.txt\n", "notes.md": "n"})
+        for rel, text in ((".gitignore", "secret.txt\n"), ("notes.md", "n"), ("secret.txt", "s")):
+            write(self.vault / rel, text)
+        self.run_mirror()
+        self.assertFalse((self.mirror / ".gitignore").exists())
+        self.assertIn("- .gitignore", self.message())
+        self.run_mirror()  # the first run still read the .gitignore it deleted
+        self.assertEqual(tracked(self.mirror), {"notes.md", "secret.txt"})
 
     def test_a_global_gitignore_keeps_claude_files_out_without_the_reinclude(self):
         write(self.vault / "CLAUDE.md")
@@ -341,7 +358,7 @@ class IgnoreRules(MirrorCase):
         self.assertEqual(tracked(self.mirror),
                          {"CLAUDE.md", "CLAUDE.local.md", ".claude/settings.json",
                           ".claude/skills/x/SKILL.md", "archive/a.md"})
-        self.assertTrue((self.mirror / ".mcp.json").is_file())
+        self.assertFalse((self.mirror / ".mcp.json").exists())
 
 
 class Unreadable(MirrorCase):

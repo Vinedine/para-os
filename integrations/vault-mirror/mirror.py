@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mirror.py - copy a vault on a synced drive into a git repository outside it, and commit.
-para-os-integration: vault-mirror 2026.11.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
+para-os-integration: vault-mirror 2026.12.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
 
 A vault in a folder a cloud drive syncs keeps no `.git`: git does not run reliably on every
 drive's filesystem, and a sync client uploading git's internal files one by one can corrupt
@@ -13,8 +13,8 @@ the vault's history.
 
 One way, vault to mirror, never back: the mirror is always the older copy. Install this file
 at <vault>/resources/scripts/vault-mirror/mirror.py; the vault is derived from that path, and
-the mirror comes from $PARAOS_VAULT_MIRROR or --mirror. Every file the vault holds is copied,
-and the mirror's own .git/info/exclude decides what the history keeps.
+the mirror comes from $PARAOS_VAULT_MIRROR or --mirror. The mirror's own .git/info/exclude
+decides which of the vault's files it holds.
 See integrations/vault-mirror/README.md. Standard library only, Python 3.9+.
 """
 import argparse
@@ -35,7 +35,7 @@ VAULT = Path(__file__).resolve().parents[3]
 GIT_DIR = ".git"
 
 # Files no script can read, skipped on both sides so the mirror keeps whatever copy its history
-# holds. Anything else unwanted is copied and kept out of the history by .git/info/exclude.
+# holds. Anything else unwanted is kept out of the mirror by .git/info/exclude.
 UNREADABLE = [
     # Google Drive's native-format pointers, which Drive for Desktop refuses to open
     # (OSError 22, WinError 1): the document itself lives on a server.
@@ -49,6 +49,10 @@ UNREADABLE = [
 # A file in the mirror's .git, from the start of a copy until its commit. Found by the next run,
 # it says the uncommitted changes are that run's own, not an edit.
 COPYING = "mirror-copying"
+
+# A vault's own top-level .gitignore, never copied: in the mirror its rules would outrank
+# .git/info/exclude.
+GITIGNORE = Path(".gitignore")
 
 MAX_BODY_LINES = 40
 
@@ -92,9 +96,11 @@ def differs(a, b):
     return digest(a) != digest(b)
 
 
-def sync(live, mirror, dry_run):
-    """Make mirror's files match live's. Returns the (added, modified, deleted) paths."""
+def sync(live, mirror, dry_run, leave_out):
+    """Make mirror's files match live's, less the ones leave_out picks from them. Returns the
+    (added, modified, deleted) paths."""
     live_files, mirror_files = relative_files(live), relative_files(mirror)
+    live_files -= leave_out(live_files)
     added, modified = [], []
     for rel in sorted(live_files):
         src, dst = live / rel, mirror / rel
@@ -159,7 +165,7 @@ def prune_empty_dirs(mirror):
             remove(path)
 
 
-def git(mirror, *args, stdin=None):
+def git(mirror, *args, stdin=None, ok=(0,)):
     """Run git in the mirror, stopping the run with git's own message when it fails. UTF-8 both
     ways whatever the console's code page, or a filename outside it raises UnicodeEncodeError.
     core.longpaths lets Git for Windows reach the same long paths the copy does."""
@@ -167,14 +173,26 @@ def git(mirror, *args, stdin=None):
                         "-C", str(mirror), *args],
                        input=stdin, capture_output=True, text=True, encoding="utf-8",
                        errors="replace")
-    if r.returncode != 0:
+    if r.returncode not in ok:
         sys.exit(f"git {' '.join(args)} failed in {mirror}:\n{r.stderr.strip()}")
     return r.stdout
 
 
+def kept_out(mirror, files):
+    """The files among these the mirror never holds: the vault's top-level .gitignore, and
+    whatever git says the mirror's ignore rules keep out of its history, which is never a file
+    that history already holds."""
+    out = git(mirror, "check-ignore", "-v", "-z", "--stdin", ok=(0, 1),  # 1: none is ignored
+              stdin="".join(f"{rel.as_posix()}\0" for rel in files))
+    # Four fields a path, the deciding pattern third: a negated one keeps its path in.
+    fields = out.split("\0")
+    ignored = {Path(path) for pattern, path in zip(fields[2::4], fields[3::4])
+               if not pattern.startswith("!")}
+    return ignored | {GITIGNORE}
+
+
 def staged(mirror):
-    """(added, modified, deleted) as `git add -A` staged them: what the commit will hold, which
-    leaves out whatever the mirror's ignore rules keep as a copy only."""
+    """(added, modified, deleted) as `git add -A` staged them: what the commit will hold."""
     fields = git(mirror, "diff", "--cached", "--name-status", "--no-renames", "-z").split("\0")
     groups = {"A": [], "M": [], "D": []}
     for status, path in zip(fields[0::2], fields[1::2]):
@@ -252,7 +270,8 @@ def main(argv=None):
 
     if not args.dry_run:
         copying.touch()
-    added, modified, deleted = sync(long_path(vault), long_path(mirror), args.dry_run)
+    added, modified, deleted = sync(long_path(vault), long_path(mirror), args.dry_run,
+                                    lambda files: kept_out(mirror, files))
     copied = counts(added, modified, deleted)
     if args.dry_run:
         for mark, group in (("+", added), ("~", modified), ("-", deleted)):
@@ -261,8 +280,7 @@ def main(argv=None):
         print(f"\ndry run, nothing written: {copied}")
         return
 
-    # After the copy the mirror's files match the vault's, so staging everything stages the
-    # vault, and the mirror's ignore rules decide what the history keeps.
+    # After the copy the mirror's files match the vault's, so staging everything stages the vault.
     git(mirror, "add", "-A")
     changes = staged(mirror)
     print(f"copied: {copied}")
