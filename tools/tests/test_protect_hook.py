@@ -81,6 +81,17 @@ class Refuses(HookCase):
         r = self.run_hook("Write", self.vault / ".mcp.json", sub)
         self.assertEqual(r.returncode, 2)
 
+    def test_a_workflow_agent_of_a_scheduled_run(self):
+        self.transcript(SCHEDULED, rel="abc.jsonl")
+        sub = self.transcript(HUMAN, rel="abc/subagents/workflows/wf_1/agent-1.jsonl")
+        r = self.run_hook("Write", self.vault / "CLAUDE.md", sub)
+        self.assertEqual(r.returncode, 2)
+
+    def test_a_subagent_whose_session_transcript_is_unreadable(self):
+        sub = self.transcript(HUMAN, rel="abc/subagents/agent-1.jsonl")
+        r = self.run_hook("Write", self.vault / "CLAUDE.md", sub)
+        self.assertEqual(r.returncode, 2)
+
     def test_an_unreadable_transcript(self):
         r = self.run_hook("Write", self.vault / "CLAUDE.md", self.root / "missing.jsonl")
         self.assertEqual(r.returncode, 2)
@@ -94,6 +105,12 @@ class Passes(HookCase):
 
     def test_an_interactive_session_writing_claude_md(self):
         r = self.run_hook("Write", self.vault / "CLAUDE.md", self.transcript(HUMAN, SCHEDULED))
+        self.assertEqual(r.returncode, 0)
+
+    def test_a_subagent_of_an_interactive_session(self):
+        self.transcript(HUMAN, rel="abc.jsonl")
+        sub = self.transcript(HUMAN, rel="abc/subagents/agent-1.jsonl")
+        r = self.run_hook("Write", self.vault / "CLAUDE.md", sub)
         self.assertEqual(r.returncode, 0)
 
     def test_a_scheduled_run_writing_an_ordinary_file(self):
