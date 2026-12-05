@@ -40,7 +40,7 @@ By value: <entity> €9,000 · <entity> €4,500 · <entity> USD 1,250 · unknow
 
 ## The flags
 
-One line each, naming the entity and the edit that clears it, never what to decide about the entity itself; over fifteen show ten, then `(+N more)`:
+One line each, naming the entity and the edit that clears it; over fifteen show ten, then `(+N more)`:
 
 - **`no_next_step`.**
 - **`stale`**, saying which `basis` it was measured by.
