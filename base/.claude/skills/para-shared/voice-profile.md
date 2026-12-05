@@ -23,7 +23,7 @@ A `# <Name>'s voice` title, the `**Accounts:**` line, a line saying it is kept p
 - `## Examples`, a heading per channel (mail, chat, a ticket system): messages they sent, each verbatim in a fence under one line saying when and to what kind of recipient. Twelve a channel at most, spread over the recipients the vault can tell apart (a card's `**Kind:**`, the entity's stage).
 - `## Edits`: the last fifteen drafts they changed before sending, each as two fences, the draft and what went out, under its date and channel.
 
-The examples and the edits carry the voice: no trait is counted or described from them. One style holds in every language unless a rule says otherwise, and a typing slip in a fence is not copied. Every other person's name, address and figure in a fence is replaced by a bracketed role.
+One style holds in every language unless a rule says otherwise, and a typing slip in a fence is not copied. Every other person's name, address and figure in a fence is replaced by a bracketed role.
 
 ## Building it
 

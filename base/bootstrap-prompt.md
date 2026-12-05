@@ -33,8 +33,6 @@ Onboarding runs in three phases. **You run phase 1 now**, in this session. Phase
 2. Is there a website or profile I can read to learn about it - a company site, a LinkedIn page, a listing? (Optional; "none" is fine.)
 3. Which country is it based in, and when does its financial or tax year end, if not on 31 December?
 
-Do **not** ask about project definitions, extra `areas/` folders, naming conventions, vault type, or README framing or ownership. Those all get sensible defaults (below); they are decisions I make later when a real need appears, not on day zero.
-
 Then fill the templates:
 
 - If I gave websites, **read them** (WebFetch) and draft the four `README.md` sections (Identity, Operating model, Track record, Vision) from what you find. Flag anything you inferred so I can correct it. If I gave none, leave them as short, obvious stubs for the brainstorm (phase 2) to fill; the four headings stay exactly as the template names them.
