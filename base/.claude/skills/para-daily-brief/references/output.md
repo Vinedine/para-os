@@ -90,7 +90,7 @@ Rules specific to this scope:
 - **`🔗 Mentioned elsewhere` is not this entity's work.** It is the scan's `mentioned_elsewhere`, five lines then `(+N more)`. Its counts never join the header totals, and each line names the file that owns it.
 - **The Next action still closes it**, chosen from this entity's own items only, never from `🔗 Mentioned elsewhere`.
 
-**The Next action close.** Exactly one item from the Now list (when Now is empty, the most Vision-advancing undated item), preferring one that unblocks others or advances the Vision, phrased as its first physical step ("Open X and check Y") and linked. Never a question.
+**The Next action close.** Exactly one item (when Now is empty, the most Vision-advancing undated item), phrased as its first physical step ("Open X and check Y") and linked. Never a question.
 
 ## The review scope
 

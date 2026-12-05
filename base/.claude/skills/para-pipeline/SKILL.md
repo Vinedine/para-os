@@ -35,7 +35,7 @@ Pass `--lifecycle` only under a lifecycle scope. **Exit 3** (`no such lifecycle`
 
 ### Step 2: Render
 
-Word what the scan computed into the board, the flags, the counts, the metrics and the one Next action, reading nothing past it. **Layout and rules: [references/render.md](references/render.md).**
+Word what the scan computed into the board, the flags, the counts, the metrics and the one Next action. **Layout and rules: [references/render.md](references/render.md).**
 
 ### Step 3: The page
 
