@@ -44,13 +44,13 @@ One call, every attendee of every meeting being prepped, each once, per [para-sh
 python3 "<this skill's base directory>/scripts/prep_scan.py" --vault <root> --person "<name, address, or Name <address>>" [--person ...] [--today YYYY-MM-DD] > <scan output path>
 ```
 
-What each match is worth: [references/gather.md](references/gather.md). Then read each matched card and the newest record per meeting.
+What each match is worth: [references/gather.md](references/gather.md). Then read each matched card, the newest record per meeting and, on what the meeting is to settle, the entity's brief and the documents the brief and the records name.
 
 An `ambiguous` attendee is asked about, naming the candidate cards, before that meeting's prep renders, never resolved by the likelier card.
 
 ### Step 4: Render
 
-One prep per meeting: who, the objective per entity, open items both ways, last time and what was promised, what not to raise, what the vault does not hold. **Layout and rules: [references/output.md](references/output.md).**
+One prep per meeting: who, the objective per entity, open items both ways, last time and what was promised, where two files disagree, what not to raise, what the vault does not hold. **Layout and rules: [references/output.md](references/output.md).**
 
 ## Strict rules
 
