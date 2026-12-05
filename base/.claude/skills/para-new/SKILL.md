@@ -46,7 +46,7 @@ The first job is **classification, not scaffolding**: most requests to "start a 
 ### Step 1 - Confirm context and check for a duplicate
 
 1. **Resolve and verify the vault root** per [operating-discipline.md](../para-shared/operating-discipline.md#defer-to-the-vault).
-2. **Fuzzy-match the name first**, across `projects/`, `resources/ideas/`, `areas/`, `areas/network/` and `archive/`, and in the same folders of every other vault `${PARAOS_HOME:-~/.paraos}/vaults.json` lists. **An archived match never stops the run**, but it is named, so a successor can take a distinct slug.
+2. **Fuzzy-match the name first**, across `projects/`, `resources/ideas/`, `areas/`, `areas/network/` and `archive/`, and in the same folders of every other vault `${PARAOS_HOME:-~/.paraos}/vaults.json` lists. The same entity is never made in a second vault unasked. **An archived match never stops the run**, but it is named, so a successor can take a distinct slug.
 
 ### Steps 2 and 3 - Classify, then interview
 
