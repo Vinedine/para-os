@@ -26,6 +26,9 @@ One prep per meeting, in time order, separated by `---`; a person in two meeting
 ## Last time - <record title>, <date> (<N>d ago)
 - <a decision, or what was left open> - [record](<path>)
 
+## Side by side
+- <what one file says> - [<source>](<path>) · <what another says against it> - [<source>](<path>) · ask: <the question it raises>
+
 ## Do not raise
 - <item> - [<entity>](<path>)
 
@@ -54,6 +57,10 @@ Staged entities first: `?d` where `days_in_stage` is null, `Last touch` and `Sig
 ## Last time
 
 The newest record across the attendees, an `attended` one first, read in full; an `unfiled` triage item counts, dated by what it says, its heading saying it is not filed yet. Two to four lines of its decisions and what it left open. **Promised to bring**: its commitments still open, and the open items that deliver something to an attendee, each with its source; nothing the vault shows as done.
+
+## Side by side
+
+Where a file read for this prep contradicts another, or undercuts a figure or a claim in it, on what the record left open: one line, each side in its file's words, then the question it raises. Which side holds is the operator's to settle.
 
 ## Not in the vault
 
