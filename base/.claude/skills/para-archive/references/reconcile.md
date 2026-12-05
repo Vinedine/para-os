@@ -19,12 +19,12 @@ A recurring item survives into the recurring section of the area taking the work
 - **`brief.md`** (or the README the vault's shape gives it) reads as a closed record: a project's outcome, what shipped and its key decisions; an idea's concept and why it is shelved; an area's scope and why it ended. Offer to retense one still written as live work. With none, offer one reconstructed from the actions and artifacts, marked reconstructed, inventing nothing.
 - **`actions.md`** ends as completed items plus a pointer to wherever surviving work went: no open checkbox, no unresolved Backlog item.
 
-**A staged entity is gated.** Where `lifecycle.destination_matches` names a terminal stage ([lifecycles.md](../../para-shared/lifecycles.md)), nothing moves until the operator has written:
+**A staged entity is gated.** Where `lifecycle.destination_matches` names a terminal stage ([lifecycles.md](../../para-shared/lifecycles.md)), nothing moves until the brief holds:
 
 - **A Stage line naming that stage** (`lifecycle.stage_line_names_destination`). Show the line as it stands and as it would become.
 - **Any reason line the rule file requires for that stage** (`lifecycle.reason`): `ok` false is one missing or off the `allowed` list; `ok` null means read the rule file yourself.
 
-Name everything missing in one stop, with the exact lines and where they go.
+Where the operator's own message gives the outcome and the reason, write the lines from it: the `allowed` reason their words fit, then their words as its clause, nothing added, and show them in the report with the list they came from. Words that fit no `allowed` reason, or more than one, are not a reason given. Otherwise name everything missing in one stop, with the exact lines and where they go.
 
 ## Step 4 - Route surviving actions and living-reference files
 

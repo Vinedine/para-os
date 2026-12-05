@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: archive-writes-the-reason-the-operator-gave
+tags: [archive, shell, write]
+context:
+  scaffold_script: setup.sh
