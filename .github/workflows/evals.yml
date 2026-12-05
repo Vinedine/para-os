@@ -14,7 +14,7 @@ on:
         required: false
         default: ""
       model:
-        description: "Model the cases run on, such as haiku; empty runs the default"
+        description: "Model the cases run on, such as sonnet; empty runs opus"
         required: false
         default: ""
       compare:
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   evals:
     runs-on: ubuntu-24.04  # the sandbox cannot start on 26.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
         with:
@@ -110,8 +110,7 @@ jobs:
           args=(--shell --summary "$GITHUB_STEP_SUMMARY")
           if [ -n "$CASE" ]; then args+=(--case "$CASE"); fi
           if [ -n "$COMPARE" ]; then args+=(--compare "$COMPARE"); fi
-          vendor=(--runs 3 --threshold 0 --concurrency 4 --max-cost-usd 60 --keep-temp)
-          if [ -n "$MODEL" ]; then vendor+=(--model "$MODEL"); fi
+          vendor=(--runs 3 --threshold 0 --concurrency 4 --max-cost-usd 200 --keep-temp --model "${MODEL:-opus}")
           python tools/eval.py "${args[@]}" -- "${vendor[@]}"
       - uses: actions/upload-artifact@v7
         if: always()

@@ -41,8 +41,7 @@ test if it is mechanical and an eval case if it is judgment, and only then is it
 A run uses whatever Claude Code is logged in with. On a Claude subscription it counts against
 the plan's usage limits; with `ANTHROPIC_API_KEY` set it is billed to that key instead. The
 dollar figures in the report are list-price estimates either way, and `--max-cost-usd` caps
-that estimate, not plan usage. The three triage cases, three runs each on two commits, came
-to about four dollars of estimate and twenty minutes.
+that estimate, not plan usage.
 
 Runs use the harness's default model unless `--model` names another. `tools/eval.py` has the
 `llm` graders judged by Sonnet unless `--judge-model` names another. The harness's own default
@@ -57,9 +56,9 @@ when you report it.
 ## In CI
 
 [`.github/workflows/evals.yml`](../.github/workflows/evals.yml) runs every case three times, in
-both arms, each Friday evening and whenever it is started from the Actions tab, where a `case`
-glob narrows it and `model` names another model to run them on, a run read against the same
-cases on the default model. It runs on the maintainer's subscription through the
+both arms, on Opus, each Friday evening and whenever it is started from the Actions tab, where a
+`case` glob narrows it and `model` names another model, a run to set beside the same cases on
+Opus. It runs on the maintainer's subscription through the
 `CLAUDE_CODE_OAUTH_TOKEN` repository secret, the one-year token `claude setup-token` prints.
 
 It reports and never gates: `--threshold 0` keeps any score from failing the job, so a red run
