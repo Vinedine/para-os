@@ -57,7 +57,7 @@ when you report it.
 
 [`.github/workflows/evals.yml`](../.github/workflows/evals.yml) runs every case three times, in
 both arms, on Opus, each Friday evening and whenever it is started from the Actions tab, where a
-`case` glob narrows it and `model` names another model, a run read against the same cases on
+`case` glob narrows it and `model` names another model, a run to set beside the same cases on
 Opus. It runs on the maintainer's subscription through the
 `CLAUDE_CODE_OAUTH_TOKEN` repository secret, the one-year token `claude setup-token` prints.
 
