@@ -60,7 +60,7 @@ The newest record across the attendees, an `attended` one first, read in full; a
 
 ## Side by side
 
-Where a file read for this prep contradicts another, or undercuts a figure or a claim in it, on what the record left open: one line, each side in its file's words, then the question it raises. Which side holds is the operator's to settle.
+Check each figure and claim the meeting is to settle against the document that should back it: a contract, a quote, a signed scope. Where one file contradicts another, or undercuts a figure or a claim in it: one line, each side in its file's words, then the question it raises. Which side holds is the operator's to settle.
 
 ## Not in the vault
 
