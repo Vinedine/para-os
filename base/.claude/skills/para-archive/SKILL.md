@@ -60,5 +60,5 @@ Once the verify call is clean: the Track record line, at most three lessons rout
 **Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.** Specific to this skill:
 
 - **Zero dangling links, in both directions.** The references to the entity and the links inside what moved are two scans; either left broken fails the run.
-- **Never write a Stage or reason line yourself.** A move into a terminal stage waits until the operator has written both.
+- **Never make up a Stage or reason line.** One is written only from the operator's own message; without it, a move into a terminal stage waits until the operator has written both.
 - **Never invent a lesson or a client's words.** A lesson is one the operator states or the brief records; a client's words are quoted from a file on record, or not recorded.
