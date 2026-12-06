@@ -60,7 +60,7 @@ A `path` outside the vault is a user-level install, shared by every vault on the
 
 ## Step 3 - The vault's own file
 
-`CLAUDE.md` is the vault's, and this skill writes to it only what the operator approves line by line. Show each `own.repeats` row with the kit file that holds it and propose removing them all on one approval: the kit states that line, so the vault's copy says it twice. With no row and a stamp still in `CLAUDE.md`, the file's wording matches no template the kit ever shipped: read it against the core section by section and propose each line the core now states. A `retired` row is asked apart: only an older template held it in those words, the kit has since dropped or reworded that rule, and the vault keeps the line only as a rule of its own. Report `own.words` and `own.start_words`, what a session loads at its start.
+`CLAUDE.md` is the vault's, and this skill writes to it only what the operator approves line by line. Show each `own.repeats` row with the kit file that holds it and propose removing them all on one approval: the kit states that line, so the vault's copy says it twice. A `retired` row is asked apart: only an older template held it in those words, the kit has since dropped or reworded that rule, and the vault keeps the line only as a rule of its own. While a stamp is still in `CLAUDE.md`, read every line left against the core and propose each one it now states, such as a placeholder the vault filled in. Report `own.words` and `own.start_words`, what a session loads at its start.
 
 ## Step 4 - Content changes
 

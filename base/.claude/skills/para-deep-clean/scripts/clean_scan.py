@@ -923,6 +923,25 @@ def table_digests(text):
     return out
 
 
+def skeleton_tables(clone, ref):
+    """(section, header cells) for each table of the it module's skeleton IT page at `ref`,
+    but one in a section whose comment opens on "Optional". A page's table matches one by
+    its header row, else by its number of columns, so a page in another language passes.
+    Empty without a clone."""
+    clone, _ = find_clone(clone)
+    root = addon_root(clone, ref, "it") if clone and clone_ref(clone, ref) else None
+    lines = split_lines(git(clone, ["show", f"{ref}:{root}/skeleton/{IT_PAGE}"]) or "") \
+        if root else []
+    optional, heading = set(), ""
+    for _, raw in live_lines(lines):
+        m = HEADING_RE.match(raw.strip())
+        if m and len(m.group(1)) in (2, 3):
+            heading = m.group(2).strip()
+        if raw.startswith("<!-- Optional"):
+            optional.add(heading)
+    return [(h, rows[0]) for h, _, rows in tables_of(lines) if rows and h not in optional]
+
+
 def module_pages(vault, decl, clone, ref):
     """Where the pages the it and processes modules keep current no longer match the files,
     for a vault that declares either module; None for any other. `pages` is every such page
@@ -994,6 +1013,17 @@ def module_pages(vault, decl, clone, ref):
         unnamed = [t["id"] for t in vault_tasks(vault) if not names_word(page, t["id"])]
         if unnamed:
             found["tasks_not_on_it_page"] = unnamed
+        tables = [[c.lower() for c in rows[0]] for _, _, rows in tables_of(split_lines(page))
+                  if rows]
+        wanted = [(s, [c.lower() for c in h]) for s, h in skeleton_tables(clone, ref)]
+        for same in (lambda a, b: a == b, lambda a, b: len(a) == len(b)):
+            for entry in list(wanted):
+                hit = next((t for t in tables if same(t, entry[1])), None)
+                if hit is not None:
+                    tables.remove(hit)
+                    wanted.remove(entry)
+        if wanted:
+            found["it_page_lacks"] = [{"section": s, "columns": len(h)} for s, h in wanted]
         if (vault / SYSTEMS_MAP).is_file():
             digest = MAP_DIGEST_RE.search(read_text(vault / SYSTEMS_MAP))
             if not digest or digest.group(1) not in table_digests(page):
