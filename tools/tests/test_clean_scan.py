@@ -1435,6 +1435,34 @@ class ModulePages(VaultCase):
         write(self.root, "areas/it/systems-map.svg", "<svg/>\n")
         self.assertEqual(self.findings(), {"map_behind_data_flows": ["areas/it/systems-map.svg"]})
 
+    def test_each_table_the_skeleton_requires_is_on_the_it_page_in_any_language(self):
+        clone = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, clone, ignore_errors=True)
+        skeleton = (ROOT / "addons/it/skeleton/areas/it/brief.md").read_text(encoding="utf-8")
+        write(clone, "addons/it/skeleton/areas/it/brief.md", skeleton)
+        git_init(clone)
+        force_add(clone)
+        git_commit_at(clone, "2026-11-01")
+        self.declare("it")
+        self.page("areas/it/connections.md")
+        old = ("### Every line in the picture\n\n| From | To | What travels | How | Source |\n"
+               "|---|---|---|---|---|\n| Shop | Books | Orders | Automatic | told |\n\n## Systems\n\n"
+               "| System | Category | What it holds | Business owner | Admin | Users / licence "
+               "| Vendor, hosting | To confirm |\n|---|---|---|---|---|---|---|---|\n")
+        self.page("areas/it/brief.md", old)
+        self.assertEqual(self.findings(clone=str(clone)),
+                         {"it_page_lacks": ["How each system is protected", "What runs by itself"]})
+        self.assertEqual(self.findings(), {})
+        dutch = (old.replace("| From | To | What travels | How | Source |",
+                             "| Van | Naar | Wat er overgaat | Hoe | Bron |")
+                 + "\n### Hoe elk systeem beschermd is\n\n| Systeem | Accounts | Twee stappen "
+                 "| Als het stilvalt | Classificatie | Persoonsgegevens | Opgeslagen in "
+                 "| Verwerkersovereenkomst | Back-up | Ondersteund tot |\n" + "|---" * 10 + "|\n"
+                 "\n## Wat vanzelf loopt\n\n| Taak | Skill | Wanneer | Op wiens computer "
+                 "| Wat het verandert |\n|---|---|---|---|---|\n")
+        self.page("areas/it/brief.md", dutch)
+        self.assertEqual(self.findings(clone=str(clone)), {})
+
     def test_a_script_the_scripts_readme_does_not_name(self):
         self.declare("it")
         self.page("areas/it/brief.md")
