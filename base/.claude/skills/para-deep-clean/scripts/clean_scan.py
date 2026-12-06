@@ -1198,7 +1198,8 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, 
     pages = module_pages(vault, declarations(vault), clone, ref)
     touched |= {vault / f for f in (pages or {}).get("pages", [])}
 
-    sensitive = sensitive_scan.find(vault, sensitive_patterns)
+    walked = sensitive_scan.walk(vault, sensitive_patterns)
+    sensitive = walked["findings"]
     touched |= {vault / f["file"] for f in sensitive}
 
     return {"map": map_, "placeholders": placeholders, "dangling": dangling,
@@ -1208,6 +1209,7 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, 
             "resources_loose": res_loose, "stale_drafts": drafts,
             "conflict_copies": conflicts, "scripts": scripts, "own_rules": own_rules(vault),
             "module_pages": pages, "sensitive": sensitive,
+            "sensitive_unread": walked["unread"],
             "snapshot": snapshot(sorted(touched | {vault / "CLAUDE.md"}, key=str))}
 
 
@@ -1562,7 +1564,7 @@ def scan(vault, today, phase, ref, clone, templates_dirs, dated_pattern, heading
 
 
 INVENTORY = ("map/top_level", "uncited_exempt", "duplicates/skipped", "scripts/marked",
-             "scripts/unmarked", "own_rules", "module_pages/pages")
+             "scripts/unmarked", "own_rules", "module_pages/pages", "sensitive_unread")
 
 
 def item_count(value, path=""):

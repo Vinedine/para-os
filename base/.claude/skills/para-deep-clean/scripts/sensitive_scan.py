@@ -3,7 +3,8 @@
 
     clean_scan.py --vault <path> --phase 1 [--sensitive-pattern <name>=<regex>]...
 
-A library of clean_scan.py, which prints what it finds under `sensitive`. It never writes.
+A library of clean_scan.py, which prints what it finds under `sensitive` and the files it did
+not read under `sensitive_unread`. It never writes.
 
 Kinds found:
   private_key            a PEM private key block (reported on its BEGIN line)
@@ -24,9 +25,13 @@ A finding is {file, line, kind}: never the value, any part of it, its length or 
 form, so the report is safe to keep. A placeholder or a description in place of a value
 (`{{...}}`, `<...>`, `...`, `****`, "in the password manager") is not a finding.
 
+Not read, and listed as unread: a text file over 2 MB, and a file a sync service keeps
+online only, which reading would download.
+
 Out of scope, and not reported on: a passphrase of plain words, a password of letters alone
-followed by more words on the line, and in a source file anything but a quoted literal with a
-digit or symbol; files over 2 MB; git history, images, PDFs and every other binary file
+followed by more words on the line, a value shaped like a variable (`$NAME`, `%NAME%`,
+`@name`), and in a source file anything but a quoted literal with a digit or symbol; git
+history, images, PDFs and every other binary file
 (a suffix list, or a NUL byte in the first 8 KB), `.git`, `node_modules`, the installed
 skills, a symbolic link, and a card number followed by a further digit group it cannot be
 told apart from (an expiry or a CVV written after it with a space), which is not found.
@@ -41,6 +46,8 @@ from paraos_vault import NOT_VAULT_CONTENT, is_separator_row, rel_posix, split_l
 SOURCE_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".ps1", ".sh", ".bash",
                    ".rb", ".php", ".java", ".go", ".cs", ".gs", ".liquid"}
 MAX_BYTES = 2_000_000
+ONLINE_ONLY_ATTRIBUTES = 0x400000 | 0x1000    # Windows: recall on data access, offline
+DATALESS_FLAG = 0x40000000                    # macOS: SF_DATALESS
 SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 BINARY_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".ico",
@@ -95,6 +102,7 @@ PLACEHOLDER_RE = re.compile(r"\{\{|\}\}|<|>|\.\.\.|\u2026|your|example|placehold
 MASK_RE = re.compile(r"[*xX\u2022\u00b7\u25cf#._\-]+")
 
 
+VARIABLE_RE = re.compile(r"\$[{(]?[A-Za-z_][\w.:]*[})]?|%\w+%|@[A-Za-z_][\w.-]*")
 SYMBOL_RE = re.compile(r"[\d!@#$%^&*+=~?/\|:;.,]")      # what a bare word lacks
 CODE_RE = re.compile(r"[a-z_]+(?:\.[a-z_]+)+|[a-z]+_[a-z_]+")   # os.environ.get, my_var
 
@@ -114,7 +122,7 @@ def real_value(text, strict=False):
         return False
     if CODE_RE.fullmatch(token):
         return False
-    if token[0] in "[$%@" or token.lower().startswith(("http://", "https://", "${")):
+    if VARIABLE_RE.fullmatch(token) or token.lower().startswith(("http://", "https://")):
         return False
     return not (PLACEHOLDER_RE.search(token) or MASK_RE.fullmatch(token) or "(" in token)
 
@@ -123,12 +131,28 @@ def label_columns(cells):
     return [i for i, c in enumerate(cells) if LABEL_CELL_RE.fullmatch(re.sub(r"[*_`]", "", c).strip())]
 
 
+def quoted(line, m):
+    """Whether the value of an assignment opens with a quote."""
+    after = line[m.end("kw"):]
+    return after[re.search(r"[:=]", after).end():].lstrip(" \t*_`").startswith(("\"", "'"))
+
+
+def assigned(line, source):
+    """Whether any keyword of the line is given a value."""
+    m = ASSIGN_RE.search(line)
+    while m:
+        strict = source or m.group("kw").lower() in ("token", "secret")
+        if real_value(m.group("value"), strict) and (not source or quoted(line, m)):
+            return True
+        m = ASSIGN_RE.search(line, m.end("kw"))
+    return False
+
+
 def assignments(lines, source=False):
     """Line numbers of a secret given a value, in prose or in a table."""
     found, columns = set(), None
     for n, line in enumerate(lines, 1):
-        m = ASSIGN_RE.search(line)
-        if m and real_value(m.group("value"), source or m.group("kw").lower() in ("token", "secret")):
+        if assigned(line, source):
             found.add(n)
         if not line.lstrip().startswith("|"):
             columns = None
@@ -137,13 +161,14 @@ def assignments(lines, source=False):
         if is_separator_row(cells):
             continue
         following = lines[n] if n < len(lines) else ""
-        if following.lstrip().startswith("|") and is_separator_row(table_cells(following)):
-            columns = label_columns(cells)       # a header row: its values are the rows below
-            continue
-        if columns and any(i < len(cells) and real_value(cells[i]) for i in columns):
-            found.add(n)
         labels = label_columns(cells)
-        if any(i + 1 < len(cells) and real_value(cells[i + 1]) for i in labels):
+        header = following.lstrip().startswith("|") and is_separator_row(table_cells(following))
+        pair = any(i + 1 < len(cells) and real_value(cells[i + 1], header) for i in labels)
+        if header:
+            columns = [] if pair else labels     # a table of pairs, or a column of values below
+        elif columns and any(i < len(cells) and real_value(cells[i]) for i in columns):
+            found.add(n)
+        if pair:
             found.add(n)
     return found
 
@@ -194,6 +219,7 @@ def parse_declared(items):
     out = []
     for item in items:
         name, eq, pattern = item.partition("=")
+        name = name.strip()
         if not eq or not NAME_RE.fullmatch(name) or not pattern:
             raise ValueError(f"a sensitive pattern is <name>=<regex>, not {item!r}")
         try:
@@ -202,7 +228,7 @@ def parse_declared(items):
             raise ValueError(f"sensitive pattern {name!r}: {e}") from None
         if regex.search(" "):
             raise ValueError(f"sensitive pattern {name!r} matches a space")
-        out.append((name.strip(), regex))
+        out.append((name, regex))
     return out
 
 
@@ -233,19 +259,40 @@ def vault_files(vault):
                 yield path
 
 
-def find(vault, declared=()):
-    """[{file, line, kind}] for the vault, sorted by file then line. Never the value."""
-    out = []
+def online_only(st):
+    """Whether a sync service keeps the file's content, so that reading it would download it."""
+    return bool(getattr(st, "st_file_attributes", 0) & ONLINE_ONLY_ATTRIBUTES
+                or getattr(st, "st_flags", 0) & DATALESS_FLAG)
+
+
+def walk(vault, declared=()):
+    """{findings: [{file, line, kind}] sorted by file then line, never the value;
+    unread: [file] too large or kept online only}."""
+    findings, unread = [], []
     for path in vault_files(vault):
+        rel = rel_posix(vault, path)
         try:
-            if path.stat().st_size > MAX_BYTES:
+            st = path.stat()
+            if online_only(st):
+                unread.append(rel)
                 continue
-            data = path.read_bytes()
+            with open(path, "rb") as f:
+                data = f.read(8192)
+                if b"\0" in data:
+                    continue
+                if st.st_size > MAX_BYTES:
+                    unread.append(rel)
+                    continue
+                data += f.read()
         except OSError:
             continue
-        if b"\0" in data[:8192]:
-            continue
         lines = split_lines(data.decode("utf-8-sig", errors="replace"))
-        rel = rel_posix(vault, path)
-        out += [{"file": rel, "line": n, "kind": kind} for n, kind in scan_lines(lines, declared, path.suffix.lower() in SOURCE_SUFFIXES)]
-    return sorted(out, key=lambda f: (f["file"], f["line"], f["kind"]))
+        source = path.suffix.lower() in SOURCE_SUFFIXES
+        findings += [{"file": rel, "line": n, "kind": kind}
+                     for n, kind in scan_lines(lines, declared, source)]
+    return {"findings": sorted(findings, key=lambda f: (f["file"], f["line"], f["kind"])),
+            "unread": sorted(unread)}
+
+
+def find(vault, declared=()):
+    return walk(vault, declared)["findings"]

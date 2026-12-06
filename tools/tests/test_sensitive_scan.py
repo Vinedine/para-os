@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -25,7 +26,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import clean_scan  # noqa: E402
 import sensitive_scan  # noqa: E402
-from sensitive_scan import find, luhn, parse_declared, scan_lines  # noqa: E402
+from sensitive_scan import find, luhn, online_only, parse_declared, scan_lines, walk  # noqa: E402
 
 PEM = "-----BEGIN " + "RSA PRIVATE" + " KEY-----"
 TOKENS = {
@@ -143,6 +144,21 @@ class Assignments(unittest.TestCase):
                       "| Router | admin | hunter2 |", "| NAS | root | Zq81xLp0 |", "", "| a | b | c |")
         self.assertEqual(found, [(3, "secret_assignment"), (4, "secret_assignment")])
 
+    def test_every_keyword_on_a_line_is_tried(self):
+        self.assertEqual(kinds("Login: admin, password: kept in the manager, PIN: 4821"),
+                         [(1, "secret_assignment")])
+
+    def test_a_pair_in_a_header_row_is_found(self):
+        self.assertEqual(kinds("| Password | Zq81xLp0 |", "|---|---|", "| User | admin |"),
+                         [(1, "secret_assignment")])
+
+    def test_a_variable_is_no_value_but_a_value_opening_on_its_sign_is(self):
+        for line in ("password: $PASSWORD", "password: ${DB_PASS}", "password: %DB_PASS%",
+                     "password: $env:DB_PASS", "token: @secrets.token"):
+            self.assertEqual(kinds(line), [], line)
+        for line in ("password: $ummer2024!", "password: @Zq81xLp0!", "password: %Zq81xLp0"):
+            self.assertEqual(kinds(line), [(1, "secret_assignment")], line)
+
     def test_a_header_row_is_not_a_value(self):
         self.assertEqual(kinds("| Password | Notes |", "|---|---|", "| in the manager | x |"), [])
         self.assertEqual(kinds("| Item | Token |", "|---|---|", "| CI | in the vault |"), [])
@@ -191,6 +207,12 @@ class SourceCode(unittest.TestCase):
         self.assertEqual(scan_lines(['password = "Zq81xLp0"'], source=True),
                          [(1, "secret_assignment")])
 
+    def test_an_unquoted_value_is_no_literal_in_a_source_file(self):
+        for line in ("api_key = cfg.key2", "password = password1", "page_token = 1234"):
+            self.assertEqual(scan_lines([line], source=True), [], line)
+        self.assertEqual(scan_lines(['password="Zq81xLp0"'], source=True),
+                         [(1, "secret_assignment")])
+
     def test_the_suffix_decides_in_a_walk(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -206,6 +228,13 @@ class SourceCode(unittest.TestCase):
         write(tmp.name, "big.txt", "password: Zq81xLp0\n" + "x" * sensitive_scan.MAX_BYTES)
         write(tmp.name, "ok.txt", "password: Zq81xLp0\n")
         self.assertEqual([f["file"] for f in find(tmp.name)], ["ok.txt"])
+        write(tmp.name, "big.bin", b"\0" + b"x" * sensitive_scan.MAX_BYTES)
+        self.assertEqual(walk(tmp.name)["unread"], ["big.txt"])
+
+    def test_a_file_a_sync_service_keeps_online_only_is_not_read(self):
+        self.assertTrue(online_only(types.SimpleNamespace(st_file_attributes=0x400000)))
+        self.assertTrue(online_only(types.SimpleNamespace(st_flags=0x40000000)))
+        self.assertFalse(online_only(os.stat(__file__)))
 
 
 class Cards(unittest.TestCase):
@@ -281,6 +310,10 @@ class Declared(unittest.TestCase):
         for bad in ("noequals", "=\\d+", "name=(", "bad name!=x", "n="):
             with self.assertRaises(ValueError, msg=bad):
                 parse_declared([bad])
+
+    def test_a_blank_name_is_refused(self):
+        with self.assertRaises(ValueError):
+            parse_declared([" =" + r"\d{11}"])
 
     def test_a_pattern_matching_nothing_but_whitespace_is_refused(self):
         with self.assertRaises(ValueError):

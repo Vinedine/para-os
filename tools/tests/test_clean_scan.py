@@ -2005,6 +2005,15 @@ class SensitiveValues(VaultCase):
         self.assertFalse(row["pass"])
         self.assertEqual(row["detail"], self.run_scan("1")["phase1"]["sensitive"])
 
+    def test_a_file_too_large_to_read_is_named_and_is_no_finding(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "triage/export.txt", "x" * 2_000_001)
+        self.assertEqual(self.run_scan("1")["phase1"]["sensitive_unread"], ["triage/export.txt"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["--vault", str(self.root), "--phase", "1", "--record", "--today", "2026-09-22"])
+        record = json.loads(next(self.home.rglob("*.audit.json")).read_text(encoding="utf-8"))
+        self.assertNotIn("sensitive_unread", record["findings"])
+
     def test_the_findings_count_in_the_recorded_total(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "triage/mail.md", self.PASSWORD)
