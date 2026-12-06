@@ -839,7 +839,7 @@ def script_entries(vault):
 
 CONNECTOR_TYPE_RE = re.compile(r"^connector\s*:\s*(.*)$", re.IGNORECASE)
 MAY_CHANGE_RE = re.compile(r"^\s*[-*]\s*\*\*May change:?\*\*:?\s*(.*)$", re.IGNORECASE)
-READ_ONLY_RE = re.compile(r"^no\b", re.IGNORECASE)
+READ_ONLY_RE = re.compile(r"^(no|none)\b", re.IGNORECASE)
 
 
 def connection_name(text):
@@ -851,10 +851,12 @@ def connection_name(text):
 
 
 def names_connection(text, name):
-    """Whether `text` names a connection whole, in any case, its hyphens read as spaces too:
-    a source table writes `google-calendar` where a page writes Google Calendar."""
-    key = name.lower()
-    return any(names_word(text.lower(), k) for k in {key, re.sub(r"[-_]+", " ", key)})
+    """Whether `text` names a connection whole, in any case, a hyphen, an underscore and a
+    space read as one: a source table writes `google-calendar` where a page writes Google
+    Calendar. Whole still means no longer name: `crm` is not named by `crm-eu`."""
+    words = [re.escape(w) for w in re.split(r"[-_\s]+", name.lower()) if w]
+    return bool(words) and re.search(r"(?<![\w-])" + r"[-_\s]+".join(words) + NAME_END,
+                                     text.lower()) is not None
 
 
 def source_connectors(vault):
@@ -989,9 +991,7 @@ def module_pages(vault, decl, clone, ref):
                 found[key] = unnamed
     if it and IT_PAGE in texts:
         page = texts[IT_PAGE]
-        unnamed = [t["id"] for t in vault_tasks(vault) if not names_word(page, t["id"]) and not (
-            isinstance(t.get("title"), str) and t["title"].strip()
-            and t["title"].strip().lower() in page.lower())]
+        unnamed = [t["id"] for t in vault_tasks(vault) if not names_word(page, t["id"])]
         if unnamed:
             found["tasks_not_on_it_page"] = unnamed
         if (vault / SYSTEMS_MAP).is_file():

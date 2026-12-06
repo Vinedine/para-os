@@ -102,6 +102,18 @@ class TestReading(unittest.TestCase):
         page.write_text(PAGE.replace("| Orders |", "| Orders and refunds |"), encoding="utf-8")
         self.assertEqual(run(page, "--check").returncode, 1)
 
+    def test_check_reads_a_new_date_alone_as_no_change(self):
+        page = page_in(self.root)
+        run(page, "--write")
+        page.write_text(PAGE.replace("2026-12-01", "2026-12-09"), encoding="utf-8")
+        self.assertEqual(run(page, "--check").returncode, 0)
+
+    def test_a_table_in_a_code_fence_is_a_sample_not_a_table(self):
+        sample = ("```\n| From | To | What travels | How | Source |\n|---|---|---|---|---|\n"
+                  "| A | B | C | Automatic | D |\n```\n\n")
+        lines, *_ = smap.read_page(page_in(self.root, sample + PAGE))
+        self.assertEqual([ln.src for ln in lines], ["Webshop", "Books", "Suppliers"])
+
     def test_a_dry_run_writes_nothing(self):
         page = page_in(self.root)
         self.assertIn("Dry run", run(self.root).stdout)
@@ -137,6 +149,20 @@ class TestLanguages(unittest.TestCase):
         svg = smap.render(smap.build(lines, systems), date, lang)
         self.assertIn("Hoe de systemen samenhangen", svg)
         self.assertIn("Every line, by its number", svg)
+
+    def test_a_language_giving_some_words_of_a_set_takes_the_rest_from_english(self):
+        smap.load_languages(self.config({"languages": {"nl": {
+            "conn": DUTCH["languages"]["nl"]["conn"],
+            "kinds": {"auto": "Automatisch", "hand": "Met de hand"}, "key": {"auto": "Zelf"}}}}))
+        dutch = ("| Van | Naar | Wat er overgaat | Hoe | Bron |\n|---|---|---|---|---|\n"
+                 "| Kassa | Boekhouding | Verkopen | Planned | verteld |\n")
+        lines, systems, date, _, lang, _ = smap.read_page(page_in(self.root, dutch))
+        self.assertEqual((lang, lines[0].kind), ("nl", "plan"))
+        self.assertIn("Planned", smap.render(smap.build(lines, systems), date, lang))
+
+    def test_a_language_whose_headers_do_not_fit_stops(self):
+        with self.assertRaises(SystemExit):
+            smap.load_languages(self.config({"languages": {"nl": {"conn": ["Van", "Naar"]}}}))
 
     def test_without_a_config_only_english_is_read(self):
         smap.load_languages(str(self.root / "none.json"))

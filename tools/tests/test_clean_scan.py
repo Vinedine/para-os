@@ -1388,14 +1388,18 @@ class ModulePages(VaultCase):
                                            ["google-workspace", "notetaker"]})
 
     def test_a_connection_that_may_change_something_is_named_under_connections(self):
-        self.declare("it", "## Connections\n\n- **Gmail** (connector): drafts only.\n\n"
+        self.declare("it", "## Connections\n\n- **Gmail** (connector): drafts only.\n"
+                           "- **`google-workspace`** (server): drafts only.\n"
+                           "- **crm-eu** (server): contacts.\n\n"
                            "Everything else is read only.\n\n## Do not add\n\n- crm\n")
         self.page("areas/it/brief.md")
         self.page("areas/it/connections.md",
                   "## Gmail\n\n- **May change:** Drafts, never sends.\n\n"
+                  "## Google Workspace\n\n- **May change:** Drafts in one mailbox.\n\n"
                   "## crm\n\n- **May change:** Contacts, on the owner's yes.\n\n"
                   "## Calendar\n\n- **May change:** No.\n\n"
                   "## Files\n\n- **May change:** no, read only\n\n"
+                  "## Drive\n\n- **May change:** None.\n\n"
                   "## Browser\n\n- **Reaches:** web pages")
         self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm"]})
 
@@ -1407,9 +1411,9 @@ class ModulePages(VaultCase):
             {"id": "elsewhere", "title": "Another vault", "vaults": ["other"]},
             {"id": "weekly", "title": "Weekly review", "vaults": [self.root.name]}]))
         self.page("areas/it/brief.md", "| Mail check (`mail-check`) | daily |\n\n"
-                                       "| Weekly review | Mondays |")
+                                       "| Weekly review | Mondays |\n\nThe weekly-report skill.")
         self.page("areas/it/connections.md")
-        self.assertEqual(self.findings(), {"tasks_not_on_it_page": ["full-run"]})
+        self.assertEqual(self.findings(), {"tasks_not_on_it_page": ["full-run", "weekly"]})
 
     def test_the_map_is_drawn_from_the_lines_table_as_it_stands(self):
         self.declare("it")

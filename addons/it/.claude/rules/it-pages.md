@@ -8,15 +8,13 @@ paths:
 
 # Keeping the IT pages current
 
-What the business runs on is written once, each fact in one place:
+What the business runs on is written once, each fact in one place, and `## Connections` in `CLAUDE.md` holds only what the module's fixed file says:
 
 - **The IT page**, `areas/it/brief.md`: a row per system (what it holds, its owner and admin, who uses it and how they sign in), each line along which something travels between two systems or a party outside, the map drawn from those lines, what runs by itself, what is still to confirm, and who looks after what.
 - **The connections page**, `areas/it/connections.md`: a block per connection Claude has (a connector, a server in `.mcp.json`, a script, the browser), headed by its name as the source tables and `.mcp.json` spell it: what it reaches, where it works, what it may change, where its key lives and who signed in, and what was tested.
-- **`## Connections` in `CLAUDE.md`**: one line per connection whose block may change something, then "everything else is read only".
-
 ## When something changes
 
-A session that adds or changes a system, a connection, a skill, a script or a scheduled task writes, before it ends, each new fact with who said it and when:
+What a change writes, each new fact with who said it and when:
 
 - the system's row, and its own page where it has one;
 - a line for each thing that now travels between two systems, its How naming the skill of the vault's own (`/skill`) that makes it travel;

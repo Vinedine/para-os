@@ -24,6 +24,6 @@ Rows kept for fewer readers go in a `register-<name>.md` beside it, which counts
 
 ## When something changes
 
-A session that changes how a process runs (a new step, a skill that takes one over, a new owner) updates its row before it ends, each new fact with who said it and when, and every page that states the old fact. A new skill of the vault's own is named on the row of the process it runs.
+What a change writes: the process's row, each new fact with who said it and when, and every page that states the old fact. A new skill of the vault's own is named on the row of the process it runs.
 
 Then the dated line under the register's title (`_Last checked: YYYY-MM-DD._`) holds today's date in place of the old one, and nothing else: what was checked is never listed there.

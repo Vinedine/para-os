@@ -83,18 +83,35 @@ CHECKED = re.compile(r"^_[^_:\n]{2,40}:\s*(\d{4}-\d{2}-\d{2})", re.M)
 DIGEST = "para-os lines: sha256:%s"
 
 
+# How many words each list in a language takes.
+SIZES = {"conn": 5, "sys": 2, "line": 2, "group": 2, "box": 2}
+
+
 def load_languages(path=CONFIG):
-    """The languages it.config.json adds to English, each merged over English; a missing
-    file adds none, and one that does not parse stops the run."""
+    """The languages it.config.json adds to English, each merged over English down to the
+    words of a set (`kinds`, `how`, `key`); a missing file adds none, and one that does not
+    parse, or gives a list the wrong number of words, stops the run."""
     if not os.path.isfile(path):
         return
     try:
         with open(path, encoding="utf-8") as f:
-            extra = json.load(f).get("languages", {})
+            items = json.load(f).get("languages", {}).items()
     except (OSError, ValueError, AttributeError) as e:
         sys.exit("%s does not parse: %s" % (path, e))
-    for code, words in extra.items():
-        merged = dict(LANG["en"], **{k: v for k, v in words.items() if k in LANG["en"]})
+    for code, words in items:
+        words = words if isinstance(words, dict) else {}
+        merged = {}
+        for k, en in LANG["en"].items():
+            v = words.get(k, en)
+            if isinstance(en, dict):
+                v = dict(en, **{n: w for n, w in (v.items() if isinstance(v, dict) else [])
+                                if n in en and isinstance(w, str)})
+            elif k in SIZES and not (isinstance(v, (list, tuple)) and len(v) == SIZES[k]
+                                     and all(isinstance(w, str) for w in v)):
+                sys.exit("%s: languages.%s.%s takes %d words" % (path, code, k, SIZES[k]))
+            elif k not in SIZES and not isinstance(v, str):
+                sys.exit("%s: languages.%s.%s takes a text" % (path, code, k))
+            merged[k] = v
         merged["conn"] = [c.lower() for c in merged["conn"]]
         merged["sys"] = [c.lower() for c in merged["sys"]]
         merged["kinds"] = {k: w.lower() for k, w in merged["kinds"].items()}
@@ -148,7 +165,13 @@ SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 
 def tables(text):
-    lines = text.splitlines()
+    """Every table on the page, a table inside a code fence left out as a sample."""
+    lines, fenced = [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            line = ""
+        lines.append("" if fenced else line)
     i = 0
     while i < len(lines) - 1:
         if lines[i].lstrip().startswith("|") and SEP.match(lines[i + 1]):
@@ -818,11 +841,15 @@ def main():
     warnings += lay["warnings"]
 
     if a.check:
+        # Current is what the table draws; a new date on the page alone changes nothing
+        # drawn, so the picture is drawn again with the date it carries.
         try:
             with open(target, encoding="utf-8") as f:
-                same = f.read().replace("\r\n", "\n") == svg
+                old = f.read().replace("\r\n", "\n")
         except FileNotFoundError:
-            same = False
+            old = None
+        drawn = old and re.search(r'<text class="note"[^>]*>[^<]*?(\d{4}-\d{2}-\d{2})', old)
+        same = old == (render(lay, drawn.group(1), lang, drawn_from) if drawn else svg)
         print("%s: %s" % (target, "matches the table" if same else "NOT what the table draws; run with --write"))
         for wmsg in warnings:
             print("  warning: " + wmsg)
