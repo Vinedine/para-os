@@ -4,6 +4,7 @@
     py -3 clean_scan.py --vault <path> --phase 1|3|4 [--today YYYY-MM-DD] [--ref <git-ref>]
                          [--clone <path>] [--templates-dir <dir>]... [--dated-pattern <regex>]
                          [--next-steps-heading <heading>]... [--generated-dir <dir>]...
+                         [--sensitive-pattern <name>=<regex>]...
                          [--indent N]
     py -3 clean_scan.py --vault <path> --stamp [--today YYYY-MM-DD]
     python3 clean_scan.py --vault <path> --phase 1
@@ -51,6 +52,7 @@ try:
         triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
     )
     from paraos_runs import load_tasks  # noqa: E402
+    import sensitive_scan  # noqa: E402
     from paraos_clone import addon_root, clone_ref, master_template  # noqa: E402
 except ImportError as missing:  # para-shared/scripts.md: the skill stops
     print(f"clean_scan: {missing}. The shared vault library belongs at "
@@ -1143,7 +1145,8 @@ def own_rules(vault):
             "sections": sections, "near": near, "departs": departs}
 
 
-def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, ref=None):
+def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, ref=None,
+           sensitive_patterns=()):
     touched = set()
 
     map_ = phase1_map(vault)
@@ -1195,13 +1198,16 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, 
     pages = module_pages(vault, declarations(vault), clone, ref)
     touched |= {vault / f for f in (pages or {}).get("pages", [])}
 
+    sensitive = sensitive_scan.find(vault, sensitive_patterns)
+    touched |= {vault / f["file"] for f in sensitive}
+
     return {"map": map_, "placeholders": placeholders, "dangling": dangling,
             "wikilinks": wikilinks, "uncited_contacts": uncited,
             "uncited_exempt": uncited_exempt, "inline_contact_details": inline_details,
             "duplicates": dup, "figure_pairs": figs, "archive": archive,
             "resources_loose": res_loose, "stale_drafts": drafts,
             "conflict_copies": conflicts, "scripts": scripts, "own_rules": own_rules(vault),
-            "module_pages": pages,
+            "module_pages": pages, "sensitive": sensitive,
             "snapshot": snapshot(sorted(touched | {vault / "CLAUDE.md"}, key=str))}
 
 
@@ -1466,7 +1472,8 @@ def phase3(vault, today, headings):
 
 # ----------------------------------------------------------------------------------- phase 4
 
-def phase4(vault, templates_dirs, dated_pattern, today, generated_dirs=()):
+def phase4(vault, templates_dirs, dated_pattern, today, generated_dirs=(),
+           sensitive_patterns=()):
     touched, rows = set(), []
 
     mc = misplaced_checkboxes(vault, with_closed=True)
@@ -1530,22 +1537,27 @@ def phase4(vault, templates_dirs, dated_pattern, today, generated_dirs=()):
     touched |= {vault / d["file"] for d in inline_details}
     rows.append({"check": "inline_contact_details", "pass": None, "detail": len(inline_details)})
 
+    sensitive = sensitive_scan.find(vault, sensitive_patterns)
+    touched |= {vault / f["file"] for f in sensitive}
+    rows.append({"check": "sensitive_values", "pass": not sensitive, "detail": sensitive})
+
     return {"rows": rows, "snapshot": snapshot(sorted(touched, key=str))}
 
 
 # ------------------------------------------------------------------------------- the report
 
 def scan(vault, today, phase, ref, clone, templates_dirs, dated_pattern, headings,
-         generated_dirs=()):
+         generated_dirs=(), sensitive_patterns=()):
     vault = Path(vault).resolve()
     report = {"preconditions": preconditions(vault, clone, ref)}
     if phase == "1":
         report["phase1"] = phase1(vault, templates_dirs, dated_pattern, generated_dirs,
-                                  clone, ref)
+                                  clone, ref, sensitive_patterns)
     elif phase == "3":
         report["phase3"] = phase3(vault, today, headings)
     elif phase == "4":
-        report["phase4"] = phase4(vault, templates_dirs, dated_pattern, today, generated_dirs)
+        report["phase4"] = phase4(vault, templates_dirs, dated_pattern, today, generated_dirs,
+                                  sensitive_patterns)
     return report, 0
 
 
@@ -1619,6 +1631,9 @@ def main(argv=None):
     ap.add_argument("--next-steps-heading", action="append", default=[], metavar="HEADING",
                     help="a heading whose bullets count as prose next steps for a vault with "
                          "no actions.md (repeatable, default: Next steps, Open items)")
+    ap.add_argument("--sensitive-pattern", action="append", default=[], metavar="NAME=REGEX",
+                    help="a pattern for a sensitive value specific to the vault's country or "
+                         "business, reported as `declared:NAME` (repeatable)")
     ap.add_argument("--indent", type=int, default=None, help="pretty-print the JSON")
     ap.add_argument("--record", action="store_true",
                     help="also write the phase's findings count beside the deep-clean stamp "
@@ -1635,10 +1650,14 @@ def main(argv=None):
         emit(stamp(root, today), args.indent)
         return 0
     headings = args.next_steps_heading or list(DEFAULT_NEXT_STEPS_HEADINGS)
+    try:
+        sensitive_patterns = sensitive_scan.parse_declared(args.sensitive_pattern)
+    except ValueError as e:
+        ap.error(str(e))
 
     report, code = scan(root, today, args.phase, args.ref, args.clone,
                         args.templates_dir, args.dated_pattern, headings,
-                        args.generated_dir)
+                        args.generated_dir, sensitive_patterns)
     if args.record:
         record_findings(root, today, args.phase, report)
 
