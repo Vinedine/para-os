@@ -858,7 +858,7 @@ def main():
     groups = [u for u in lay["units"] if len(u) > 1]
     names = {k: " ".join(b.label) for k, b in lay["boxes"].items()}
     print("IT page: %s" % page)
-    print("Lines: %d; boxes: %d in %d columns" % (len(lines), len(lay["boxes"]), lay["ncols"]))
+    print("Data flows: %d; boxes: %d in %d columns" % (len(lines), len(lay["boxes"]), lay["ncols"]))
     for g in groups:
         print("  group: %s" % joined(names[k] for k in g))
     if lay["unlinked"]:
