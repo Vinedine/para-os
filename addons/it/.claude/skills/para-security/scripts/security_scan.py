@@ -85,7 +85,7 @@ def page_text(core, today):
         "",
         f"_Last checked: {today}._",
         "",
-        f"How {{{{the business}}}} measures against the {core['standard']}, outcome by outcome: "
+        f"How the business measures against the {core['standard']}, outcome by outcome: "
         "a self-assessment from the [IT page](brief.md) and what its people told and showed, "
         "not an audit and not a certification. What it calls for: [actions.md](actions.md).",
         "",

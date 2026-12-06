@@ -1,7 +1,7 @@
 {
  "standard": "NIST Cybersecurity Framework (CSF) 2.0",
  "source": "NIST CSWP 29, Appendix A, https://doi.org/10.6028/NIST.CSWP.29",
- "note": "Outcome text as published, its dashes written as commas.",
+ "note": "Outcome text as published, a pair of its dashes written as parentheses.",
  "functions": [
   {
    "id": "GV",
@@ -11,7 +11,7 @@
     {
      "id": "GV.OC",
      "name": "Organizational Context",
-     "outcome": "The circumstances, mission, stakeholder expectations, dependencies, and legal, regulatory, and contractual requirements, surrounding the organization's cybersecurity risk management decisions are understood",
+     "outcome": "The circumstances (mission, stakeholder expectations, dependencies, and legal, regulatory, and contractual requirements) surrounding the organization's cybersecurity risk management decisions are understood",
      "subcategories": [
       {
        "id": "GV.OC-01",
@@ -23,7 +23,7 @@
       },
       {
        "id": "GV.OC-03",
-       "outcome": "Legal, regulatory, and contractual requirements regarding cybersecurity, including privacy and civil liberties obligations, are understood and managed"
+       "outcome": "Legal, regulatory, and contractual requirements regarding cybersecurity (including privacy and civil liberties obligations) are understood and managed"
       },
       {
        "id": "GV.OC-04",
