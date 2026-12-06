@@ -34,7 +34,7 @@ python3 "<this skill's base directory>/scripts/security_scan.py" scan --vault <r
 
 - **No `areas/it/brief.md`**: stop. The profile is judged from the IT page, which `/para-upgrade --add it` sets up.
 - **`exists` false**: under `score`, say no profile has been started and stop. Otherwise say who may read the page before making it, in a vault several people write, then run the same script with `create` in place of `scan` and scan again.
-- **`problems`**: settle each before any count is reported, since a row it names may be left out of the figures. An outcome reworded or missing takes its text back from `csf_core.json` beside the script.
+- **`problems`**: settle each before any count is reported, since a row it names may be left out of the figures; under `score`, report them beside the figures. An outcome reworded or missing takes its text back from `csf_core.json` beside the script.
 
 ### Step 2: Scope and gather
 
@@ -54,7 +54,7 @@ Report per [references/judging.md](references/judging.md#the-report). Under `sco
 
 ### The walk-through
 
-For `<system>`, or when the operator takes the offer: one step a message, each with where to click, then wait for what they saw. Take the steps from the vendor's own help page, fetched now, never from memory: sign-in screens change. Write each result to the system's row on the IT page, then to the profile rows that rest on it, and close with a scan and the change in the figures.
+For `<system>`, or when the operator takes the offer: one step a message, each with where to click, then wait for what they saw. Take the steps from the vendor's own help page, fetched now, never from memory: sign-in screens change. Write each result to the system's row on the IT page, then to the profile rows that rest on it, and close with a scan and its `history.change_points`.
 
 ## Strict rules
 

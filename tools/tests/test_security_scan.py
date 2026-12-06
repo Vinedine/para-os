@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "addons" / "it" / ".claude" / "skills" / "para-security" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from security_scan import PAGE, load_core, main, outcomes, scan
+from security_scan import PAGE, load_core, main, outcomes, percent, scan
 
 TODAY = "2026-03-10"
 
@@ -34,6 +34,12 @@ def run(*argv):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = main(list(argv))
     return code, out.getvalue(), err.getvalue()
+
+
+def put(path, text):
+    """Write with LF endings. `Path.write_text` takes no `newline` before Python 3.10."""
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
 
 
 class Vault(unittest.TestCase):
@@ -56,7 +62,7 @@ class Vault(unittest.TestCase):
         self.assertEqual(len(hit), 1, oid)
         head = lines[hit[0]].split(" | ")[0]
         lines[hit[0]] = f"{head} | {status} | {evidence} | {target} |"
-        self.page.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+        put(self.page, "\n".join(lines))
 
     def scan(self, today=TODAY):
         return scan(self.root, today)
@@ -157,6 +163,12 @@ class Counting(Vault):
         self.assertEqual(recover["in_target"], 0)
         self.assertIsNone(recover["evidenced_pct"])
 
+    def test_a_half_rounds_up(self):
+        self.assertEqual(percent(1, 8), 13)
+        self.assertEqual(percent(0.5, 100), 1)
+        self.assertEqual(percent(1.5, 100), 2)
+        self.assertIsNone(percent(0, 0))
+
     def test_status_and_target_are_read_whatever_their_case(self):
         self.set_row("GV.OC-01", "Met", target="Yes")
         self.set_row("GV.OC-02", "Not Known", "", "No: out of scope")
@@ -176,12 +188,13 @@ class Problems(Vault):
     def edit(self, old, new):
         text = self.page.read_text(encoding="utf-8")
         self.assertIn(old, text)
-        self.page.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+        put(self.page, text.replace(old, new, 1))
 
     def test_a_judged_status_needs_evidence(self):
         self.set_row("GV.OC-01", "met", "")
         self.assertIn(("no_evidence", "GV.OC-01"), self.kinds())
-        self.assertEqual(self.scan()["total"]["met"], 1)     # counted, and flagged
+        total = self.scan()["total"]
+        self.assertEqual((total["met"], total["in_target"]), (0, 105))
 
     def test_a_status_outside_the_four_is_not_counted(self):
         self.set_row("GV.OC-01", "mostly")
@@ -199,7 +212,7 @@ class Problems(Vault):
     def test_a_removed_outcome_is_reported_missing(self):
         lines = [l for l in self.page.read_text(encoding="utf-8").split("\n")
                  if not l.startswith("| **PR.DS-11**")]
-        self.page.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+        put(self.page, "\n".join(lines))
         self.assertIn(("missing_outcome", "PR.DS-11"), self.kinds())
 
     def test_an_id_the_core_does_not_have(self):
@@ -211,8 +224,7 @@ class Problems(Vault):
     def test_an_id_twice_counts_once(self):
         text = self.page.read_text(encoding="utf-8")
         row = next(l for l in text.split("\n") if l.startswith("| **GV.OC-01**"))
-        self.page.write_text(text.replace(row, row + "\n" + row, 1), encoding="utf-8",
-                             newline="\n")
+        put(self.page, text.replace(row, row + "\n" + row, 1))
         self.assertIn(("duplicate_id", "GV.OC-01"), self.kinds())
         self.assertEqual(self.scan()["total"]["in_target"], 106)
 
@@ -245,8 +257,7 @@ class History(Vault):
     def add_history(self, row):
         text = self.page.read_text(encoding="utf-8")
         head = "|---|---|---|---|---|---|---|---|\n"
-        self.page.write_text(text.replace(head, head + row + "\n", 1), encoding="utf-8",
-                             newline="\n")
+        put(self.page, text.replace(head, head + row + "\n", 1))
 
     def test_the_first_run_has_a_row_and_nothing_to_compare(self):
         h = self.scan()["history"]
@@ -261,8 +272,16 @@ class History(Vault):
         self.assertEqual(h["previous"], {"date": "2026-01-05", "evidenced_pct": 0})
         self.assertEqual(h["change_points"], 1)
 
-    def test_a_second_run_on_one_day_replaces_its_row(self):
-        self.add_history(f"| {TODAY} | 0% (0 of 106) | 100% | 0 | 0 | 0 | 106 | 0 |")
+    def test_a_second_run_on_one_day_replaces_its_row_and_is_compared_with_it(self):
+        self.add_history("| 2026-01-05 | 3% (3 of 106) | 100% | 3 | 0 | 0 | 103 | 0 |\n"
+                         f"| {TODAY} | 0% (0 of 106) | 100% | 0 | 0 | 0 | 106 | 0 |")
+        h = self.scan()["history"]
+        self.assertTrue(h["replaces_last"])
+        self.assertEqual(h["previous"], {"date": TODAY, "evidenced_pct": 0})
+        self.assertEqual(h["change_points"], 1)
+
+    def test_a_row_with_no_percentage_is_still_a_row(self):
+        self.add_history(f"| {TODAY} | - (0 of 0) | - | 0 | 0 | 0 | 0 | 106 |")
         h = self.scan()["history"]
         self.assertTrue(h["replaces_last"])
         self.assertIsNone(h["change_points"])
@@ -281,17 +300,23 @@ class Page(Vault):
         self.assertFalse(doc["exists"])
         self.assertNotIn("total", doc)
 
-    def test_the_age_of_the_dated_line(self):
+    def test_the_scan_emits_only_what_the_skill_reads(self):
         self.create()
-        self.assertEqual(self.scan("2026-03-20")["days_since"], 10)
+        self.assertEqual(sorted(self.scan()), ["exists", "functions", "history", "last_checked",
+                                               "problems", "standard", "total"])
+
+    def test_a_dated_line_with_an_impossible_date_is_read_as_written(self):
+        self.create()
+        text = self.page.read_text(encoding="utf-8").replace(TODAY, "2026-13-45")
+        put(self.page, text)
+        self.assertEqual(self.scan()["last_checked"], "2026-13-45")
 
     def test_a_page_without_its_dated_line(self):
         self.create()
         text = self.page.read_text(encoding="utf-8").replace(f"_Last checked: {TODAY}._", "")
-        self.page.write_text(text, encoding="utf-8", newline="\n")
+        put(self.page, text)
         doc = self.scan()
         self.assertIsNone(doc["last_checked"])
-        self.assertIsNone(doc["days_since"])
 
     def test_the_scan_writes_nothing(self):
         self.create()
@@ -315,9 +340,12 @@ class Calls(Vault):
         self.assertIn("not a date", err)
 
     def test_without_a_date_the_clock_dates_the_run(self):
+        code, _, _ = run("create", "--vault", str(self.root))
+        self.assertEqual(code, 0)
         code, out, _ = run("scan", "--vault", str(self.root))
         self.assertEqual(code, 0)
-        self.assertRegex(json.loads(out)["today"], r"^\d{4}-\d{2}-\d{2}$")
+        doc = json.loads(out)
+        self.assertRegex(doc["history"]["row"], r"^\| \d{4}-\d{2}-\d{2} \|")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ page and counts it. Standard library only.
 
 The profile is a Current Profile in the sense of the NIST Cybersecurity Framework (CSF) 2.0:
 one row per outcome (Subcategory) of the CSF Core, with how far the business achieves it. The
-Core ships beside this script as `csf_core.json`, its outcome text as NIST publishes it.
+Core ships beside this script as `csf_core.json`, its outcome text NIST's; the file's `note`
+says where its punctuation differs.
 
 `create` writes `areas/it/security.md` in the shape the module's `security-profile.md` rule
 gives, every outcome at "not known" and in the target, and never over a page that exists
@@ -21,18 +22,22 @@ A row is `| **<ID>** <outcome> | <status> | <evidence> | <target> |`:
 
 What the scan counts, per Function and in total:
 
-  evidenced          met, plus half of each partly, over the outcomes in the target.
+  evidenced          met, plus half of each partly, over the outcomes in the target. A
+                     percentage rounds a half up.
   if_not_known_met   the same with every "not known" counted as met: the ceiling the unseen
                      can reach.
 
 NIST publishes no scoring method for the CSF, so both figures are this kit's count over
 NIST's outcomes, and the page says so.
 
-`problems` names each row the count could not trust: an outcome of the Core the page lacks, an
-ID the Core does not have, an ID twice, an outcome reworded, a status outside the four, a
-judged status with no evidence, a target of "no" with no reason, a row with the wrong number
-of cells. `history.row` is the line for the page's History table; `replaces_last` says the
-table's last row is of the same day and is replaced, not followed.
+`problems` names each row to settle: an outcome of the Core the page lacks, an ID the Core does
+not have, an ID twice, a status outside the four, a judged status with no evidence, a target
+that is neither, a row with the wrong number of cells, none of which is counted (an ID twice
+counts once); and an outcome reworded or a target of "no" with no reason, which still is.
+
+`history.row` is the line for the page's History table, `previous` the table's last row and
+`change_points` the change against it. `replaces_last` says that row is of the same day and
+is replaced, not followed.
 
 Exit 0 with the document, 2 on a bad call or a folder that is no vault, 3 where `create`
 finds no `areas/it/`, 4 where the page exists.
@@ -50,7 +55,7 @@ STATUSES = ("met", "partly", "not met", "not known")
 ROW = re.compile(r"^\|\s*\*\*([A-Z]{2}\.[A-Z]{2}-\d{2})\*\*")
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
 DATED_LINE = re.compile(r"^_Last checked: (\d{4}-\d{2}-\d{2})\._\s*$", re.M)
-HISTORY_ROW = re.compile(r"^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d+)%")
+HISTORY_ROW = re.compile(r"^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(?:(\d+)%|-)")
 HISTORY_HEAD = ("| Date | Evidenced | If not known proves met | Met | Partly | Not met | "
                 "Not known | Out of target |")
 
@@ -71,7 +76,7 @@ def number(x):
 
 
 def percent(part, whole):
-    return round(100 * part / whole) if whole else None
+    return int(100 * part / whole + 0.5) if whole else None
 
 
 def squash(text):
@@ -160,37 +165,30 @@ def history(text, total, today):
     """The row this run adds to the History table, and how it compares with the last one."""
     start = text.find("### History")
     block = text[start:text.find("\n## ", start)] if start >= 0 else ""
-    previous = None
-    for line in block.split("\n"):
-        m = HISTORY_ROW.match(line)
-        if m:
-            previous = {"date": m.group(1), "evidenced_pct": int(m.group(2))}
+    rows = [{"date": m.group(1), "evidenced_pct": m.group(2) and int(m.group(2))}
+            for m in map(HISTORY_ROW.match, block.split("\n")) if m]
+    previous = rows[-1] if rows else None
     pct = total["evidenced_pct"]
+    comparable = previous and pct is not None and previous["evidenced_pct"] is not None
     row = (f"| {today} | {'-' if pct is None else f'{pct}%'} ({total['evidenced']} of "
            f"{total['in_target']}) | "
            f"{'-' if total['if_not_known_met_pct'] is None else str(total['if_not_known_met_pct']) + '%'} | "
            f"{total['met']} | {len(total['partly'])} | {len(total['not_met'])} | "
            f"{len(total['not_known'])} | {len(total['out_of_target'])} |")
-    same_day = bool(previous) and previous["date"] == today
-    change = None
-    if previous and not same_day and pct is not None:
-        change = pct - previous["evidenced_pct"]
-    return {"row": row, "previous": None if same_day else previous,
-            "replaces_last": same_day, "change_points": change}
+    return {"row": row, "previous": previous,
+            "replaces_last": bool(previous) and previous["date"] == today,
+            "change_points": pct - previous["evidenced_pct"] if comparable else None}
 
 
 def scan(vault, today):
     core = load_core()
     page = vault / PAGE
-    doc = {"vault": str(vault), "page": PAGE, "standard": core["standard"],
-           "source": core["source"], "exists": page.is_file(), "today": today}
+    doc = {"standard": core["standard"], "exists": page.is_file()}
     if not doc["exists"]:
         return doc
     text = page.read_text(encoding="utf-8")
     m = DATED_LINE.search(text)
     doc["last_checked"] = m.group(1) if m else None
-    doc["days_since"] = ((date.fromisoformat(today) - date.fromisoformat(m.group(1))).days
-                         if m else None)
 
     rows, problems = read_rows(text)
     known = {oid: (fid, outcome) for fid, oid, outcome in outcomes(core)}
@@ -219,6 +217,7 @@ def scan(vault, today):
             continue
         if r["status"] != "not known" and not r["evidence"]:
             flag("no_evidence")
+            continue
         trusted.append(r)
     problems += [{"kind": "missing_outcome", "id": oid, "line": None}
                  for oid in known if oid not in seen]
@@ -241,7 +240,8 @@ def create(vault, today):
     if page.exists():
         print(f"{PAGE} exists: nothing written", file=sys.stderr)
         return 4
-    page.write_text(page_text(load_core(), today), encoding="utf-8", newline="\n")
+    with open(page, "w", encoding="utf-8", newline="\n") as f:    # Path.write_text has no
+        f.write(page_text(load_core(), today))                       # newline before 3.10
     print(json.dumps({"created": PAGE, "outcomes": len(outcomes(load_core()))}))
     return 0
 

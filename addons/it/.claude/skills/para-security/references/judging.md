@@ -38,8 +38,8 @@ Nothing written down is Tier 1 however many settings are on.
 
 In this order, in the vault's language, every figure from the scan:
 
-1. **The standard and the date**, and that it is a self-assessment.
-2. **The figures**: evidenced, and what it would be if every "not known" proved met, in total and by Function, with the change in points since `history.previous` where there is one.
+1. **The standard and the date** (`last_checked` under `score`), and that it is a self-assessment.
+2. **The figures**: evidenced, and what it would be if every "not known" proved met, in total and by Function, with `history.change_points` since `history.previous` where there is one.
 3. **The Tier.**
 4. **What holds up**, three to five lines.
 5. **What pulls it down**, the gaps in the order of the action plan, each with what a break-in there would open.
