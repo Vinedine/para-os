@@ -1980,6 +1980,67 @@ class Phase4Rows(VaultCase):
 
 # --------------------------------------------------------------------------------- snapshot
 
+class SensitiveValues(VaultCase):
+    """sensitive_scan.py reaches Phase 1 and Phase 4, and a vault's own pattern reaches it
+    through the flag the skill passes. What it finds is tested in test_sensitive_scan.py."""
+
+    PASSWORD = "password: hunter2\n"
+
+    def test_phase_one_lists_file_line_and_kind(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "areas/it/notes.md", "# IT\n\n" + self.PASSWORD)
+        self.assertEqual(self.run_scan("1")["phase1"]["sensitive"],
+                         [{"file": "areas/it/notes.md", "line": 3, "kind": "secret_assignment"}])
+
+    def test_a_clean_vault_has_none_and_phase_four_passes_its_row(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        self.assertEqual(self.run_scan("1")["phase1"]["sensitive"], [])
+        rows = {r["check"]: r["pass"] for r in self.run_scan("4")["phase4"]["rows"]}
+        self.assertTrue(rows["sensitive_values"])
+
+    def test_phase_four_fails_its_row_with_the_same_findings(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "triage/mail.md", self.PASSWORD)
+        row = next(r for r in self.run_scan("4")["phase4"]["rows"] if r["check"] == "sensitive_values")
+        self.assertFalse(row["pass"])
+        self.assertEqual(row["detail"], self.run_scan("1")["phase1"]["sensitive"])
+
+    def test_a_file_too_large_to_read_is_named_and_is_no_finding(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "triage/export.txt", "x" * 2_000_001)
+        self.assertEqual(self.run_scan("1")["phase1"]["sensitive_unread"], ["triage/export.txt"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["--vault", str(self.root), "--phase", "1", "--record", "--today", "2026-09-22"])
+        record = json.loads(next(self.home.rglob("*.audit.json")).read_text(encoding="utf-8"))
+        self.assertNotIn("sensitive_unread", record["findings"])
+
+    def test_the_findings_count_in_the_recorded_total(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "triage/mail.md", self.PASSWORD)
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["--vault", str(self.root), "--phase", "1", "--record", "--today", "2026-09-22"])
+        record = json.loads(next(self.home.rglob("*.audit.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["findings"]["sensitive"], 1)
+
+    def test_a_declared_pattern_arrives_through_the_flag(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "areas/a.md", "client C-000123\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main(["--vault", str(self.root), "--phase", "1", "--sensitive-pattern",
+                  r"customer=\bC-\d{6}\b"])
+        self.assertEqual(json.loads(out.getvalue())["phase1"]["sensitive"],
+                         [{"file": "areas/a.md", "line": 1, "kind": "declared:customer"}])
+
+    def test_a_malformed_pattern_is_a_usage_error(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            main(["--vault", str(self.root), "--phase", "1", "--sensitive-pattern", "oops"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("<name>=<regex>", err.getvalue())
+
+
 class Snapshot(VaultCase):
 
     def test_snapshot_detects_a_later_edit(self):

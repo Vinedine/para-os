@@ -36,10 +36,10 @@ Phases 1, 3 and 4 each open with the scan, per [para-shared/scripts.md](../para-
 
 ```bash
 # Windows: py -3
-python3 "<this skill's base directory>/scripts/clean_scan.py" --vault . --phase <1|3|4> [--record] [--today <date the operator named>] [--ref <git-ref>] [--clone <path>] [--templates-dir <dir>]... [--generated-dir <dir>]... [--dated-pattern <regex>] [--next-steps-heading <heading>]... > <scan output path>
+python3 "<this skill's base directory>/scripts/clean_scan.py" --vault . --phase <1|3|4> [--record] [--today <date the operator named>] [--ref <git-ref>] [--clone <path>] [--templates-dir <dir>]... [--generated-dir <dir>]... [--dated-pattern <regex>] [--next-steps-heading <heading>]... [--sensitive-pattern <name>=<regex>]... > <scan output path>
 ```
 
-Pass a flag for each value the vault declares: a folder holding templates or a script's output, a dated-name pattern for `archive/meetings/` other than an eight-digit prefix, next-steps headings other than `Next steps` and `Open items`.
+Pass a flag for each value the vault declares: a folder holding templates or a script's output, a dated-name pattern for `archive/meetings/` other than an eight-digit prefix, next-steps headings other than `Next steps` and `Open items`, a pattern for a sensitive value specific to its country or business (a national identity number, a customer-number format) as `<name>=<regex>`.
 
 ## Phases
 
@@ -80,4 +80,5 @@ Last, unless the run was `audit`, run Step 0's script with `--stamp` in place of
 
 - **Lossless changes batch** on the issues table: demotions, link repoints, renames, README normalisation. **Anything that closes, removes, strips a marker or deletes is one question per item**, per [para-shared/asking.md](../para-shared/asking.md), never a batch approval.
 - **Read every README, and the source document a proposal rests on**, before proposing.
+- **Never write a sensitive value** a scan finds, in chat, a file or a commit message: name its file, line and kind.
 - **Respect the vault's "do not add" rules**: no per-entity templates, no derived outputs that drift from their source.
