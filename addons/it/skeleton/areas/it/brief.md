@@ -37,11 +37,19 @@ One row per system, with a category from one list: accounting, invoicing, orders
 
 ### How each system is protected
 
-| System | Accounts | Two-step sign-in | If it stops | Personal data | Stored in | Processor agreement | Backup |
-|---|---|---|---|---|---|---|---|
-| **{{System}}** | {{Own accounts, or a shared login}} | {{On, Off or Not offered}} | {{Work stops, Can wait a day, or Little}} | {{Whose, and what; or None}} | {{Country or region}} | {{Signed, In the terms, or None}} | {{Where, how often, and when a restore was last tried; or None}} |
+| System | Accounts | Two-step sign-in | If it stops | Classification | Personal data | Stored in | Processor agreement | Backup | Supported until |
+|---|---|---|---|---|---|---|---|---|---|
+| **{{System}}** | {{Own accounts, or a shared login}} | {{On, Off or Not offered}} | {{Work stops, Can wait a day, or Little; and how long it may be down}} | {{Public, Internal or Confidential}} | {{Whose, and what; or None}} | {{Country or region}} | {{Signed, In the terms, or None}} | {{Where, how often, and when a restore was last tried; or None}} | {{YYYY-MM-DD, or Current}} |
 
-<!-- One row per system of the Systems table, spelled the same. Accounts says only whether each person signs in as themself. If it stops is what happens to the work when the system is down for a day. Processor agreement is the GDPR one, for a system that keeps personal data on the business's behalf; write "not needed" where it keeps none. A backup nobody has restored from says so. -->
+<!-- One row per system of the Systems table, spelled the same. Accounts says only whether each person signs in as themself. If it stops is what happens to the work when the system is down, and how long it may be down before that hurts. Classification is the most sensitive information it holds: Public, Internal or Confidential. Supported until is the date its vendor stops fixing it; a service its vendor keeps up to date says Current. Processor agreement is the GDPR one, for a system that keeps personal data on the business's behalf; write "not needed" where it keeps none. A backup nobody has restored from says so. -->
+
+### What it costs
+
+| System | Per month | What for | How sure |
+|---|---|---|---|
+| **{{System}}** | {{Amount per month}} | {{What it buys: the plan, the seats}} | {{Read on a bill of YYYY-MM, or a list price (inferred)}} |
+
+<!-- Optional: delete the section where the business keeps its costs elsewhere. Where it stays, every system of the Systems table has a row, free ones included, in the vault's currency. An amount read on this year's bill, invoice or statement beats a list price, which says (inferred). -->
 
 ## What runs by itself
 

@@ -27,7 +27,7 @@ How <the process> runs, as <who> showed it on YYYY-MM-DD, read together with <th
 
 ## The flow
 
-<A picture of the flow from start to end, in lanes for the roles, with what is to confirm marked. Where a BPMN file beside it draws it, that file is the source.>
+<A picture of the flow from start to end, drawn from <process>.bpmn beside the page, which is the source.>
 
 ## The route
 
@@ -69,9 +69,10 @@ How <the process> runs, as <who> showed it on YYYY-MM-DD, read together with <th
 
 - **The page is checked by walking through it with the person who does the work.** A correction changes the page; the record of that meeting stays as it was.
 - **System** names each system as the IT page spells it, where the vault keeps one.
+- **The flow** is BPMN 2.0 (ISO/IEC 19510), kept light: a lane per role, tasks, exclusive decisions, start and end events, and a link event for a loop. What is still to confirm is a note on its step. The `.bpmn` file opens and changes in any BPMN editor (Camunda Modeler, bpmn.io); the picture is drawn from it, never edited by hand.
 - **Measures and Risks** hold only what was told, seen or counted, each with its source: a risk nobody catches says "nothing" in its last cell. They are what ISO 9001:2015 asks a process to be monitored by (clause 4.4.1 c) and to address (clauses 4.4.1 f and 6.1).
 - **The dated line** holds its date only, as on the register.
 
 ## Placeholders
 
-A target nobody has set is left out of Measures rather than invented. With no documentation of the business's own, `## Against` says so in one line and names what the page was set against instead. A worked example whose prices or names may not leave its entity stays in that entity's folder, and the section goes.
+Without a BPMN file yet, The flow holds the route as a numbered list until one is drawn. A target nobody has set is left out of Measures rather than invented. With no documentation of the business's own, `## Against` says so in one line and names what the page was set against instead. A worked example whose prices or names may not leave its entity stays in that entity's folder, and the section goes.

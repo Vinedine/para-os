@@ -25,6 +25,8 @@ The register and a process's page hold what [ISO 9001:2015](https://www.iso.org/
 | f) risks and opportunities | The page's Risks; Pain |
 | g, h) evaluate and improve | Pain, How it runs; the page's Against and Still to confirm |
 
+A process page's flow is drawn in BPMN 2.0, the notation published as ISO/IEC 19510, so any BPMN editor opens it.
+
 The register's optional check against the [APQC Process Classification Framework](https://www.apqc.org/process-frameworks) (cross-industry) names its version, as the framework's numbering changes between versions. Neither is a certification: the pages record how the work runs today.
 
 ## What the vault supplies

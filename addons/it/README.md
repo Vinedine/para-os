@@ -25,19 +25,21 @@ It pairs with the [processes](../processes/) module, which keeps how the work ru
 
 ## The standard it follows
 
-The IT page is laid out as the [NIST Cybersecurity Framework 2.0](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) asks a business to know itself, so a security check, an insurer's questionnaire or an IT plan starts from it rather than from a new interview:
+The IT page is laid out as the [NIST Cybersecurity Framework 2.0](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) asks a business to know itself, with the [ISO/IEC 27001:2022](https://www.iso.org/standard/27001) Annex A controls a security check asks about beside it, so a security check, an insurer's questionnaire or an IT plan starts from it rather than from a new interview:
 
-| On the IT page | NIST CSF 2.0 |
+| On the IT page | Standard |
 |---|---|
-| The Systems table | ID.AM-02, inventories of software, services and systems |
-| The data flows, and the map drawn from them | ID.AM-03, representations of data flows |
-| Vendor, hosting | ID.AM-04, inventories of services provided by suppliers |
-| If it stops | ID.AM-05, assets prioritized by criticality |
-| Personal data, Stored in | ID.AM-07, inventories of data |
-| Accounts, Two-step sign-in | PR.AA-03, users and services authenticated |
-| Backup | PR.DS-11, backups created, protected and tested |
+| The Systems table | NIST ID.AM-02, inventories of software, services and systems; ISO A.5.9, inventory of information and other associated assets |
+| The data flows, and the map drawn from them | NIST ID.AM-03, representations of data flows |
+| Vendor, hosting | NIST ID.AM-04, inventories of services provided by suppliers |
+| If it stops, with how long it may be down | NIST ID.AM-05, assets prioritized by criticality; ISO A.5.30, ICT readiness for business continuity |
+| Classification | ISO A.5.12, classification of information |
+| Personal data, Stored in | NIST ID.AM-07, inventories of data |
+| Accounts, Two-step sign-in | NIST PR.AA-03, users and services authenticated |
+| Backup | NIST PR.DS-11, backups created, protected and tested; ISO A.8.13, information backup |
+| Supported until | ISO A.5.9 (an asset's lifecycle); UK Cyber Essentials, which asks for supported software only |
 
-Belgium's CyberFundamentals framework, from the Centre for Cybersecurity Belgium, is built on the NIST framework and asks for the same inventories. Processor agreement is the one GDPR Article 28 requires of a supplier that keeps personal data on the business's behalf. The pages record what is in place; they are not a certification, and a framework's other functions (detecting, responding, recovering) stay with whoever runs them.
+Belgium's CyberFundamentals framework, from the Centre for Cybersecurity Belgium, is built on the NIST framework and asks for the same inventories. Processor agreement is the one GDPR Article 28 requires of a supplier that keeps personal data on the business's behalf. What it costs, optional, is no standard's: it is what an IT plan and a savings review start from. The pages record what is in place; they are not a certification, and a framework's other functions (detecting, responding, recovering) stay with whoever runs them.
 
 Not the machine's manifest: `~/.paraos/connections.json` lists the connections one computer runs, and the connections page what the business's Claude reaches, on every computer.
 

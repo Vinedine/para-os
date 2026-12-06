@@ -10,7 +10,7 @@ paths:
 
 What the business runs on is written once, each fact in one place, and `## Connections` in `CLAUDE.md` holds only what the module's fixed file says:
 
-- **The IT page**, `areas/it/brief.md`: a row per system (what it holds, its owner and admin, who uses it, its vendor), a row per system on how it is protected (own accounts or a shared login, two-step sign-in, what stops if it stops, the personal data it holds and where, the processor agreement, the backup and its last restore), each data flow (what travels between two systems or a party outside, and how), the map drawn from them, what runs by itself, what is still to confirm, and who looks after what.
+- **The IT page**, `areas/it/brief.md`: a row per system (what it holds, its owner and admin, who uses it, its vendor), a row per system on how it is protected (own accounts or a shared login, two-step sign-in, what stops if it stops and for how long it may, its classification, the personal data it holds and where, the processor agreement, the backup and its last restore, the date its support ends), what each system costs where the vault keeps that there, each data flow (what travels between two systems or a party outside, and how), the map drawn from them, what runs by itself, what is still to confirm, and who looks after what.
 - **The connections page**, `areas/it/connections.md`: a block per connection Claude has (a connector, a server in `.mcp.json`, a script, the browser), headed by its name as the source tables and `.mcp.json` spell it: what it reaches, where it works, what it may change, where its key lives and who signed in, and what was tested.
 
 Together they are the inventory NIST CSF 2.0 asks for under Asset Management (ID.AM), in the business's own words. Neither page ever holds a password, a key or a recovery code: only where it is kept and who has it.
@@ -19,7 +19,7 @@ Together they are the inventory NIST CSF 2.0 asks for under Asset Management (ID
 
 What a change writes, each new fact with who said it and when:
 
-- the system's two rows, and its own page where it has one;
+- the system's rows, and its own page where it has one;
 - a data flow for each thing that now travels between two systems, its How naming the skill of the vault's own (`/skill`) that makes it travel;
 - a scheduled task under What runs by itself, by its id in the task registry, with when it runs, on whose computer and what it changes;
 - the connection's block, and its line under `## Connections` where it may change something;
