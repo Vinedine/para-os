@@ -38,7 +38,7 @@ python3 "<this skill's base directory>/scripts/security_scan.py" scan --vault <r
 
 ### Step 2: Scope and gather
 
-Where Scope says "not known", propose it from the IT page (the business, its people, the systems of the Systems table, the devices the work runs on) and ask once. Then read the IT page, the connections page, each system's own page and the IT area's actions, and judge every outcome that is "not known" or whose evidence a later change has overtaken. **How a row is judged: [references/judging.md](references/judging.md).**
+Where Scope says "not known", propose it from the IT page (the business, its people, the systems of the Systems table, the devices the work runs on) and ask once. Then read the IT page, the security rules page, the connections page, each system's own page and the IT area's actions, and judge every outcome that is "not known" or whose evidence a later change has overtaken. **How a row is judged: [references/judging.md](references/judging.md).**
 
 ### Step 3: Ask what no file shows
 

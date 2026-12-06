@@ -721,6 +721,10 @@ def unmarked_scripts(vault):
 IT_PAGE = "areas/it/brief.md"
 CONNECTIONS_PAGE = "areas/it/connections.md"
 SYSTEMS_MAP = "areas/it/systems-map.svg"
+# Checked once the vault holds them: the profile /para-security keeps, which a later change to
+# the IT pages leaves behind, and the security rules page.
+SECURITY_PAGES = {"areas/it/security.md": [IT_PAGE, CONNECTIONS_PAGE],
+                  "areas/it/security-rules.md": []}
 # The digest the it module's map script writes into the picture, of the data flows it drew.
 MAP_DIGEST_RE = re.compile(r"para-os data-flows: sha256:([0-9a-f]{64})")
 REGISTER_DIR = "resources/processes"
@@ -944,6 +948,19 @@ def skeleton_tables(clone, ref):
     return [(h, rows[0]) for h, _, rows in tables_of(lines) if rows and h not in optional]
 
 
+def skeleton_pages(clone, ref):
+    """Each page the it module's skeleton ships at `ref`, as a vault names it. Empty without a
+    clone."""
+    clone, _ = find_clone(clone)
+    root = addon_root(clone, ref, "it") if clone and clone_ref(clone, ref) else None
+    if not root:
+        return []
+    prefix = f"{root}/skeleton/"
+    listed = git(clone, ["ls-tree", "-r", "--name-only", ref, prefix]) or ""
+    return sorted(p[len(prefix):] for p in split_lines(listed)
+                  if p.startswith(prefix) and p.endswith(".md"))
+
+
 def module_pages(vault, decl, clone, ref):
     """Where the pages the it and processes modules keep current no longer match the files,
     for a vault that declares either module; None for any other. `pages` is every such page
@@ -961,6 +978,8 @@ def module_pages(vault, decl, clone, ref):
     if it:
         watched.update({IT_PAGE: [".mcp.json"] + ([] if processes else skill_dirs),
                         CONNECTIONS_PAGE: [".mcp.json"]})
+        watched.update((rel, later) for rel, later in SECURITY_PAGES.items()
+                       if (vault / rel).is_file())
     registers = []
     if processes:
         registers = [REGISTER] + sorted(rel_posix(vault, p) for p in
@@ -969,6 +988,9 @@ def module_pages(vault, decl, clone, ref):
     texts = {rel: read_text(vault / rel) for rel in watched if (vault / rel).is_file()}
     found = {}
     missing = [rel for rel in watched if rel not in texts]
+    if it:
+        missing += [rel for rel in skeleton_pages(clone, ref)
+                    if rel not in watched and not (vault / rel).is_file()]
     if missing:
         found["missing"] = missing
 
