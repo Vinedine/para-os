@@ -24,6 +24,7 @@ What a change writes, each new fact with who said it and when:
 - a scheduled task under What runs by itself, by its id in the task registry, with when it runs, on whose computer and what it changes;
 - the connection's block, and its line under `## Connections` where it may change something;
 - a script in `resources/scripts/README.md`;
+- each row of the security profile, `areas/it/security.md`, whose evidence it changes, where the vault keeps one;
 - every other page that states the old fact.
 
 An own skill is named on its row in the process register where the vault declares the processes module, and on the IT page only where it makes something travel or runs by itself; without that module, the IT page names every own skill.

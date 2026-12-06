@@ -1,6 +1,6 @@
 # Module: it
 
-For a vault that keeps track of the systems a business runs on and what Claude can reach in them. A module is a **function a vault adds beside whatever it is about**: this adds the IT page, the connections page and the map drawn from them, a short `## Connections` section in the vault's `CLAUDE.md`, and the rule that keeps them current. It needs no skill of its own: `/para-deep-clean` reports where the pages no longer match the vault's files.
+For a vault that keeps track of the systems a business runs on and what Claude can reach in them. A module is a **function a vault adds beside whatever it is about**: this adds the IT page, the connections page and the map drawn from them, a short `## Connections` section in the vault's `CLAUDE.md`, the rule that keeps them current, and `/para-security`, which measures what the pages record against a standard. `/para-deep-clean` reports where the pages no longer match the vault's files.
 
 It pairs with the [processes](../processes/) module, which keeps how the work runs across these systems. Each works alone.
 
@@ -9,7 +9,7 @@ It pairs with the [processes](../processes/) module, which keeps how the work ru
 - **Claude, before it searches**: which system keeps what, so a question goes to the right place first.
 - **People, for reference**: what runs where, who looks after it, how it is protected.
 - **Every session, for what Claude may change**: `## Connections` names the connections that may change something, and everything else is read only.
-- **A security check or an IT plan**: every system, every data flow between them and how each is protected, in the inventory a security framework asks for (below).
+- **`/para-security`, or an IT plan**: every system, every data flow between them and how each is protected, in the inventory a security framework asks for (below).
 
 ## Each fact in one place
 
@@ -18,10 +18,11 @@ It pairs with the [processes](../processes/) module, which keeps how the work ru
 ## What it adds
 
 1. **A fixed file** ([`para-os/it.md`](para-os/it.md)): where each page is, what `## Connections` holds, and the trigger: a session that changes a system, a connection, a skill, a script or a scheduled task updates the pages.
-2. **Two rule files**, loaded with the files they govern: [`it-pages.md`](.claude/rules/it-pages.md), what each page holds and what a change updates, and [`system-page.md`](.claude/rules/system-page.md), the shape of a page for one system.
+2. **Three rule files**, loaded with the files they govern: [`it-pages.md`](.claude/rules/it-pages.md), what each page holds and what a change updates, [`system-page.md`](.claude/rules/system-page.md), the shape of a page for one system, and [`security-profile.md`](.claude/rules/security-profile.md), the shape of the security profile.
 3. **Skeleton files** ([`skeleton/`](skeleton/)): the IT page `areas/it/brief.md` and the connections page `areas/it/connections.md`, to fill in. `/para-upgrade` lists them while the module is being adopted, never over a page the vault already has, and never compares them after.
 4. **The map script** ([`pipeline/systems-map.py`](pipeline/systems-map.py)): draws `areas/it/systems-map.svg` from the IT page's data flows, their digest inside it. English is built in; `resources/scripts/it.config.json` adds the words of another language. Its `para-os-integration: it` marker puts it in `/para-upgrade`'s drift check.
 5. **A check in `/para-deep-clean`'s scan**, run only where the module is declared, against the pages the vault holds: what the pages do not name yet (an own skill, which the register names instead where processes is declared; a server in `.mcp.json`; a connector the source tables read; a scheduled task the task registry lists for this vault; a script the scripts README does not name), a connection the connections page lets change something that `## Connections` does not name, a map drawn from older data flows, a page missing, a table of the skeleton the IT page lacks, a dated line missing or holding more than its date, and a skill or `.mcp.json` changed after it.
+6. **A skill**, [`/para-security`](.claude/skills/para-security/SKILL.md): the business's Current Profile under NIST CSF 2.0 on `areas/it/security.md`, one row per outcome of the framework's Core with its evidence, counted by a script, its gaps proposed as actions in the IT area, and a walk-through that closes them one system at a time.
 
 ## The standard it follows
 
@@ -39,7 +40,9 @@ The IT page is laid out as the [NIST Cybersecurity Framework 2.0](https://nvlpub
 | Backup | NIST PR.DS-11, backups created, protected and tested; ISO A.8.13, information backup |
 | Supported until | ISO A.5.9 (an asset's lifecycle); UK Cyber Essentials, which asks for supported software only |
 
-Belgium's CyberFundamentals framework, from the Centre for Cybersecurity Belgium, is built on the NIST framework and asks for the same inventories. Processor agreement is the one GDPR Article 28 requires of a supplier that keeps personal data on the business's behalf. What it costs, optional, is no standard's: it is what an IT plan and a savings review start from. The pages record what is in place; they are not a certification, and a framework's other functions (detecting, responding, recovering) stay with whoever runs them.
+Belgium's CyberFundamentals framework, from the Centre for Cybersecurity Belgium, is built on the NIST framework and asks for the same inventories. Processor agreement is the one GDPR Article 28 requires of a supplier that keeps personal data on the business's behalf. What it costs, optional, is no standard's: it is what an IT plan and a savings review start from. The pages record what is in place; they are not a certification.
+
+`/para-security` judges all six Functions of the same framework, in the framework's own form: a Current Profile over the 106 outcomes of the CSF 2.0 Core, built by the five steps the framework gives for one, with a Tier beside it. The Core ships with the skill in NIST's words (one pair of dashes is written as parentheses). NIST defines no score, so the two figures on the profile, what is evidenced and what the unseen could add, are a plain count over NIST's outcomes and say so. The kit ships no national or sector list, which are a country's own or licensed: a vault that must answer to one keeps it as a page of its own in the profile's shape.
 
 Not the machine's manifest: `~/.paraos/connections.json` lists the connections one computer runs, and the connections page what the business's Claude reaches, on every computer.
 
