@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Tests for the it module's map script.
+
+    python3 test_systems_map.py
+
+No runner and no dependency beyond unittest. The digest is the contract that matters most:
+/para-deep-clean computes it from the page alone, so a picture that carries any other value
+reads as drawn from a table the page no longer holds.
+"""
+
+import hashlib
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE / "systems-map.py"
+
+spec = importlib.util.spec_from_file_location("systems_map", SCRIPT)
+smap = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(smap)
+
+PAGE = """# IT
+
+_Last checked: 2026-12-01._
+
+## How the systems connect
+
+### Every line
+
+| From | To | What travels | How | Source |
+|---|---|---|---|---|
+| Webshop | Books | Orders | Automatic: nightly | told |
+| Books | Bank | Payments | By hand | told |
+| Suppliers | Books | Invoices | Somehow | told |
+
+## Systems
+
+| System | Category | What it holds |
+|---|---|---|
+| **Webshop** | orders and stock | Orders |
+| **Books** | accounting | The ledger |
+| **Payroll** | other | Salaries |
+"""
+
+DUTCH = {"languages": {"nl": {
+    "conn": ["Van", "Naar", "Wat er overgaat", "Hoe", "Bron"], "sys": ["Systeem", "Categorie"],
+    "kinds": {"auto": "Automatisch", "hand": "Met de hand", "plan": "Gepland",
+              "open": "Te bevestigen"},
+    "title": "Hoe de systemen samenhangen"}}}
+
+
+def page_in(folder, text=PAGE):
+    path = Path(folder) / "areas" / "it" / "brief.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
+                          capture_output=True, text=True, encoding="utf-8")
+
+
+class TestReading(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def test_each_row_is_a_line_and_how_decides_its_kind(self):
+        lines, systems, date, warnings, lang, _ = smap.read_page(page_in(self.root))
+        self.assertEqual([(ln.n, ln.kind, ln.detail) for ln in lines],
+                         [(1, "auto", "nightly"), (2, "hand", ""), (3, "open", "Somehow")])
+        self.assertEqual((date, lang), ("2026-12-01", "en"))
+        self.assertIn(("Payroll", "other"), systems)
+        self.assertTrue(any("row 3" in w for w in warnings))
+
+    def test_a_system_in_no_line_goes_in_the_band_and_automatic_lines_make_a_group(self):
+        lines, systems, *_ = smap.read_page(page_in(self.root))
+        lay = smap.build(lines, systems)
+        self.assertEqual(lay["unlinked"], ["Payroll"])
+        self.assertEqual([u for u in lay["units"] if len(u) > 1], [["webshop", "books"]])
+
+    def test_the_picture_carries_the_digest_of_the_rows_as_written(self):
+        page = page_in(self.root)
+        self.assertEqual(run(page, "--write").returncode, 0)
+        svg = (page.parent / "systems-map.svg").read_text(encoding="utf-8")
+        body = ("Webshop\tBooks\tOrders\tAutomatic: nightly\n"
+                "Books\tBank\tPayments\tBy hand\n"
+                "Suppliers\tBooks\tInvoices\tSomehow")
+        self.assertIn("para-os lines: sha256:%s" % hashlib.sha256(body.encode()).hexdigest(), svg)
+
+    def test_check_tells_a_picture_the_table_has_moved_on_from(self):
+        page = page_in(self.root)
+        run(page, "--write")
+        self.assertEqual(run(page, "--check").returncode, 0)
+        page.write_text(PAGE.replace("| Orders |", "| Orders and refunds |"), encoding="utf-8")
+        self.assertEqual(run(page, "--check").returncode, 1)
+
+    def test_a_dry_run_writes_nothing(self):
+        page = page_in(self.root)
+        self.assertIn("Dry run", run(self.root).stdout)
+        self.assertFalse((page.parent / "systems-map.svg").exists())
+
+    def test_a_page_with_no_table_of_lines_stops(self):
+        result = run(page_in(self.root, "# IT\n\nNothing yet.\n"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No table of lines", result.stderr)
+
+
+class TestLanguages(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.saved = dict(smap.LANG)
+        self.addCleanup(lambda: (smap.LANG.clear(), smap.LANG.update(self.saved)))
+
+    def config(self, data):
+        path = self.root / "it.config.json"
+        path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+        return str(path)
+
+    def test_a_language_the_config_names_is_read_and_drawn_in_its_own_words(self):
+        smap.load_languages(self.config(DUTCH))
+        dutch = ("| Van | Naar | Wat er overgaat | Hoe | Bron |\n|---|---|---|---|---|\n"
+                 "| Kassa | Boekhouding | Verkopen | Automatisch: elke nacht | verteld |\n")
+        lines, systems, date, warnings, lang, _ = smap.read_page(
+            page_in(self.root, "# IT\n\n_Laatst nagekeken: 2026-11-30._\n\n" + dutch))
+        self.assertEqual((lang, date, lines[0].kind, lines[0].detail),
+                         ("nl", "2026-11-30", "auto", "elke nacht"))
+        svg = smap.render(smap.build(lines, systems), date, lang)
+        self.assertIn("Hoe de systemen samenhangen", svg)
+        self.assertIn("Every line, by its number", svg)
+
+    def test_without_a_config_only_english_is_read(self):
+        smap.load_languages(str(self.root / "none.json"))
+        self.assertEqual(list(smap.LANG), ["en"])
+
+    def test_a_config_that_does_not_parse_stops(self):
+        with self.assertRaises(SystemExit):
+            smap.load_languages(self.config("{nope"))
+
+
+if __name__ == "__main__":
+    unittest.main()

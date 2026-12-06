@@ -17,7 +17,7 @@ Aligns one vault to a para-os revision: it changes the kit's files in the vault,
 | *(none)* | Full flow against `origin/stable` |
 | `--ref <git-ref>` | Read the kit at this branch, tag or commit. A bare positional ref (`/para-upgrade feat/x`), or one after a qualifier word (`local feat/x`), is the same. |
 | `--clone <path>` | Read this para-os clone instead of the default one, per [para-shared/scripts.md](../para-shared/scripts.md) |
-| `--add <name>` | Also adopt `addons/<name>/`, or one named in words: before Step 5, run its README's Setup from the clone, each step on its own yes. |
+| `--add <name>` | Also adopt `addons/<name>/`, or one named in words: before Step 5, run its README's Setup from the clone, each step on its own yes. Once it is declared, a re-scan lists its files as `missing` rows. |
 | `audit` | Read-only: report the plan and change nothing |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 | any other `--` argument | Stops the run, `audit` or not: name it and show this table. Never read as a ref, bare or not. |
@@ -42,7 +42,7 @@ By `revision.verdict`:
 - **equal**: a kit file changes on its own, so `files` and `own.repeats` still count. With nothing in either, say the vault is on revision X with nothing to do.
 - **ahead**: stop and ask; the ref is stale or the core was edited by hand. Never downgrade a vault.
 
-**Present the plan before touching anything**: the `files` rows by state, `own.repeats`, and the Reactions in `revision.entries`. With `audit`, report the plan and stop.
+**Present the plan before touching anything**: the `files` rows by state, `own.repeats`, the Reactions in `revision.entries`, and each name in `absent`, an add-on the vault declares that this ref does not ship: offer the ref that does, `origin/main` where it does. With `audit`, report the plan and stop.
 
 ## Step 2 - Kit files
 

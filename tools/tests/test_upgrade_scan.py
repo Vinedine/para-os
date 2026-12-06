@@ -618,6 +618,60 @@ class CoreCase(CloneCase):
         self.assertEqual(own["start_words"], words + own["kit_words"])
 
 
+class AdoptCase(CloneCase):
+    """A module the vault declares: its pages come in while it is being adopted, and only
+    then; one the ref does not ship is named."""
+
+    IT = "# para-os it module\n\nRead the IT page.\n"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.kit = cls.tmp / "with-it"
+        shutil.copytree(cls.clone, cls.kit)
+        write(cls.kit, "addons/it/para-os/it.md", cls.IT)
+        write(cls.kit, "addons/it/.claude/rules/it-pages.md",
+              "---\npaths:\n  - \"areas/it/**\"\n---\n# IT pages\n")
+        write(cls.kit, "addons/it/skeleton/areas/it/brief.md", "# IT\n")
+        write(cls.kit, "addons/it/skeleton/areas/it/connections.md", "# Connections\n")
+        git_in(cls.kit, "add", "-A")
+        git_in(cls.kit, "commit", "-q", "-m", "it")
+        git_in(cls.kit, "update-ref", "refs/remotes/origin/stable", "HEAD")
+
+    def rows(self, vault):
+        report, _ = self.scan(vault, clone=self.kit)
+        return {r["path"]: (r["kind"], r["master"], r["state"]) for r in report["files"]}
+
+    def test_a_declared_add_on_the_ref_does_not_ship_is_named(self):
+        vault = self.vault("absent", header="**Modules:** sales, it, nonesuch\n")
+        self.assertEqual(self.scan(vault)[0]["absent"], ["it", "nonesuch"])
+        self.assertEqual(self.scan(vault, clone=self.kit)[0]["absent"], ["nonesuch"])
+
+    def test_a_module_being_adopted_brings_its_fixed_file_rules_and_pages(self):
+        rows = self.rows(self.vault("adopting", header="**Modules:** it\n"))
+        self.assertEqual(rows[".claude/para-os/it.md"], ("core", "addons/it/para-os/it.md", "missing"))
+        self.assertEqual(rows[".claude/rules/it-pages.md"][2], "missing")
+        self.assertEqual(rows["areas/it/brief.md"],
+                         ("skeleton", "addons/it/skeleton/areas/it/brief.md", "missing"))
+        self.assertEqual(rows["areas/it/connections.md"][2], "missing")
+
+    def test_a_page_the_vault_already_has_is_never_a_row(self):
+        rows = self.rows(self.vault("has-a-page", header="**Modules:** it\n",
+                                    files={"areas/it/brief.md": "# IT\n\nOur systems.\n"}))
+        self.assertNotIn("areas/it/brief.md", rows)
+        self.assertIn("areas/it/connections.md", rows)
+
+    def test_once_its_fixed_file_is_in_the_pages_are_the_vault_s(self):
+        rows = self.rows(self.vault("adopted", header="**Modules:** it\n",
+                                    files={".claude/para-os/it.md": self.IT}))
+        self.assertNotIn("areas/it/brief.md", rows)
+        self.assertNotIn("areas/it/connections.md", rows)
+
+    def test_an_add_on_shipping_no_fixed_file_brings_no_pages(self):
+        rows = self.rows(self.vault("sales-only", header="**Modules:** sales\n"))
+        self.assertNotIn("resources/deals/README.md", rows)
+
+
 class ExitCase(CloneCase):
     def test_not_a_vault_root_is_exit_3_naming_what_it_lacks(self):
         (self.tmp / "loose" / "projects").mkdir(parents=True)
