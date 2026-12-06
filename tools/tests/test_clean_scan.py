@@ -1450,9 +1450,17 @@ class ModulePages(VaultCase):
                "| System | Category | What it holds | Business owner | Admin | Users / licence "
                "| Vendor, hosting | To confirm |\n|---|---|---|---|---|---|---|---|\n")
         self.page("areas/it/brief.md", old)
-        self.assertEqual(self.findings(clone=str(clone)),
-                         {"it_page_lacks": ["How each system is protected", "What runs by itself"]})
+        self.assertEqual(self.findings(clone=str(clone)), {"it_page_lacks": [
+            {"section": "How each system is protected", "columns": 10},
+            {"section": "What runs by itself", "columns": 5}]})
         self.assertEqual(self.findings(), {})
+        tasks = ("\n## What runs by itself\n\n| Task | Skill | When | On whose computer "
+                 "| What it changes |\n|---|---|---|---|---|\n")
+        no_flows = old[old.index("## Systems"):] + tasks
+        self.page("areas/it/brief.md", no_flows)
+        self.assertEqual(self.findings(clone=str(clone))["it_page_lacks"], [
+            {"section": "Every data flow", "columns": 5},
+            {"section": "How each system is protected", "columns": 10}])
         dutch = (old.replace("| From | To | What travels | How | Source |",
                              "| Van | Naar | Wat er overgaat | Hoe | Bron |")
                  + "\n### Hoe elk systeem beschermd is\n\n| Systeem | Accounts | Twee stappen "
