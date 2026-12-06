@@ -1451,7 +1451,8 @@ class ModulePages(VaultCase):
                "| Vendor, hosting | To confirm |\n|---|---|---|---|---|---|---|---|\n")
         self.page("areas/it/brief.md", old)
         self.assertEqual(self.findings(clone=str(clone)), {"it_page_lacks": [
-            {"section": "How each system is protected", "columns": 10},
+            {"section": "How each system is protected", "columns": 11},
+            {"section": "Devices", "columns": 7},
             {"section": "What runs by itself", "columns": 5}]})
         self.assertEqual(self.findings(), {})
         tasks = ("\n## What runs by itself\n\n| Task | Skill | When | On whose computer "
@@ -1460,16 +1461,66 @@ class ModulePages(VaultCase):
         self.page("areas/it/brief.md", no_flows)
         self.assertEqual(self.findings(clone=str(clone))["it_page_lacks"], [
             {"section": "Every data flow", "columns": 5},
-            {"section": "How each system is protected", "columns": 10}])
+            {"section": "How each system is protected", "columns": 11},
+            {"section": "Devices", "columns": 7}])
         dutch = (old.replace("| From | To | What travels | How | Source |",
                              "| Van | Naar | Wat er overgaat | Hoe | Bron |")
                  + "\n### Hoe elk systeem beschermd is\n\n| Systeem | Accounts | Twee stappen "
-                 "| Als het stilvalt | Classificatie | Persoonsgegevens | Opgeslagen in "
-                 "| Verwerkersovereenkomst | Back-up | Ondersteund tot |\n" + "|---" * 10 + "|\n"
+                 "| Wachtwoorden en herstelcodes | Als het stilvalt | Classificatie "
+                 "| Persoonsgegevens | Opgeslagen in | Verwerkersovereenkomst | Back-up "
+                 "| Ondersteund tot |\n" + "|---" * 11 + "|\n"
+                 "\n## Toestellen\n\n| Toestel | Wie het gebruikt | Wat erop draait "
+                 "| Schijfversleuteling | Schermvergrendeling | Updates | Back-up |\n"
+                 + "|---" * 7 + "|\n"
                  "\n## Wat vanzelf loopt\n\n| Taak | Skill | Wanneer | Op wiens computer "
                  "| Wat het verandert |\n|---|---|---|---|---|\n")
         self.page("areas/it/brief.md", dutch)
         self.assertEqual(self.findings(clone=str(clone)), {})
+
+    def test_a_page_the_skeleton_ships_and_the_vault_lacks_is_missing(self):
+        clone = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, clone, ignore_errors=True)
+        for name in ("brief.md", "connections.md", "security-rules.md"):
+            write(clone, f"addons/it/skeleton/areas/it/{name}", "# Page\n")
+        git_init(clone)
+        force_add(clone)
+        git_commit_at(clone, "2026-11-01")
+        self.declare("it")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        self.assertEqual(self.findings(clone=str(clone)),
+                         {"missing": ["areas/it/security-rules.md"]})
+        self.assertEqual(self.findings(), {})
+        self.page("areas/it/security-rules.md")
+        self.assertEqual(self.findings(clone=str(clone)), {})
+
+    def test_the_security_pages_are_checked_once_the_vault_holds_them(self):
+        self.declare("it")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        self.page("areas/it/security-rules.md", line="")
+        self.page("areas/it/security.md", line="_Last checked: 2026-12-01, the laptop._")
+        for rel in ("areas/it/brief.md", "areas/it/connections.md"):
+            self.touch(self.root / rel, "2026-11-30")
+        self.assertEqual(self.findings(), {
+            "no_dated_line": ["areas/it/security-rules.md"],
+            "dated_line_not_a_date": ["areas/it/security.md"]})
+        self.assertEqual(self.run_scan("1")["phase1"]["module_pages"]["pages"], [
+            "areas/it/brief.md", "areas/it/connections.md", "areas/it/security-rules.md",
+            "areas/it/security.md"])
+
+    def test_a_security_profile_last_checked_before_the_it_pages_changed(self):
+        self.declare("it")
+        self.page("areas/it/brief.md", line="_Last checked: 2026-12-05._")
+        self.page("areas/it/connections.md")
+        self.page("areas/it/security.md")
+        for rel in ("areas/it/brief.md", "areas/it/connections.md", "areas/it/security.md"):
+            self.touch(self.root / rel, "2026-12-01")
+        self.assertEqual(self.findings(), {})
+        self.touch(self.root / "areas/it/brief.md", "2026-12-05")
+        self.assertEqual(self.findings(), {"changed_after_dated_line": [{
+            "page": "areas/it/security.md", "dated": "2026-12-01",
+            "changed": [{"path": "areas/it/brief.md", "changed": "2026-12-05"}]}]})
 
     def test_a_script_the_scripts_readme_does_not_name(self):
         self.declare("it")

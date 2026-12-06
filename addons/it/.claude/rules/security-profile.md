@@ -47,7 +47,7 @@ How <the business> measures against the NIST Cybersecurity Framework (CSF) 2.0, 
 
 - **One row per outcome of the Core**, its ID and its words NIST's: never reword, add or drop one. A national or sector list the business must also answer to gets a page of its own, in this shape.
 - **What nobody has seen is "not known"**: a vendor's default, a setting assumed, a rule remembered but written nowhere. It is neither a pass nor a fail.
-- **Evidence says what shows the status and links where the fact is kept**, the row of the IT page or the connections page, never the fact a second time. A fact with no cell there carries its own source, as on the IT page: seen on screen, a document, "told by <name>, YYYY-MM-DD", or "(inferred)".
+- **Evidence says what shows the status and links where the fact is kept**, the row of the IT page, the connections page or the security rules page, never the fact a second time. A fact with no cell there carries its own source, as on the IT page: seen on screen, a document, "told by <name>, YYYY-MM-DD", or "(inferred)".
 - **Target** is `yes`, or `no: <reason>` for an outcome the business does not aim for, which leaves every count.
 - **Score and History hold what the scan counted**, never a figure worked out by hand.
 - **Never a password, a key or a recovery code**: only where it is kept and who has it.
