@@ -18,7 +18,7 @@ argument-hint: '[<lifecycle>] [--test]'
 | `<lifecycle>` | One lifecycle, matched on its heading noun (`deal`) or its heading text (`Deal lifecycle`), case-insensitively. Everything else is the same |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
-A leftover argument follows [operating-discipline.md](../para-shared/operating-discipline.md#arguments), a lifecycle name being one or two words; prose naming a lifecycle noun ("the property pipeline") makes that noun the argument. A name matching no declared lifecycle is asked about, never widened to all of them, even where the vault declares only one.
+A leftover argument follows [operating-discipline.md](../para-shared/operating-discipline.md#arguments), a lifecycle name being one or two words; prose naming a lifecycle noun ("the property pipeline") makes that noun the argument, passed even where it matches no declared lifecycle.
 
 ## Procedure
 
@@ -31,7 +31,7 @@ Resolve and verify the vault root per [operating-discipline.md](../para-shared/o
 python3 "<this skill's base directory>/scripts/pipeline_scan.py" --vault <root> [--lifecycle <name>] [--today YYYY-MM-DD] > <scan output path>
 ```
 
-Pass `--lifecycle` only under a lifecycle scope. **Exit 3** (`no such lifecycle`, with the `declared` list): ask which declared lifecycle was meant, naming them, and stop: no board renders in the same reply. **An empty `lifecycles` has nothing to render**: say so in one line, name the two places a lifecycle comes from (a flavor, a module), and stop.
+Pass `--lifecycle` only under a lifecycle scope. **Exit 3** (`no such lifecycle`, with the `declared` list): where one lifecycle is declared, say on the first line that the name matches none, then scan without `--lifecycle` and render it; where several are, ask which was meant, naming them, and stop: no board renders in the same reply. **An empty `lifecycles` has nothing to render**: say so in one line, name the two places a lifecycle comes from (a flavor, a module), and stop.
 
 ### Step 2: Render
 
