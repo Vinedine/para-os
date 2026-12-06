@@ -238,10 +238,12 @@ def find(vault, declared=()):
     out = []
     for path in vault_files(vault):
         try:
+            if path.stat().st_size > MAX_BYTES:
+                continue
             data = path.read_bytes()
         except OSError:
             continue
-        if len(data) > MAX_BYTES or b"\0" in data[:8192]:
+        if b"\0" in data[:8192]:
             continue
         lines = split_lines(data.decode("utf-8-sig", errors="replace"))
         rel = rel_posix(vault, path)
