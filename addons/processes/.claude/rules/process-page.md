@@ -38,11 +38,17 @@ How <the process> runs, as <who> showed it on YYYY-MM-DD, read together with <th
 | Step | Who | System | Uses | Produces |
 |---|---|---|---|---|
 
-## In numbers
+## Measures
 
 - **<Volume>** (<source>).
 - **<Time per item>** (<measured, or whose estimate>).
 - **<The share that goes wrong, and how>** (<source>).
+- **<A target the business holds the process to>** (<who set it>).
+
+## Risks
+
+| What can go wrong | What it costs | What catches it now |
+|---|---|---|
 
 ## Against <the business's own documentation>
 
@@ -63,8 +69,9 @@ How <the process> runs, as <who> showed it on YYYY-MM-DD, read together with <th
 
 - **The page is checked by walking through it with the person who does the work.** A correction changes the page; the record of that meeting stays as it was.
 - **System** names each system as the IT page spells it, where the vault keeps one.
+- **Measures and Risks** hold only what was told, seen or counted, each with its source: a risk nobody catches says "nothing" in its last cell. They are what ISO 9001:2015 asks a process to be monitored by (clause 4.4.1 c) and to address (clauses 4.4.1 f and 6.1).
 - **The dated line** holds its date only, as on the register.
 
 ## Placeholders
 
-With no documentation of the business's own, `## Against` says so in one line and names what the page was set against instead. A worked example whose prices or names may not leave its entity stays in that entity's folder, and the section goes.
+A target nobody has set is left out of Measures rather than invented. With no documentation of the business's own, `## Against` says so in one line and names what the page was set against instead. A worked example whose prices or names may not leave its entity stays in that entity's folder, and the section goes.

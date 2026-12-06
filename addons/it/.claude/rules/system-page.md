@@ -7,7 +7,7 @@ paths:
 
 **Order:** fixed.
 
-A page for one system that needs more than its row on the IT page: how it is laid out, what goes in and out of it. It sits beside the IT page as `areas/it/<system>.md`, linked after the system's name in its row: **Webshop** ([how it is laid out](webshop.md)). What the system is used for, who owns it and who signs in stay in the row.
+A page for one system that needs more than its row on the IT page: how it is laid out, what goes in and out of it. It sits beside the IT page as `areas/it/<system>.md`, linked after the system's name in its row: **Webshop** ([how it is laid out](webshop.md)). What the system is used for, who owns it and how it is protected stay in its rows.
 
 These paths also match the IT page and the connections page, which this shape does not govern: **it governs only a page a row of the Systems table links**.
 
@@ -45,7 +45,7 @@ _Last checked: YYYY-MM-DD._
 ```
 
 - **Every fact says where it came from**: seen on screen, a public document, "told by <name>, YYYY-MM-DD", or "(inferred)".
-- **Ways in and Ways out** name the other system or party as the IT page spells it, and each one that carries something between two of them has its line in the IT page's table of lines; How opens on Automatic, By hand, Planned or To confirm, as there.
+- **Ways in and Ways out** name the other system or party as the IT page spells it, and each one that carries something between two of them has its row in the IT page's data flows; How opens on Automatic, By hand, Planned or To confirm, as there.
 - **The dated line** holds its date only, as on the IT page.
 
 ## Placeholders

@@ -719,8 +719,8 @@ def unmarked_scripts(vault):
 IT_PAGE = "areas/it/brief.md"
 CONNECTIONS_PAGE = "areas/it/connections.md"
 SYSTEMS_MAP = "areas/it/systems-map.svg"
-# The digest the it module's map script writes into the picture, of the table it drew from.
-MAP_DIGEST_RE = re.compile(r"para-os lines: sha256:([0-9a-f]{64})")
+# The digest the it module's map script writes into the picture, of the data flows it drew.
+MAP_DIGEST_RE = re.compile(r"para-os data-flows: sha256:([0-9a-f]{64})")
 REGISTER_DIR = "resources/processes"
 REGISTER = f"{REGISTER_DIR}/register.md"
 # The italic line under a page's title that opens on a label and a date, in any language
@@ -997,7 +997,7 @@ def module_pages(vault, decl, clone, ref):
         if (vault / SYSTEMS_MAP).is_file():
             digest = MAP_DIGEST_RE.search(read_text(vault / SYSTEMS_MAP))
             if not digest or digest.group(1) not in table_digests(page):
-                found["map_behind_lines"] = [SYSTEMS_MAP]
+                found["map_behind_data_flows"] = [SYSTEMS_MAP]
     if it:
         readme = vault / "resources" / "scripts" / "README.md"
         if readme.is_file():

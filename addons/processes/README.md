@@ -11,6 +11,22 @@ It pairs with the [it](../it/) module, which keeps the systems these processes r
 3. **A skeleton file** ([`skeleton/`](skeleton/)): the register `resources/processes/register.md`, to fill in, with two optional sections: the register checked against the APQC Process Classification Framework, and the business's own documentation it was read from. `/para-upgrade` lists it while the module is being adopted, never over a register the vault already has, and never compares it after.
 4. **A check in `/para-deep-clean`'s scan**, run only where the module is declared: the register missing, an own skill no row names, any file of a skill changed after the register's dated line, and a dated line missing or holding more than its date. A `register-<name>.md` beside the register counts as part of it.
 
+## The standard it follows
+
+The register and a process's page hold what [ISO 9001:2015](https://www.iso.org/standard/62085.html) clause 4.4.1 asks a business to determine for each process, so a quality audit or a handover starts from them:
+
+| ISO 9001:2015, 4.4.1 | Where it is kept |
+|---|---|
+| a) inputs and outputs | Trigger → outcome; the page's In one line |
+| b) sequence and interaction | The page's The route and The flow; Systems |
+| c) criteria, measurement and indicators | Volume; the page's Measures |
+| d) resources | Systems, Documents; the page's The data per step |
+| e) responsibilities | Owner; who takes each step on the page |
+| f) risks and opportunities | The page's Risks; Pain |
+| g, h) evaluate and improve | Pain, How it runs; the page's Against and Still to confirm |
+
+The register's optional check against the [APQC Process Classification Framework](https://www.apqc.org/process-frameworks) (cross-industry) names its version, as the framework's numbering changes between versions. Neither is a certification: the pages record how the work runs today.
+
 ## What the vault supplies
 
 - **Its processes**, filled in, and the business's own words for its phases. How a business's processes are first found out (its own process description, interviews, a walk through the work) is the adopter's own method.

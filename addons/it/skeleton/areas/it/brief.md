@@ -1,4 +1,4 @@
-<!-- The IT page of the it module. Fill every {{...}} and delete every comment. Every fact says where it came from: "told by <name>, YYYY-MM-DD", a document, or "(inferred)". A cell nobody has told says "not known"; a fact still open says "to confirm". -->
+<!-- The IT page of the it module. Fill every {{...}} and delete every comment. Every fact says where it came from: "told by <name>, YYYY-MM-DD", a document, or "(inferred)". A cell nobody has told says "not known"; a fact still open says "to confirm". Never a password, a key or a recovery code. The tables are the inventory NIST CSF 2.0 asks for under Asset Management: the systems (ID.AM-02), the data flows (ID.AM-03), the suppliers' services (ID.AM-04) and what matters most (ID.AM-05). -->
 # IT
 
 _Last checked: {{YYYY-MM-DD}}._
@@ -9,11 +9,11 @@ What {{the business}} runs on, how the systems connect, and who looks after them
 
 [![{{One or two sentences for someone who cannot see the picture: the groups that pass information on their own, and where a person carries it between them.}}](systems-map.svg)](systems-map.svg)
 
-<!-- The picture is drawn from the table of lines below and from nothing else: change the table, then run `resources/scripts/systems-map.py --write`. Until it has been drawn once, delete the picture's line. -->
+<!-- The picture is drawn from the data flows below and from nothing else: change the table, then run `resources/scripts/systems-map.py --write`. Until it has been drawn once, delete the picture's line. -->
 
 **{{The groups of systems that pass information on their own, named.}}** {{What each group does.}} **Between them, the link is a person,** {{who retypes, prints, scans or attaches what.}}
 
-### Every line
+### Every data flow
 
 | From | To | What travels | How | Source |
 |---|---|---|---|---|
@@ -23,17 +23,25 @@ What {{the business}} runs on, how the systems connect, and who looks after them
 
 ### Still to confirm
 
-- {{One open question about a line or a system per bullet.}}
+- {{One open question about a data flow or a system per bullet.}}
 
 ## Systems
 
 One row per system, with a category from one list: accounting, invoicing, orders and stock, files, mail and office, CRM, sector tools, payments, identity, AI, other.
 
-| System | Category | What it holds | Business owner | Admin | Users / licence | Sign-in | Vendor, hosting | To confirm |
-|---|---|---|---|---|---|---|---|---|
-| **{{System}}** | {{Category}} | {{What it holds}} | {{Business owner}} | {{Admin}} | {{Users / licence}} | {{Own accounts or a shared login; two-step sign-in on or off}} | {{Vendor, hosting}} | {{To confirm}} |
+| System | Category | What it holds | Business owner | Admin | Users / licence | Vendor, hosting | To confirm |
+|---|---|---|---|---|---|---|---|
+| **{{System}}** | {{Category}} | {{What it holds}} | {{Business owner}} | {{Admin}} | {{Users / licence}} | {{Vendor, hosting}} | {{To confirm}} |
 
 <!-- A system that needs more than a row gets a page of its own beside this one, linked after its name: **Webshop** ([how it is laid out](webshop.md)). Below the table, where it matters: what the business does without, and what was retired and when. -->
+
+### How each system is protected
+
+| System | Accounts | Two-step sign-in | If it stops | Personal data | Stored in | Processor agreement | Backup |
+|---|---|---|---|---|---|---|---|
+| **{{System}}** | {{Own accounts, or a shared login}} | {{On, Off or Not offered}} | {{Work stops, Can wait a day, or Little}} | {{Whose, and what; or None}} | {{Country or region}} | {{Signed, In the terms, or None}} | {{Where, how often, and when a restore was last tried; or None}} |
+
+<!-- One row per system of the Systems table, spelled the same. Accounts says only whether each person signs in as themself. If it stops is what happens to the work when the system is down for a day. Processor agreement is the GDPR one, for a system that keeps personal data on the business's behalf; write "not needed" where it keeps none. A backup nobody has restored from says so. -->
 
 ## What runs by itself
 

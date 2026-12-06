@@ -1415,9 +1415,9 @@ class ModulePages(VaultCase):
         self.page("areas/it/connections.md")
         self.assertEqual(self.findings(), {"tasks_not_on_it_page": ["full-run", "weekly"]})
 
-    def test_the_map_is_drawn_from_the_lines_table_as_it_stands(self):
+    def test_the_map_is_drawn_from_the_data_flows_as_they_stand(self):
         self.declare("it")
-        table = ("### Every line\n\n| From | To | What travels | How | Source |\n"
+        table = ("### Every data flow\n\n| From | To | What travels | How | Source |\n"
                  "|---|---|---|---|---|\n| Shop | Books | Orders | Automatic: nightly | told |\n")
         self.page("areas/it/brief.md", table, line="_Last checked: 2099-01-01._")
         self.page("areas/it/connections.md", line="_Last checked: 2099-01-01._")
@@ -1431,9 +1431,9 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings(), {})
         self.page("areas/it/brief.md", table.replace("Orders", "Orders and refunds"),
                   line="_Last checked: 2099-01-01._")
-        self.assertEqual(self.findings(), {"map_behind_lines": ["areas/it/systems-map.svg"]})
+        self.assertEqual(self.findings(), {"map_behind_data_flows": ["areas/it/systems-map.svg"]})
         write(self.root, "areas/it/systems-map.svg", "<svg/>\n")
-        self.assertEqual(self.findings(), {"map_behind_lines": ["areas/it/systems-map.svg"]})
+        self.assertEqual(self.findings(), {"map_behind_data_flows": ["areas/it/systems-map.svg"]})
 
     def test_a_script_the_scripts_readme_does_not_name(self):
         self.declare("it")

@@ -30,7 +30,7 @@ _Last checked: 2026-12-01._
 
 ## How the systems connect
 
-### Every line
+### Every data flow
 
 | From | To | What travels | How | Source |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ class TestReading(unittest.TestCase):
         body = ("Webshop\tBooks\tOrders\tAutomatic: nightly\n"
                 "Books\tBank\tPayments\tBy hand\n"
                 "Suppliers\tBooks\tInvoices\tSomehow")
-        self.assertIn("para-os lines: sha256:%s" % hashlib.sha256(body.encode()).hexdigest(), svg)
+        self.assertIn("para-os data-flows: sha256:%s" % hashlib.sha256(body.encode()).hexdigest(), svg)
 
     def test_check_tells_a_picture_the_table_has_moved_on_from(self):
         page = page_in(self.root)
@@ -122,7 +122,7 @@ class TestReading(unittest.TestCase):
     def test_a_page_with_no_table_of_lines_stops(self):
         result = run(page_in(self.root, "# IT\n\nNothing yet.\n"))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("No table of lines", result.stderr)
+        self.assertIn("No table of data flows", result.stderr)
 
 
 class TestLanguages(unittest.TestCase):
@@ -148,7 +148,7 @@ class TestLanguages(unittest.TestCase):
                          ("nl", "2026-11-30", "auto", "elke nacht"))
         svg = smap.render(smap.build(lines, systems), date, lang)
         self.assertIn("Hoe de systemen samenhangen", svg)
-        self.assertIn("Every line, by its number", svg)
+        self.assertIn("Every data flow, by its number", svg)
 
     def test_a_language_giving_some_words_of_a_set_takes_the_rest_from_english(self):
         smap.load_languages(self.config({"languages": {"nl": {

@@ -1,4 +1,4 @@
-<!-- The process register of the processes module. Fill every {{...}} and delete every comment. Every process gets a row; one that needs more gets a page of its own beside this one. Every fact says where it came from: "told by <name>, YYYY-MM-DD", a document, or "(inferred)". -->
+<!-- The process register of the processes module. Fill every {{...}} and delete every comment. Every process gets a row; one that needs more gets a page of its own beside this one. Every fact says where it came from: "told by <name>, YYYY-MM-DD", a document, or "(inferred)". A row and its page hold what ISO 9001:2015 clause 4.4.1 asks of a process. -->
 # Process register
 
 _Last checked: {{YYYY-MM-DD}}._
@@ -13,7 +13,7 @@ Every process {{the business}} runs, one row each. {{Where the rows come from: t
 
 ## Against a standard list
 
-Checked on {{YYYY-MM-DD}} against the thirteen categories of the APQC Process Classification Framework (cross-industry), to see what the register leaves out.
+Checked on {{YYYY-MM-DD}} against the thirteen categories of the APQC Process Classification Framework (cross-industry, version {{x.y}}), to see what the register leaves out.
 
 | APQC category | In the register | Left out, and why |
 |---|---|---|

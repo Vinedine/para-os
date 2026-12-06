@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the systems map from the table of lines on the IT page.
+"""Draw the systems map from the table of data flows on the IT page.
 
 para-os-integration: it 2026.12.01
 
@@ -8,22 +8,22 @@ para-os-integration: it 2026.12.01
 The IT page is the vault's areas/it/brief.md (or README.md), in the shape the it module
 ships. Two of its tables are read:
 
-- The table of lines (From | To | What travels | How | Source): one line per row,
-  numbered in table order. How decides the line: it starts with Automatic, By hand,
+- The table of data flows (From | To | What travels | How | Source): one line per
+  row, numbered in table order, a data flow as NIST CSF 2.0 ID.AM-03 means it. How decides the line: it starts with Automatic, By hand,
   Planned or To confirm, and anything after that is detail. A How that starts
   otherwise is drawn as to confirm, with a warning.
 - The Systems table (System | Category | ...): a box named like a system shows its
   category, and a system named in no line goes in the band at the foot, "also in
   use, no link known".
 
-Systems joined by automatic lines form a shaded group: the systems that pass
-information on their own. Lines carry their row number and the legend gives what
+Systems joined by automatic data flows form a shaded group: the systems that pass
+information on their own. Each drawn line carries its row number and the legend gives what
 travels in full, so the picture holds nothing the table does not, and nothing in it
 is placed by hand.
 
 The picture carries a digest of the table it was drawn from: each row below the
 header and separator, its first four cells as written, joined by tabs, the rows by
-newlines, as SHA-256, in a `para-os lines: sha256:<hex>` comment. /para-deep-clean
+newlines, as SHA-256, in a `para-os data-flows: sha256:<hex>` comment. /para-deep-clean
 compares it with the page, so a table changed since the picture was drawn is found
 without running this script.
 
@@ -31,7 +31,7 @@ The words are English. A page in another language is read, and its picture drawn
 in that language when `it.config.json` beside this script names it under
 `languages`, each language a set of the keys of `LANG["en"]` below, any key it leaves
 out taken from English; the page's language is the one whose `conn` header its table
-of lines carries.
+of data flows carries.
 
 Dry run by default: prints what it would draw and every warning. --write writes
 systems-map.svg beside the page, --out writes elsewhere, and --check exits 1 when the
@@ -59,28 +59,28 @@ KEY_TEXT = {
 ZONE_KEY = "Shaded: they pass it on their own"
 
 # The words a page and its picture use. English is built in; it.config.json beside this
-# script adds others under "languages", read by the header of the page's table of lines.
+# script adds others under "languages", read by the header of the page's table of data flows.
 LANG = {
     "en": {
         "conn": CONN_HEADER, "sys": ["system", "category"],
         "kinds": dict(KINDS), "key": KEY_TEXT, "zone": ZONE_KEY,
         "how": {"auto": "automatic", "hand": "by hand", "plan": "planned", "open": "to confirm"},
-        "line": ("line", "lines"), "group": ("group", "groups"),
+        "line": ("data flow", "data flows"), "group": ("group", "groups"),
         "box": ("system or party", "systems and parties"), "and": "and",
         "groups_sub": " %s pass information on their own (shaded).",
         "desc": "%s joined by %s ",
         "groups_desc": "The groups that pass information on their own: %s. ",
-        "desc_end": "Each line carries a number, and the list below the picture gives what travels on it.",
-        "title": "How the systems connect", "legend": "Every line, by its number",
+        "desc_end": "Each flow carries a number, and the list below the picture gives what travels on it.",
+        "title": "How the systems connect", "legend": "Every data flow, by its number",
         "band": "Also in use, no link known",
-        "foot": "Drawn from the table of lines on the IT page", "foot_date": ", as checked on %s.",
+        "foot": "Drawn from the table of data flows on the IT page", "foot_date": ", as checked on %s.",
         "foot2": "A missing line means nobody has reported a link, not that none exists.",
     },
 }
 CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "it.config.json")
 # The dated line under a page's title, in any language: `_Last checked: 2026-12-04._`.
 CHECKED = re.compile(r"^_[^_:\n]{2,40}:\s*(\d{4}-\d{2}-\d{2})", re.M)
-DIGEST = "para-os lines: sha256:%s"
+DIGEST = "para-os data-flows: sha256:%s"
 
 
 # How many words each list in a language takes.
@@ -223,9 +223,9 @@ def read_page(path):
                 if r and plain(r[0]):
                     systems.append((system_name(r[0]), plain(r[1]) if len(r) > 1 else ""))
     if not found:
-        sys.exit("No table of lines (%s) on %s" % (" | ".join(CONN_HEADER), path))
+        sys.exit("No table of data flows (%s) on %s" % (" | ".join(CONN_HEADER), path))
     if found > 1:
-        sys.exit("%d tables of lines on %s: keep one" % (found, path))
+        sys.exit("%d tables of data flows on %s: keep one" % (found, path))
     if "{{" in text:
         warnings.append("the page still holds a {{placeholder}}")
     lines = []
@@ -692,7 +692,7 @@ def render(lay, date, lang="en", drawn_from=None):
     w('  <title id="map-title">%s</title>' % esc(L["title"]))
     w('  <desc id="map-desc">%s</desc>' % esc(desc))
     w('')
-    w('  <!-- Drawn from the table of lines on the IT page. Change the table and draw again: '
+    w('  <!-- Drawn from the table of data flows on the IT page. Change the table and draw again: '
       'an edit made here by hand is lost. -->')
     if drawn_from:
         w('  <!-- %s -->' % (DIGEST % drawn_from))
@@ -820,7 +820,7 @@ def find_page(arg):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="Draw systems-map.svg from the table of lines on an IT page.")
+    ap = argparse.ArgumentParser(description="Draw systems-map.svg from the table of data flows on an IT page.")
     ap.add_argument("page", help="the IT page, or the vault that holds areas/it/")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true", help="write systems-map.svg beside the page")
@@ -834,7 +834,7 @@ def main():
     if not lines:
         for wmsg in warnings:
             print("  warning: " + wmsg)
-        sys.exit("The table of lines on %s has no line to draw" % page)
+        sys.exit("The table of data flows on %s has no flow to draw" % page)
     lay = build(lines, systems)
     svg = render(lay, date, lang, drawn_from)
     target = os.path.join(os.path.dirname(os.path.abspath(page)), "systems-map.svg")
