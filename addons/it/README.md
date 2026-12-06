@@ -30,7 +30,7 @@ The IT page is laid out as the [NIST Cybersecurity Framework 2.0](https://nvlpub
 
 | On the IT page | Standard |
 |---|---|
-| The Devices table | NIST ID.AM-01, inventories of hardware; PR.DS-01, data-at-rest protected; ISO A.8.1, user end point devices |
+| The Devices table | NIST ID.AM-01, inventories of hardware; PR.DS-01, data-at-rest protected; PR.PS-02, software maintained; ISO A.8.1, user end point devices |
 | The Systems table | NIST ID.AM-02, inventories of software, services and systems; ISO A.5.9, inventory of information and other associated assets |
 | The data flows, and the map drawn from them | NIST ID.AM-03, representations of data flows |
 | Vendor, hosting | NIST ID.AM-04, inventories of services provided by suppliers |
