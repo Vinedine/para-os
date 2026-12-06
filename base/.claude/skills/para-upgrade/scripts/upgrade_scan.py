@@ -26,7 +26,11 @@ files     Every vault file the kit owns that is not `current`: `path` (vault-rel
                  holding a line of the vault's own. integration: a file with a
                  `para-os-integration:` marker, or one at resources/scripts/[<name>/]<file> where
                  the ref ships a marked master of that name, under integrations/<name>/ or a
-                 declared add-on's pipeline/. Null on any other retired file.
+                 declared add-on's pipeline/. skeleton: a file of a declared add-on's
+                 skeleton/ at its place in the vault, only while that add-on is being adopted
+                 (it ships a fixed file and none is in the vault yet) and only where the vault
+                 holds nothing there: a page once in place is the vault's. Null on any other
+                 retired file.
           state  current: nothing to take from the kit, the ref's bytes or those bytes with
                  lines of the vault's own added (a rule file the vault writes into), or for a
                  JSON file, keys and list entries of its own (settings with more deny rules).
@@ -41,6 +45,8 @@ files     Every vault file the kit owns that is not `current`: `path` (vault-rel
                  ships, holding bytes the kit shipped at any path, `master` null. own: such a
                  file holding bytes the kit never shipped, which the vault rewrote as its own.
           Bytes are compared as git blob ids, line endings and a byte-order mark normalised.
+absent    Each add-on the vault declares that the ref does not ship, by name: declared ahead
+          of the ref, or misspelt.
 own       The vault's own `CLAUDE.md`, which no upgrade edits. `repeats`: each line of it
           (`line`, `text`) that a kit file holds word for word (`in`): the core, a declared
           add-on's fixed file or a kit rule file at the ref, and, while the vault's `CLAUDE.md`
@@ -290,6 +296,14 @@ def plan_files(vault, kit, decl, user_dir):
             if master.startswith(prefix):
                 planned.setdefault(vault / ".claude" / KIT_FIXED / master[len(prefix):],
                                    ("core", master))
+    for r in roots:
+        fixed = kit.under(f"{r}/{KIT_FIXED}")
+        if fixed and not any((vault / ".claude" / KIT_FIXED / m[len(r) + len(KIT_FIXED) + 2:])
+                             .is_file() for m in fixed):
+            for master in kit.under(f"{r}/skeleton"):
+                path = vault / master[len(r) + len("/skeleton/"):]
+                if not path.exists():
+                    planned.setdefault(path, ("skeleton", master))
     if "base/.claude/settings.json" in kit.tree:
         planned[vault / ".claude" / "settings.json"] = ("settings", "base/.claude/settings.json")
 
@@ -471,6 +485,7 @@ def build_report(vault, clone, ref, user_dir, default_clone=None):
         return report, code
     decl = declarations(vault)
     report["revision"] = revision_block(vault, kit)
+    report["absent"] = [n for n in addon_names(decl) if not addon_root(kit.clone, kit.commit, n)]
     report["files"] = [r for r in files_block(vault, kit, decl, user_dir) if r["state"] != "current"]
     report["own"] = own_block(vault, kit, decl)
     report["snapshot"] = snapshot([str(vault / "CLAUDE.md")] +

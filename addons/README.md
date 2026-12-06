@@ -21,6 +21,6 @@ Both ship one fixed file, `para-os/<name>.md`, copied whole to the vault's `.cla
 
 ## What a folder may ship
 
-`README.md` (its first line naming the kind) and `para-os/<name>.md`; then, as needed, `.claude/rules/` for the shapes it governs, `.claude/skills/` installed beside base's, `skeleton/` for files copied into the vault, and `pipeline/` for scripts, each carrying a `para-os-integration` marker like an [integration](../integrations/).
+`README.md` (its first line naming the kind) and `para-os/<name>.md`; then, as needed, `.claude/rules/` for the shapes it governs, `.claude/skills/` installed beside base's, `skeleton/` for the pages it starts a vault with, and `pipeline/` for scripts, each carrying a `para-os-integration` marker like an [integration](../integrations/).
 
-`/para-upgrade` resolves every declared name to `addons/<name>/` and compares each file it ships as it compares base's; the declaration lines themselves are never removed. `/para-upgrade --add <name>` adopts one, running its README's Setup. `tools/check.py` holds an add-on's skills to the same contract as base's.
+`/para-upgrade` resolves every declared name to `addons/<name>/` and compares each file it ships as it compares base's, and names a declared one the ref does not ship; the declaration lines themselves are never removed. A `skeleton/` file it lists only while the add-on is being adopted (none of its fixed files is in the vault yet), only where the vault holds nothing at that path, and never compares after: a page once in place is the vault's. `/para-upgrade --add <name>` adopts one, running its README's Setup. `tools/check.py` holds an add-on's skills to the same contract as base's.

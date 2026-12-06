@@ -23,6 +23,7 @@ here is candidates for the skill to judge.
 
 import argparse
 import difflib
+import hashlib
 import json
 import re
 import sys
@@ -47,8 +48,9 @@ try:
         log_entries, misplaced_checkboxes, norm, open_tasks, operator_card, other_checkbox_paths,
         over_grown_briefs, parse_date, read_json, read_lines, read_text, reference_shape, rel_posix,
         resolve_entity, resolve_link, snapshot, split_lines, strip_code, table_cells,
-        triage_items, under_any, utf8_stdout, vault_marker, vault_paths,
+        triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
     )
+    from paraos_runs import load_tasks  # noqa: E402
     from paraos_clone import addon_root, clone_ref, master_template  # noqa: E402
 except ImportError as missing:  # para-shared/scripts.md: the skill stops
     print(f"clean_scan: {missing}. The shared vault library belongs at "
@@ -716,6 +718,9 @@ def unmarked_scripts(vault):
 # The pages the it and processes modules keep current (addons/it, addons/processes).
 IT_PAGE = "areas/it/brief.md"
 CONNECTIONS_PAGE = "areas/it/connections.md"
+SYSTEMS_MAP = "areas/it/systems-map.svg"
+# The digest the it module's map script writes into the picture, of the data flows it drew.
+MAP_DIGEST_RE = re.compile(r"para-os data-flows: sha256:([0-9a-f]{64})")
 REGISTER_DIR = "resources/processes"
 REGISTER = f"{REGISTER_DIR}/register.md"
 # The italic line under a page's title that opens on a label and a date, in any language
@@ -832,11 +837,99 @@ def script_entries(vault):
                   ) if folder.is_dir() else []
 
 
+CONNECTOR_TYPE_RE = re.compile(r"^connector\s*:\s*(.*)$", re.IGNORECASE)
+MAY_CHANGE_RE = re.compile(r"^\s*[-*]\s*\*\*May change:?\*\*:?\s*(.*)$", re.IGNORECASE)
+READ_ONLY_RE = re.compile(r"^(no|none)\b", re.IGNORECASE)
+
+
+def connection_name(text):
+    """A connection's name as a source table or a page writes it: markdown, a cadence or sent
+    hint, a remark in parentheses, a `claude.ai` prefix and a trailing `recording` dropped."""
+    text = re.split("[\U0001F501\U0001F4E4]", re.sub(r"[`*]", "", text))[0]
+    text = re.sub(r"(?i)\bclaude\.ai\b", " ", re.sub(r"\([^)]*\)", " ", text))
+    return " ".join(re.sub(r"(?i)\s+recording\s*$", "", text.strip()).split())
+
+
+def names_connection(text, name):
+    """Whether `text` names a connection whole, in any case, a hyphen, an underscore and a
+    space read as one: a source table writes `google-calendar` where a page writes Google
+    Calendar. Whole still means no longer name: `crm` is not named by `crm-eu`."""
+    words = [re.escape(w) for w in re.split(r"[-_\s]+", name.lower()) if w]
+    return bool(words) and re.search(r"(?<![\w-])" + r"[-_\s]+".join(words) + NAME_END,
+                                     text.lower()) is not None
+
+
+def source_connectors(vault):
+    """Each connector a vault's `## Triage sources` and `## Agenda sources` read, by the name
+    its Type cell gives after `connector:`, in table order."""
+    lines, out = read_lines(vault / "CLAUDE.md"), []
+    for title in ("Triage", "Agenda"):
+        header = None
+        for line in section_text(lines, title).splitlines():
+            if not line.strip().startswith("|"):
+                header = None
+                continue
+            cells = table_cells(line)
+            if header is None:
+                header = [c.strip("*` ").lower() for c in cells]
+                continue
+            at = header.index("type") if "type" in header else len(cells)
+            m = at < len(cells) and CONNECTOR_TYPE_RE.match(re.sub(r"[`*]", "", cells[at]).strip())
+            name = connection_name(m.group(1)) if m else ""
+            if name and name not in out:
+                out.append(name)
+    return out
+
+
+def writers(text):
+    """The name of each block on the connections page whose `May change` field says it may
+    change something: anything but a value opening on `No`."""
+    out, block = [], None
+    for _, line in live_lines(split_lines(text)):
+        heading = HEADING_RE.match(line)
+        if heading:
+            block = heading.group(2) if len(heading.group(1)) == 2 else \
+                None if len(heading.group(1)) == 1 else block
+            continue
+        field = MAY_CHANGE_RE.match(line)
+        value = field.group(1).strip() if field else ""
+        if block and value and not READ_ONLY_RE.match(value):
+            out.append(connection_name(block))
+    return out
+
+
+def vault_tasks(vault):
+    """The scheduled tasks the task registry (para-shared/scripts/paraos_runs.py) lists for
+    this vault: `vaults` naming it, or `"*"`."""
+    entries, name = load_tasks()[0], vault_name(vault)
+    return [e for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)
+            and e["id"] and (e.get("vaults") == "*"
+                             or isinstance(e.get("vaults"), list) and name in e["vaults"])]
+
+
+def table_digests(text):
+    """The digest of each table on a page as the it module's map script takes it from the
+    table it draws: every row below the header and separator, its first four cells as
+    written, joined by tabs, the rows by newlines, as SHA-256."""
+    out, rows = set(), []
+    for _, line in list(live_lines(split_lines(text))) + [(0, "")]:
+        if line.strip().startswith("|"):
+            rows.append(table_cells(line))
+            continue
+        if len(rows) > 1 and is_separator_row(rows[1]):
+            body = "\n".join("\t".join(r[:4]) for r in rows[2:])
+            out.add(hashlib.sha256(body.encode("utf-8")).hexdigest())
+        rows = []
+    return out
+
+
 def module_pages(vault, decl, clone, ref):
     """Where the pages the it and processes modules keep current no longer match the files,
     for a vault that declares either module; None for any other. `pages` is every such page
     the vault holds, an inventory; `findings` holds candidates only, each key present when it
-    found one. A scheduled task lives in the Claude app, not in a file: none of this sees one."""
+    found one, each checked against a page the vault holds. An own skill belongs in the
+    register where the vault declares processes, else on the IT page; a scheduled task is
+    one the task registry lists for this vault, whatever the Claude app runs."""
     it, processes = "it" in decl["modules"], "processes" in decl["modules"]
     if not (it or processes):
         return None
@@ -845,7 +938,8 @@ def module_pages(vault, decl, clone, ref):
     # Each page, and what a later change to leaves it behind.
     watched = {}
     if it:
-        watched.update({IT_PAGE: skill_dirs + [".mcp.json"], CONNECTIONS_PAGE: [".mcp.json"]})
+        watched.update({IT_PAGE: [".mcp.json"] + ([] if processes else skill_dirs),
+                        CONNECTIONS_PAGE: [".mcp.json"]})
     registers = []
     if processes:
         registers = [REGISTER] + sorted(rel_posix(vault, p) for p in
@@ -857,13 +951,13 @@ def module_pages(vault, decl, clone, ref):
     if missing:
         found["missing"] = missing
 
-    for key, pages in (("skills_not_on_it_page", [IT_PAGE] if it else []),
-                       ("skills_not_in_register", registers)):
-        pages = [rel for rel in pages if rel in texts]
-        text = "\n".join(texts[rel] for rel in pages)
-        unnamed = [s for s in skills if pages and not names_skill(text, s)]
-        if unnamed:
-            found[key] = unnamed
+    key, pages = ("skills_not_in_register", registers) if processes else \
+        ("skills_not_on_it_page", [IT_PAGE])
+    pages = [rel for rel in pages if rel in texts]
+    text = "\n".join(texts[rel] for rel in pages)
+    unnamed = [s for s in skills if pages and not names_skill(text, s)]
+    if unnamed:
+        found[key] = unnamed
 
     tracked = tracked_paths(vault)
     for rel, text in texts.items():
@@ -883,13 +977,28 @@ def module_pages(vault, decl, clone, ref):
             found.setdefault("changed_after_dated_line", []).append(
                 {"page": rel, "dated": day, "changed": later})
 
-    if it:
+    if it and CONNECTIONS_PAGE in texts:
+        page = texts[CONNECTIONS_PAGE]
         mcp = read_json(vault / ".mcp.json")
         servers = (mcp.get("mcpServers") if isinstance(mcp, dict) else None) or {}
         listed = section_text(read_lines(vault / "CLAUDE.md"), "Connections")
-        unlisted = [name for name in servers if not names_word(listed, name)]
-        if unlisted:
-            found["servers_not_in_connections"] = unlisted
+        for key, names, where in (
+                ("servers_not_on_connections_page", list(servers), page),
+                ("connectors_not_on_connections_page", source_connectors(vault), page),
+                ("writers_not_in_connections", writers(page), listed)):
+            unnamed = [name for name in names if not names_connection(where, name)]
+            if unnamed:
+                found[key] = unnamed
+    if it and IT_PAGE in texts:
+        page = texts[IT_PAGE]
+        unnamed = [t["id"] for t in vault_tasks(vault) if not names_word(page, t["id"])]
+        if unnamed:
+            found["tasks_not_on_it_page"] = unnamed
+        if (vault / SYSTEMS_MAP).is_file():
+            digest = MAP_DIGEST_RE.search(read_text(vault / SYSTEMS_MAP))
+            if not digest or digest.group(1) not in table_digests(page):
+                found["map_behind_data_flows"] = [SYSTEMS_MAP]
+    if it:
         readme = vault / "resources" / "scripts" / "README.md"
         if readme.is_file():
             named = read_text(readme)

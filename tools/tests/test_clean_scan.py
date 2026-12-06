@@ -47,6 +47,7 @@ TODAY = date(2026, 9, 22)
 LEAD_LIFECYCLE = ("# Vault\n\n## Deal lifecycle\n\n| Stage | PARA home |\n|---|---|\n"
                   "| Lead | `areas/business/leads.md` (row) |\n| Qualified | resources/ideas/ |\n")
 SCRIPT = SCRIPTS / "clean_scan.py"
+SYSTEMS_MAP = ROOT / "addons" / "it" / "pipeline" / "systems-map.py"
 SHARED_SCRIPT = SCRIPTS.parents[1] / "para-shared" / "scripts" / "paraos_vault.py"
 
 
@@ -1272,6 +1273,17 @@ class ModulePages(VaultCase):
         self.page("areas/it/brief.md", "`/weekly-report`, and the figures come from /invoices.")
         self.assertEqual(self.findings(), {})
 
+    def test_with_both_modules_a_skill_is_named_in_the_register_alone(self):
+        self.declare("it, processes")
+        self.skill("weekly-report", "2026-12-05")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        self.page("resources/processes/register.md", line="_Last checked: 2026-12-06._")
+        self.assertEqual(self.findings(), {"skills_not_in_register": ["weekly-report"]})
+        self.page("resources/processes/register.md", "| Reporting | `/weekly-report` |",
+                  line="_Last checked: 2026-12-06._")
+        self.assertEqual(self.findings(), {})
+
     def test_a_skill_a_declared_add_on_ships_is_not_the_vaults_own(self):
         clone = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, clone, ignore_errors=True)
@@ -1321,7 +1333,7 @@ class ModulePages(VaultCase):
         stamp = time.mktime(date(2026, 11, 20).timetuple())
         os.utime(mcp, (stamp, stamp))
         self.page("areas/it/brief.md", "`/weekly-report`")
-        self.page("areas/it/connections.md")
+        self.page("areas/it/connections.md", "## crm")
         self.assertEqual(self.findings(), {"changed_after_dated_line": [{
             "page": "areas/it/brief.md", "dated": "2026-12-01",
             "changed": [{"path": ".claude/skills/weekly-report", "changed": "2026-12-05"}]}]})
@@ -1351,14 +1363,77 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings()["changed_after_dated_line"][0]["changed"],
                          [{"path": ".claude/skills/weekly-report", "changed": "2026-12-05"}])
 
-    def test_a_server_counts_as_named_only_under_connections_and_whole(self):
-        self.declare("it", "## Connections (one line each)\n\n- **crm-eu** (server): reads.\n\n"
-                           "## Do not add\n\n- Nothing from books.\n")
+    def test_a_server_counts_as_named_on_the_connections_page_and_whole(self):
+        self.declare("it", "## Connections\n\n- **books** (server): drafts invoices.\n")
         write(self.root, ".mcp.json", json.dumps({"mcpServers": {"crm": {}, "crm-eu": {},
                                                                  "books": {}}}))
         self.page("areas/it/brief.md", line="_Last checked: 2099-01-01._")
+        self.page("areas/it/connections.md", "## `crm-eu`\n\n- **May change:** No.",
+                  line="_Last checked: 2099-01-01._")
+        self.assertEqual(self.findings(), {"servers_not_on_connections_page": ["crm", "books"]})
+
+    def test_a_connector_the_source_tables_read_is_on_the_connections_page(self):
+        self.declare("it", "## Triage sources\n\n| Source | Type | Endpoint |\n|---|---|---|\n"
+                           "| mail | connector: claude.ai Gmail 🔁 every day | me@example.com |\n"
+                           "| team | connector: `google-workspace` 📤 sent | x@example.com |\n"
+                           "| calls | connector: notetaker recording | calls |\n"
+                           "| notes | sync-script | `resources/scripts/notes.py` |\n\n"
+                           "## Agenda sources\n\n| Source | Type | Endpoint |\n|---|---|---|\n"
+                           "| cal | connector: google-calendar (claude.ai) | me@example.com |\n"
+                           "| team-cal | connector: google-workspace-team | x@example.com |\n")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md",
+                  "## Gmail\n\n## google-workspace-team\n\n## Google Calendar")
+        self.assertEqual(self.findings(), {"connectors_not_on_connections_page":
+                                           ["google-workspace", "notetaker"]})
+
+    def test_a_connection_that_may_change_something_is_named_under_connections(self):
+        self.declare("it", "## Connections\n\n- **Gmail** (connector): drafts only.\n"
+                           "- **`google-workspace`** (server): drafts only.\n"
+                           "- **crm-eu** (server): contacts.\n\n"
+                           "Everything else is read only.\n\n## Do not add\n\n- crm\n")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md",
+                  "## Gmail\n\n- **May change:** Drafts, never sends.\n\n"
+                  "## Google Workspace\n\n- **May change:** Drafts in one mailbox.\n\n"
+                  "## crm\n\n- **May change:** Contacts, on the owner's yes.\n\n"
+                  "## Calendar\n\n- **May change:** No.\n\n"
+                  "## Files\n\n- **May change:** no, read only\n\n"
+                  "## Drive\n\n- **May change:** None.\n\n"
+                  "## Browser\n\n- **Reaches:** web pages")
+        self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm"]})
+
+    def test_a_scheduled_task_for_this_vault_is_on_the_it_page(self):
+        self.declare("it")
+        write(self.home, "tasks.json", json.dumps([
+            {"id": "mail-check", "title": "Mail check", "vaults": "*"},
+            {"id": "full-run", "title": "Morning run", "vaults": [self.root.name]},
+            {"id": "elsewhere", "title": "Another vault", "vaults": ["other"]},
+            {"id": "weekly", "title": "Weekly review", "vaults": [self.root.name]}]))
+        self.page("areas/it/brief.md", "| Mail check (`mail-check`) | daily |\n\n"
+                                       "| Weekly review | Mondays |\n\nThe weekly-report skill.")
+        self.page("areas/it/connections.md")
+        self.assertEqual(self.findings(), {"tasks_not_on_it_page": ["full-run", "weekly"]})
+
+    def test_the_map_is_drawn_from_the_data_flows_as_they_stand(self):
+        self.declare("it")
+        table = ("### Every data flow\n\n| From | To | What travels | How | Source |\n"
+                 "|---|---|---|---|---|\n| Shop | Books | Orders | Automatic: nightly | told |\n")
+        self.page("areas/it/brief.md", table, line="_Last checked: 2099-01-01._")
         self.page("areas/it/connections.md", line="_Last checked: 2099-01-01._")
-        self.assertEqual(self.findings(), {"servers_not_in_connections": ["crm", "books"]})
+        self.assertEqual(self.findings(), {})
+        draw = subprocess.run([sys.executable, str(SYSTEMS_MAP), str(self.root), "--write"],
+                              capture_output=True, text=True)
+        self.assertEqual(draw.returncode, 0, draw.stdout + draw.stderr)
+        self.assertEqual(self.findings(), {})
+        self.page("areas/it/brief.md", table.replace("| told |", "| the invoice |"),
+                  line="_Last checked: 2099-01-01._")
+        self.assertEqual(self.findings(), {})
+        self.page("areas/it/brief.md", table.replace("Orders", "Orders and refunds"),
+                  line="_Last checked: 2099-01-01._")
+        self.assertEqual(self.findings(), {"map_behind_data_flows": ["areas/it/systems-map.svg"]})
+        write(self.root, "areas/it/systems-map.svg", "<svg/>\n")
+        self.assertEqual(self.findings(), {"map_behind_data_flows": ["areas/it/systems-map.svg"]})
 
     def test_a_script_the_scripts_readme_does_not_name(self):
         self.declare("it")
