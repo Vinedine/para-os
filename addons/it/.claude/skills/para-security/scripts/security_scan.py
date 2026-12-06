@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""The arithmetic of /para-security: reads the security profile a vault keeps beside its IT
+page and counts it. Standard library only.
+
+    python3 security_scan.py scan   --vault <root> [--today YYYY-MM-DD]
+    python3 security_scan.py create --vault <root> [--today YYYY-MM-DD]
+
+The profile is a Current Profile in the sense of the NIST Cybersecurity Framework (CSF) 2.0:
+one row per outcome (Subcategory) of the CSF Core, with how far the business achieves it. The
+Core ships beside this script as `csf_core.json`, its outcome text as NIST publishes it.
+
+`create` writes `areas/it/security.md` in the shape the module's `security-profile.md` rule
+gives, every outcome at "not known" and in the target, and never over a page that exists
+(exit 4). `scan` prints one JSON document and writes nothing.
+
+A row is `| **<ID>** <outcome> | <status> | <evidence> | <target> |`:
+
+  status   met, partly, not met or not known. What nobody has seen is "not known".
+  target   `yes`, or `no: <reason>` for an outcome the business does not aim for. An outcome
+           out of the target is left out of every count.
+
+What the scan counts, per Function and in total:
+
+  evidenced          met, plus half of each partly, over the outcomes in the target.
+  if_not_known_met   the same with every "not known" counted as met: the ceiling the unseen
+                     can reach.
+
+NIST publishes no scoring method for the CSF, so both figures are this kit's count over
+NIST's outcomes, and the page says so.
+
+`problems` names each row the count could not trust: an outcome of the Core the page lacks, an
+ID the Core does not have, an ID twice, an outcome reworded, a status outside the four, a
+judged status with no evidence, a target of "no" with no reason, a row with the wrong number
+of cells. `history.row` is the line for the page's History table; `replaces_last` says the
+table's last row is of the same day and is replaced, not followed.
+
+Exit 0 with the document, 2 on a bad call or a folder that is no vault, 3 where `create`
+finds no `areas/it/`, 4 where the page exists.
+"""
+import argparse
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+PAGE = "areas/it/security.md"
+CORE_FILE = Path(__file__).resolve().parent / "csf_core.json"
+STATUSES = ("met", "partly", "not met", "not known")
+ROW = re.compile(r"^\|\s*\*\*([A-Z]{2}\.[A-Z]{2}-\d{2})\*\*")
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
+DATED_LINE = re.compile(r"^_Last checked: (\d{4}-\d{2}-\d{2})\._\s*$", re.M)
+HISTORY_ROW = re.compile(r"^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d+)%")
+HISTORY_HEAD = ("| Date | Evidenced | If not known proves met | Met | Partly | Not met | "
+                "Not known | Out of target |")
+
+
+def load_core():
+    return json.loads(CORE_FILE.read_text(encoding="utf-8"))
+
+
+def outcomes(core):
+    """(function id, outcome id, outcome text) for every Subcategory, in the Core's order."""
+    return [(f["id"], s["id"], s["outcome"])
+            for f in core["functions"] for c in f["categories"] for s in c["subcategories"]]
+
+
+def number(x):
+    """A count that may end in a half, without a trailing `.0`."""
+    return str(int(x)) if float(x).is_integer() else f"{x:.1f}"
+
+
+def percent(part, whole):
+    return round(100 * part / whole) if whole else None
+
+
+def squash(text):
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def page_text(core, today):
+    """The page `create` writes: every outcome of the Core, not known and in the target."""
+    out = [
+        "# Security profile",
+        "",
+        f"_Last checked: {today}._",
+        "",
+        f"How {{{{the business}}}} measures against the {core['standard']}, outcome by outcome: "
+        "a self-assessment from the [IT page](brief.md) and what its people told and showed, "
+        "not an audit and not a certification. What it calls for: [actions.md](actions.md).",
+        "",
+        "## Scope",
+        "",
+        "- not known",
+        "",
+        "## Score",
+        "",
+        "| Function | In target | Evidenced | If not known proves met |",
+        "|---|---|---|---|",
+        "",
+        "### History",
+        "",
+        HISTORY_HEAD,
+        "|---|---|---|---|---|---|---|---|",
+        "",
+        "## Current profile",
+    ]
+    for f in core["functions"]:
+        out += ["", f"### {f['name']} ({f['id']})", "", f"_{f['outcome']}._"]
+        for c in f["categories"]:
+            out += ["", f"#### {c['name']} ({c['id']})", "", f"_{c['outcome']}._", "",
+                    "| Outcome | Status | Evidence | Target |", "|---|---|---|---|"]
+            out += [f"| **{s['id']}** {s['outcome']} | not known | | yes |"
+                    for s in c["subcategories"]]
+    return "\n".join(out) + "\n"
+
+
+def read_rows(text):
+    """Each profile row as a dict, and the rows that are not four cells wide."""
+    rows, malformed = [], []
+    for n, line in enumerate(text.split("\n"), 1):
+        m = ROW.match(line)
+        if not m:
+            continue
+        cells = [c.strip() for c in CELL_SPLIT.split(line.strip())[1:-1]]
+        if len(cells) != 4:
+            malformed.append({"kind": "malformed_row", "id": m.group(1), "line": n})
+            continue
+        outcome = squash(cells[0][len(m.group(1)) + 4:])
+        target, _, reason = cells[3].partition(":")
+        rows.append({"id": m.group(1), "line": n, "outcome": outcome,
+                     "status": squash(cells[1]).lower(), "evidence": cells[2],
+                     "target": target.strip().lower(), "reason": reason.strip()})
+    return rows, malformed
+
+
+def tally(rows):
+    """The counts of one group of trusted rows."""
+    by = {s: [r["id"] for r in rows if r["target"] == "yes" and r["status"] == s]
+          for s in STATUSES}
+    out_of_target = [r["id"] for r in rows if r["target"] == "no"]
+    in_target = sum(len(v) for v in by.values())
+    evidenced = len(by["met"]) + 0.5 * len(by["partly"])
+    ceiling = evidenced + len(by["not known"])
+    return {
+        "in_target": in_target,
+        "met": len(by["met"]),
+        "partly": by["partly"],
+        "not_met": by["not met"],
+        "not_known": by["not known"],
+        "out_of_target": out_of_target,
+        "evidenced": number(evidenced),
+        "evidenced_pct": percent(evidenced, in_target),
+        "if_not_known_met": number(ceiling),
+        "if_not_known_met_pct": percent(ceiling, in_target),
+    }
+
+
+def history(text, total, today):
+    """The row this run adds to the History table, and how it compares with the last one."""
+    start = text.find("### History")
+    block = text[start:text.find("\n## ", start)] if start >= 0 else ""
+    previous = None
+    for line in block.split("\n"):
+        m = HISTORY_ROW.match(line)
+        if m:
+            previous = {"date": m.group(1), "evidenced_pct": int(m.group(2))}
+    pct = total["evidenced_pct"]
+    row = (f"| {today} | {'-' if pct is None else f'{pct}%'} ({total['evidenced']} of "
+           f"{total['in_target']}) | "
+           f"{'-' if total['if_not_known_met_pct'] is None else str(total['if_not_known_met_pct']) + '%'} | "
+           f"{total['met']} | {len(total['partly'])} | {len(total['not_met'])} | "
+           f"{len(total['not_known'])} | {len(total['out_of_target'])} |")
+    same_day = bool(previous) and previous["date"] == today
+    change = None
+    if previous and not same_day and pct is not None:
+        change = pct - previous["evidenced_pct"]
+    return {"row": row, "previous": None if same_day else previous,
+            "replaces_last": same_day, "change_points": change}
+
+
+def scan(vault, today):
+    core = load_core()
+    page = vault / PAGE
+    doc = {"vault": str(vault), "page": PAGE, "standard": core["standard"],
+           "source": core["source"], "exists": page.is_file(), "today": today}
+    if not doc["exists"]:
+        return doc
+    text = page.read_text(encoding="utf-8")
+    m = DATED_LINE.search(text)
+    doc["last_checked"] = m.group(1) if m else None
+    doc["days_since"] = ((date.fromisoformat(today) - date.fromisoformat(m.group(1))).days
+                         if m else None)
+
+    rows, problems = read_rows(text)
+    known = {oid: (fid, outcome) for fid, oid, outcome in outcomes(core)}
+    seen, trusted = set(), []
+    for r in rows:
+        flag = lambda kind: problems.append({"kind": kind, "id": r["id"], "line": r["line"]})
+        if r["id"] not in known:
+            flag("unknown_id")
+            continue
+        if r["id"] in seen:
+            flag("duplicate_id")
+            continue
+        seen.add(r["id"])
+        if r["outcome"] != known[r["id"]][1]:
+            flag("outcome_reworded")
+        if r["target"] not in ("yes", "no"):
+            flag("bad_target")
+            continue
+        if r["target"] == "no":
+            if not r["reason"]:
+                flag("target_no_without_reason")
+            trusted.append(r)
+            continue
+        if r["status"] not in STATUSES:
+            flag("bad_status")
+            continue
+        if r["status"] != "not known" and not r["evidence"]:
+            flag("no_evidence")
+        trusted.append(r)
+    problems += [{"kind": "missing_outcome", "id": oid, "line": None}
+                 for oid in known if oid not in seen]
+    doc["problems"] = sorted(problems, key=lambda p: (p["line"] is None, p["line"] or 0, p["id"]))
+
+    doc["functions"] = []
+    for f in core["functions"]:
+        mine = [r for r in trusted if known[r["id"]][0] == f["id"]]
+        doc["functions"].append({"id": f["id"], "name": f["name"], **tally(mine)})
+    doc["total"] = tally(trusted)
+    doc["history"] = history(text, doc["total"], today)
+    return doc
+
+
+def create(vault, today):
+    if not (vault / "areas" / "it").is_dir():
+        print("no areas/it/ in this vault: the it module's pages come first", file=sys.stderr)
+        return 3
+    page = vault / PAGE
+    if page.exists():
+        print(f"{PAGE} exists: nothing written", file=sys.stderr)
+        return 4
+    page.write_text(page_text(load_core(), today), encoding="utf-8", newline="\n")
+    print(json.dumps({"created": PAGE, "outcomes": len(outcomes(load_core()))}))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Count a vault's security profile.")
+    ap.add_argument("command", choices=("scan", "create"))
+    ap.add_argument("--vault", required=True)
+    ap.add_argument("--today")
+    args = ap.parse_args(argv)
+    vault = Path(args.vault).expanduser()
+    if not (vault / "CLAUDE.md").is_file():
+        print(f"{vault} holds no CLAUDE.md: not a vault root", file=sys.stderr)
+        return 2
+    try:
+        today = date.fromisoformat(args.today).isoformat() if args.today else date.today().isoformat()
+    except ValueError:
+        print(f"--today {args.today}: not a date as YYYY-MM-DD", file=sys.stderr)
+        return 2
+    if args.command == "create":
+        return create(vault, today)
+    print(json.dumps(scan(vault, today), indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
