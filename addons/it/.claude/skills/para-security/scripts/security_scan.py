@@ -41,20 +41,23 @@ counts once); and an outcome reworded or a target of "no" with no reason, which 
 `change_points` the change against it. `replaces_last` says that row is of the same day and
 is replaced, not followed.
 
-`judge` writes the rows a JSON file names and no other line of the page:
+`judge` writes the rows a JSON file names and no other line of the page, each line keeping
+the ending it had:
 
     {"GV.OC-01": {"status": "partly", "evidence": "what shows it, and where", "target": "yes"}}
 
 A key left out keeps the row's cell, and the outcome text is written from the Core. One row
 that the scan would then name as a problem refuses the whole file, each reason on stderr: an ID
 the Core lacks or the page does not hold once, a status outside the four, a judged status with
-no evidence, evidence on more than one line, a target that is neither `yes` nor `no: <reason>`.
-A `|` in the evidence is escaped. It prints `{"judged": <rows written>}`.
+no evidence (neither asked of a row out of the target, as the scan counts neither), evidence on
+more than one line, a target that is neither `yes` nor `no: <reason>`. A `|` in the evidence
+or the reason is escaped. It prints `{"judged": <rows written>}`.
 
 `count` scans and, where `problems` is empty, writes what the scan counted: the rows of the
 Score table, `history.row` after the History table's last row or in its place, and today's
-date on the dated line. It prints the scan either way, and writes nothing where a problem is
-left or one of the two tables is not on the page.
+date on the dated line. A table is found by the cells of its header, however they are spaced.
+It prints the scan either way, and writes nothing where a problem is left or one of the two
+tables is not on the page.
 
 Exit 0 with the document, 2 on a bad call or a folder that is no vault, 3 where `create`
 finds no `areas/it/` or `judge` and `count` no page, 4 where `create` finds the page, 5 where
@@ -78,7 +81,7 @@ HISTORY_HEAD = ("| Date | Evidenced | If not known proves met | Met | Partly | N
                 "Not known | Out of target |")
 SCORE_HEAD = "| Function | In target | Evidenced | If not known proves met |"
 RULE = re.compile(r"^\|[-:| ]+\|\s*$")
-TARGET = re.compile(r"^(?:yes|no:\s*\S.*)$", re.I)
+TARGET = re.compile(r"^(?:yes|no:[ \t]*\S[^\r\n]*)$", re.I)
 
 
 def load_core():
@@ -107,6 +110,20 @@ def squash(text):
 def put(page, text):
     with open(page, "w", encoding="utf-8", newline="\n") as f:    # Path.write_text has no
         f.write(text)                                              # newline before 3.10
+
+
+def take(page):
+    """The page's lines as they stand, a CRLF line keeping its carriage return."""
+    with open(page, encoding="utf-8", newline="") as f:
+        return f.read().split("\n")
+
+
+def cr(line):
+    return "\r" if line.endswith("\r") else ""
+
+
+def cells(line):
+    return [c.strip() for c in CELL_SPLIT.split(line.strip())[1:-1]]
 
 
 def page_text(core, today):
@@ -153,14 +170,14 @@ def read_rows(text):
         m = ROW.match(line)
         if not m:
             continue
-        cells = [c.strip() for c in CELL_SPLIT.split(line.strip())[1:-1]]
-        if len(cells) != 4:
+        row = cells(line)
+        if len(row) != 4:
             malformed.append({"kind": "malformed_row", "id": m.group(1), "line": n})
             continue
-        outcome = squash(cells[0][len(m.group(1)) + 4:])
-        target, _, reason = cells[3].partition(":")
+        outcome = squash(row[0][len(m.group(1)) + 4:])
+        target, _, reason = row[3].partition(":")
         rows.append({"id": m.group(1), "line": n, "outcome": outcome,
-                     "status": squash(cells[1]).lower(), "evidence": cells[2],
+                     "status": squash(row[1]).lower(), "evidence": row[2],
                      "target": target.strip().lower(), "reason": reason.strip()})
     return rows, malformed
 
@@ -274,14 +291,14 @@ def create(vault, today):
 def judge(vault, rows_file):
     page = vault / PAGE
     try:
-        wanted = json.loads(Path(rows_file).read_text(encoding="utf-8"))
+        wanted = json.loads(Path(rows_file).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
         print(f"--rows {rows_file}: {e}", file=sys.stderr)
         return 2
     if not isinstance(wanted, dict) or not all(isinstance(v, dict) for v in wanted.values()):
         print(f"--rows {rows_file}: not an object of rows keyed by outcome ID", file=sys.stderr)
         return 2
-    lines = page.read_text(encoding="utf-8").split("\n")
+    lines = take(page)
     known = {oid: outcome for _, oid, outcome in outcomes(load_core())}
     at = {}
     for n, line in enumerate(lines):
@@ -297,10 +314,10 @@ def judge(vault, rows_file):
             refused.append(f"{oid}: on the page {len(at.get(oid, []))} times, not once")
             continue
         n = at[oid][0]
-        cells = [c.strip() for c in CELL_SPLIT.split(lines[n].strip())[1:-1]]
-        old = dict(zip(("status", "evidence", "target"), cells[1:])) if len(cells) == 4 else {}
-        row = {k: new.get(k, old.get(k)) for k in ("status", "evidence", "target")}
-        if None in row.values():
+        old = cells(lines[n])
+        row = dict(zip(("status", "evidence", "target"), old[1:])) if len(old) == 4 else {}
+        row.update({k: new[k] for k in ("status", "evidence", "target") if k in new})
+        if len(row) < 3:
             refused.append(f"{oid}: its row is not four cells wide, so give all three cells")
             continue
         if not all(isinstance(v, str) for v in row.values()):
@@ -308,16 +325,18 @@ def judge(vault, rows_file):
             continue
         row = {k: v.strip() for k, v in row.items()}
         status = squash(row["status"]).lower()
-        if status not in STATUSES:
-            refused.append(f"{oid}: status {row['status']!r} is not one of {', '.join(STATUSES)}")
-        elif status != "not known" and not row["evidence"]:
-            refused.append(f"{oid}: {status} with no evidence")
-        if "\n" in row["evidence"]:
-            refused.append(f"{oid}: evidence on more than one line")
         if not TARGET.match(row["target"]):
             refused.append(f"{oid}: target {row['target']!r} is neither yes nor no: <reason>")
-        evidence = CELL_SPLIT.sub(r"\\|", row["evidence"])
-        lines[n] = f"| **{oid}** {known[oid]} | {status} | {evidence} | {row['target']} |"
+        if row["target"].lower() == "yes" or not TARGET.match(row["target"]):
+            if status not in STATUSES:
+                refused.append(f"{oid}: status {row['status']!r} is not one of {', '.join(STATUSES)}")
+            elif status != "not known" and not row["evidence"]:
+                refused.append(f"{oid}: {status} with no evidence")
+        if re.search(r"[\r\n]", row["evidence"]):
+            refused.append(f"{oid}: evidence on more than one line")
+        evidence, target = (CELL_SPLIT.sub(r"\\|", row[k]) for k in ("evidence", "target"))
+        lines[n] = (f"| **{oid}** {known[oid]} | {status} |{evidence and ' ' + evidence} | {target} |"
+                    + cr(lines[n]))
     if refused:
         print("\n".join(refused), file=sys.stderr)
         return 5
@@ -328,9 +347,9 @@ def judge(vault, rows_file):
 
 def table_rows(lines, head):
     """(first, past the last) line of the rows under a table's header and rule, or None."""
-    if head not in lines:
+    first = next((n for n, line in enumerate(lines, 1) if cells(line) == cells(head)), None)
+    if first is None:
         return None
-    first = lines.index(head) + 1
     if first < len(lines) and RULE.match(lines[first]):
         first += 1
     last = first
@@ -350,7 +369,7 @@ def score_rows(doc):
 
 def count(vault, today):
     doc = scan(vault, today)
-    lines = (vault / PAGE).read_text(encoding="utf-8").split("\n")
+    lines = take(vault / PAGE)
     refused = "rows to settle first, as problems names them" if doc["problems"] else None
     for name, head in (("History", HISTORY_HEAD), ("Score", SCORE_HEAD)):    # the lower one first
         span = table_rows(lines, head)
@@ -358,18 +377,19 @@ def count(vault, today):
             refused = refused or f"the {name} table is not on the page"
             continue
         first, last = span
+        end = cr(lines[first - 1])
         if name == "Score":
-            lines[first:last] = score_rows(doc)
+            lines[first:last] = [row + end for row in score_rows(doc)]
         else:
             keep = last - 1 if doc["history"]["replaces_last"] and last > first else last
-            lines[keep:last] = [doc["history"]["row"]]
+            lines[keep:last] = [doc["history"]["row"] + end]
     print(json.dumps(doc, indent=1))
     if refused:
         print(f"{PAGE}: {refused}, nothing written", file=sys.stderr)
         return 5
     dated = next((n for n, line in enumerate(lines) if DATED_LINE.match(line)), None)
     if dated is not None:
-        lines[dated] = f"_Last checked: {today}._"
+        lines[dated] = f"_Last checked: {today}._{cr(lines[dated])}"
     put(vault / PAGE, "\n".join(lines))
     return 0
 
