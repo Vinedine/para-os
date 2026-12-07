@@ -18,6 +18,7 @@ here is what this skill alone decides: file scope, contact-citation counting, wh
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -1273,15 +1274,64 @@ class ModulePages(VaultCase):
         self.page("areas/it/brief.md", "`/weekly-report`, and the figures come from /invoices.")
         self.assertEqual(self.findings(), {})
 
-    def test_with_both_modules_a_skill_is_named_in_the_register_alone(self):
+    def test_with_both_modules_a_skill_is_named_on_its_row_or_on_the_it_page(self):
         self.declare("it, processes")
-        self.skill("weekly-report", "2026-12-05")
+        for name in ("weekly-report", "intake"):
+            self.skill(name, "2026-11-01")
         self.page("areas/it/brief.md")
         self.page("areas/it/connections.md")
         self.page("resources/processes/register.md", line="_Last checked: 2026-12-06._")
-        self.assertEqual(self.findings(), {"skills_not_in_register": ["weekly-report"]})
+        self.assertEqual(self.findings(), {"skills_not_on_it_page": ["intake", "weekly-report"]})
         self.page("resources/processes/register.md", "| Reporting | `/weekly-report` |",
                   line="_Last checked: 2026-12-06._")
+        self.assertEqual(self.findings(), {"skills_not_on_it_page": ["intake"]})
+        self.page("areas/it/brief.md", "`/intake` runs every morning.")
+        self.assertEqual(self.findings(), {})
+
+    def test_a_changed_skill_leaves_behind_the_page_that_names_it(self):
+        self.declare("it, processes")
+        for name in ("weekly-report", "intake"):
+            self.skill(name, "2026-12-05")
+        self.page("areas/it/brief.md", "`/intake` runs every morning.")
+        self.page("areas/it/connections.md")
+        self.page("resources/processes/register.md", "| Reporting | `/weekly-report` |")
+        self.assertEqual(
+            [(f["page"], [c["path"] for c in f["changed"]])
+             for f in self.findings()["changed_after_dated_line"]],
+            [("resources/processes/register.md", [".claude/skills/weekly-report"]),
+             ("areas/it/brief.md", [".claude/skills/intake"])])
+
+    def test_a_process_page_with_no_bpmn_file_beside_it(self):
+        self.declare("processes")
+        self.page("resources/processes/register.md")
+        self.page("resources/processes/register-board.md")
+        self.page("resources/processes/order.md")
+        self.assertEqual(self.findings(),
+                         {"pages_without_flow": ["resources/processes/order.md"]})
+        write(self.root, "resources/processes/order.bpmn", "<definitions/>\n")
+        self.assertEqual(self.findings(),
+                         {"flows_behind_bpmn": ["resources/processes/order-flow.svg"]})
+
+    def test_with_processes_alone_no_skill_is_asked_for_a_row(self):
+        self.declare("processes")
+        self.skill("intake", "2026-11-01")
+        self.page("resources/processes/register.md")
+        self.assertEqual(self.findings(), {})
+
+    def test_a_flow_drawn_from_an_older_file_or_not_drawn(self):
+        self.declare("processes")
+        self.page("resources/processes/register.md")
+        flow = "<definitions>\r\n<process id=\"p\"/>\r\n</definitions>\r\n"
+        with open(self.root / "resources/processes/order.bpmn", "w", encoding="utf-8",
+                  newline="") as f:
+            f.write("\ufeff" + flow)
+        behind = {"flows_behind_bpmn": ["resources/processes/order-flow.svg"]}
+        self.assertEqual(self.findings(), behind)
+        write(self.root, "resources/processes/order-flow.svg", "<svg/>\n")
+        self.assertEqual(self.findings(), behind)
+        digest = hashlib.sha256(flow.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+        write(self.root, "resources/processes/order-flow.svg",
+              f"<svg><!-- para-os bpmn: sha256:{digest} --></svg>\n")
         self.assertEqual(self.findings(), {})
 
     def test_a_skill_a_declared_add_on_ships_is_not_the_vaults_own(self):
@@ -1303,19 +1353,22 @@ class ModulePages(VaultCase):
                                                                      "weekly-report"]})
 
     def test_a_register_beside_the_register_counts_as_part_of_it(self):
-        self.declare("processes")
+        self.declare("it, processes")
         for name in ("weekly-report", "invoices"):
             self.skill(name, "2026-11-01")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
         self.page("resources/processes/register.md", "| Reporting | `/weekly-report` |")
-        self.assertEqual(self.findings(), {"skills_not_in_register": ["invoices"]})
+        self.assertEqual(self.findings(), {"skills_not_on_it_page": ["invoices"]})
         self.page("resources/processes/register-board.md", "| Invoices | `/invoices` |")
         got = self.run_scan("1")["phase1"]["module_pages"]
         self.assertEqual(got["findings"], {})
-        self.assertEqual(got["pages"], ["resources/processes/register-board.md",
+        self.assertEqual(got["pages"], ["areas/it/brief.md", "areas/it/connections.md",
+                                        "resources/processes/register-board.md",
                                         "resources/processes/register.md"])
         (self.root / "resources/processes/register.md").unlink()
         self.assertEqual(self.findings(), {"missing": ["resources/processes/register.md"],
-                                           "skills_not_in_register": ["weekly-report"]})
+                                           "skills_not_on_it_page": ["weekly-report"]})
 
     def test_a_dated_line_holds_its_date_and_nothing_else_in_any_language(self):
         self.declare("it")

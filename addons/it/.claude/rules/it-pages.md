@@ -31,6 +31,6 @@ What a change writes, each new fact with who said it and when:
 - each row of the security profile, `areas/it/security.md`, whose evidence it changes, where the vault keeps one;
 - every other page that states the old fact.
 
-An own skill is named on its row in the process register where the vault declares the processes module, and on the IT page only where it makes something travel or runs by itself; without that module, the IT page names every own skill.
+The IT page names every own skill that no row of the process register names, where the vault declares the processes module.
 
 Changed data flows are drawn again with `resources/scripts/systems-map.py --write`, where the vault has the script. Then the dated line under the title of each page touched (`_Last checked: YYYY-MM-DD._`) holds today's date in place of the old one, and nothing else: what was checked is never listed there.
