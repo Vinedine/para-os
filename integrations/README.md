@@ -22,7 +22,7 @@ The state root is `PARAOS_HOME` (default `~/.paraos`); no script hardcodes a hom
 
 | Integration | Version | Pulls in | Stack | Platform |
 |---|---|---|---|---|
-| [`granola/`](granola/) | 2026.11.01 | Granola meeting notes + transcripts into `triage/` | Node 18+ | Windows, macOS |
+| [`granola/`](granola/) | 2026.12.01 | Granola meeting notes + transcripts into `triage/` | Node 18+ | Windows, macOS |
 | [`outlook/`](outlook/) | 2026.11.02 | Outlook / Hotmail / Microsoft 365 mail as candidates for a skill to judge, plus ad-hoc mailbox search | Python 3.9+, `requests` | any |
 | [`plaud/`](plaud/) | 2026.12.01 | Plaud recorder summaries + transcripts into `triage/` | Python 3.9+ | any |
 | [`pocket/`](pocket/) | 2026.12.01 | Pocket recorder summaries + transcripts into `triage/` | Python 3.9+ | any |
