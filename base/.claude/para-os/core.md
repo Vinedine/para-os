@@ -1,6 +1,6 @@
 # para-os core
 
-<!-- para-os-template: 2026.11.02 -->
+<!-- para-os-template: 2026.12.01 -->
 The fixed para-os rules, the same in every vault. `/para-upgrade` replaces this file whole: never edit it. The vault's own `CLAUDE.md` holds only what is true of that vault, and **wins wherever it differs from this file or an add-on's**, except over what the kit sets up, which changes only in the kit: the shape of its opening lines (title, `**Type:**`, `**Flavor:**`, `**Modules:**`), the roster's card links, and the kit's hooks and scripts.
 
 **A rule is written once.** The vault's `CLAUDE.md` repeats nothing from this file, a rule file or a skill.

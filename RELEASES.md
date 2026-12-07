@@ -8,6 +8,82 @@ The step-by-step instructions `/para-upgrade` follows live in [CHANGELOG.md](CHA
 
 ---
 
+## 2026.12.01
+
+### Highlights
+
+- **Two modules keep a business's systems and processes written down.** The it module adds an IT page laid out as the NIST Cybersecurity Framework 2.0 asks a business to know itself, with the ISO/IEC 27001 controls a security check asks about: every system, how it is protected and until when its vendor supports it, the laptops and phones the work runs on, where each password and recovery code is kept (never the value), what it costs where the vault keeps that, every data flow between them, drawn as a map, and what runs by itself. Beside it come a connections page for what Claude can reach, with one line in the vault's instructions for each connection that may change something (everything else is read only), and a one-page set of security rules saying who to call and what to do first when something goes wrong. The processes module adds a register of the key processes, the work the business does for someone, each walked through with the person who does it and given a page holding what ISO 9001 asks of it, its measures and risks included, and its flow in BPMN 2.0, which a script lays out and draws from the file, so a BPMN editor and the page always show the same thing. Each loads its detail only when a session works on those pages, and the deep clean lists what the pages do not name yet: the vault's own skills, servers, connectors, scheduled tasks and scripts. Add one with `/para-upgrade --add it` or `--add processes`.
+- **A security check for the IT module, against an official standard.** `/para-security` measures what your IT page records against the NIST Cybersecurity Framework 2.0, outcome by outcome, and keeps the result on one page beside it. What nobody has looked at stays "not known" rather than counting as a pass or a fail, a script does the counting so two runs can be compared, the gaps become actions, and it can walk you through closing them one system at a time. It is a self-assessment, not an audit, and never asks for a password. The deep clean tells you when the result is older than your IT page.
+- **Your voice profile is now your own messages, not a list of counted habits.** It holds the few rules you stated yourself, up to a dozen messages you really sent on each channel, and the last drafts you changed before sending, which the agent finds in your sent mail once a mail has gone out. It no longer grows, and you are not asked to approve a line after every mail. A draft saved in the vault is deleted once its mail is out, so nothing piles up.
+- **Closed actions now leave once their value lives elsewhere.** Closing an action writes what it settled into the brief or the file that owns it; the closed line stays until the end of the following month, so a monthly review still sees it, and a deep clean then removes it where the bank, the books, the brief or a successor line holds what it said. A dispute stays until it is final, and archived work keeps its history.
+- **The Command Center has a Vaults tab.** Choose any vault you keep and see what its own dashboard holds: its projects and areas with their actions, who owes you what, its ideas and its triage, each action with its copy icon, so you no longer need to open each vault's dashboard.
+
+### Safer by default
+
+- **An item that tries to instruct the assistant is held on every path.** Triage already held such a document or mail when it went through items one by one, but its table of proposals still offered to file it, sometimes with a payment action. It is now held there too, until you have looked at it.
+- **The activity log masks secrets in what people type.** A web address loses everything after its `?`, and an access key or other token becomes `[redacted: token]`. A password typed as plain words is still recorded, so turning prompt recording off stays the way to keep those out.
+- **One writer at a time.** A scheduled ingest, unattended triage and a triage you run yourself no longer write to your vaults at the same moment: the later one stops and names the run that is writing.
+- **The activity log keeps 30 days, and the module can be taken out.** Each new session deletes the log's days older than the vault's retention, 30 days unless you set another number, so a shared vault no longer keeps forever what its people asked. One command takes the module out of a vault, and its guide says how to delete the log after it.
+- **The deep clean finds passwords and card numbers left in plain text.** It lists each private key, access token, password given a value and payment card number it finds in the vault by file, line and kind, never by the value, and offers to move each to your password manager or remove it. A vault can add patterns of its own, such as a national identity number.
+- **A hook that keeps unattended runs off the files that instruct every session.** A scheduled run can no longer rewrite a vault's instructions, settings or scripts through its file tools; you install it once per machine.
+
+### Also new
+
+- **Meeting notes from Granola show what was on screen.** When a screen was shared, the note gets a Screenshots section: each capture's time, Granola's description of it, and the picture shown from Granola's own link.
+- **Every action on the dashboard and the Command Center has a Copy prompt button.** It copies a ready prompt naming the vault, its folder, the file and the action, to paste into a new Claude Code session, since a published page cannot open one itself.
+- **The Command Center fits one screen.** A menu beside the title switches between Today, with the weeks ahead below it, and Portfolio, each fitted to the window, so the page itself no longer scrolls on a desktop. A narrow screen keeps the scrolling page.
+- **The Command Center's map has depth and light.** Buildings catch the light on their roofs and fall into shade on their far sides, each casts a soft shadow, a vault edited in the last two days has glowing windows, and the roads carry a faint sheen.
+- **Triage asks why when you choose differently.** When you pick another action than the one triage recommended, it asks for the reason at the end, with a few likely answers and a No reason. Putting an item off is not asked about. The reason is kept with the decision, and one that is really a standing rule is offered as an exclusion or a line in your vault's instructions, added only if you agree.
+- **What the kit sets up stays the same in every vault.** A vault's own file still wins on its own content, but its opening lines, its roster's links to each person's card, and the scripts and hooks the kit installs stay as shipped. A vault that needs one of them different asks for a change to the kit, so every vault gets it.
+- **The Command Center counts a roster that names you under another card.** Where a vault's "Who writes this vault" table links your row to a card other than your own, such as a private copy, para-os cannot tell that row is you. The vault's kit signal now counts it as a finding for you to fix, instead of quietly showing the vault as one you have no role in.
+- **The activity module installs itself.** One command adds it to a vault the same way every time, checks that it records, and can tell you where an installed vault has drifted from the kit.
+- **A mail draft can wait in your own mailbox.** Where your computer lets the assistant save drafts, a mail it writes for you lands in your own mailbox's drafts, a reply inside its conversation, and is still shown in the chat with where it went. It never sends, and never saves a draft in someone else's mailbox. Without that permission, drafts stay in the chat as before.
+- **Other assistants find the vault's rules.** A one-line `AGENTS.md` points an assistant that reads that file to `CLAUDE.md`, where the rules stay.
+
+### Fixes
+
+- **A vault with no project left is still a vault.** Git keeps no empty folder, so a fresh copy of a vault whose projects were all archived had no projects folder, and every check refused it. A vault now needs its CLAUDE.md and one of its projects, areas or archive folders, and a missing triage folder reads as empty.
+- **The activity log names the command a PowerShell step ran.** On a Windows PC without Git Bash every command runs in PowerShell, and the log recorded those steps with no command at all, so a failure could be counted but not explained.
+- **Auto-triage shows its real last run.** The health card dated the last unattended triage run only from runs that took something out of triage, so a run that only wrote a proposal looked as if auto-triage had stopped.
+- **Moving a file updates link text that spells its old path.** Where a link's text was the old path or the old file name, a move or rename now rewrites the text along with the link, so it no longer needs fixing by hand.
+- **The vault mirror stops rather than commit caches and logs.** While the mirror's ignore file holds no rules, as a new mirror or a fresh copy of one leaves it, a run stops and says to copy the starting rules there first. Before, it committed every file it copied.
+- **The vault mirror keeps running on a Google shared drive.** Drive marks a hidden system file in every folder, and the mirror stopped on its second run because Windows would not overwrite that file. It now replaces such a file instead.
+- **The triage count matches the folder.** Hidden and system files such as desktop.ini are no longer counted, a vault pulled on another machine shows its count on its card too, and the oldest item's age runs from when it arrived, not from the date the file was last modified.
+- **Pocket and Plaud no longer bring in a recording twice from a second computer.** Each recording is remembered by its own id, without the name of the vault's folder, which can differ from one computer to the next.
+- **A lost deal archived beside the won ones reads as lost.** Where a vault files won and lost deals in the same place, archiving a lost one checked it as won and asked for a won reason.
+- **The upgrade keeps a retired file you rewrote.** When the kit retires a file that your vault has turned into its own content, the upgrade no longer proposes deleting it: it names the file in its report and leaves it in place.
+- **A next step that opens with "None" is no next step.** The pipeline board took a past date from such a step, such as when a lead was closed, as its due date and showed it overdue.
+- **A note filed from triage keeps its own links working.** Triage moved a note without fixing the links inside it, so a note that pointed elsewhere in the vault broke once it sat in another folder. It now files through the same move that fixes both kinds of link.
+- **A machine's own permission settings stay out of the vault.** The vault's ignore list let Claude Code's per-machine settings file through, so a permission allowed on one computer was committed and synced to every other.
+- **A shared vault keeps actions off its contact cards again.** Where a vault lists who writes it and sets nothing for contact cards, cards hold no actions, as intended; the kit's default had been overriding that. A card level written in the table's last column is now read too.
+- **A mailbox is no longer pulled when the vault cannot confirm who pulls it.** Where a triage source names who pulls it but the vault cannot tell who that is (no list of who writes the vault, a name not on it, no record of who you are on this computer, or other wording than "pulled by" and a name), triage and the cross-vault ingest leave it alone and name it in their report. The ingest also refuses a routing reason that names a vault the item is not sent to.
+- **A deep clean counts for everyone who shares the vault.** A deep clean now ends by writing its date inside the vault, so the daily brief on any machine sees it, instead of only on the machine that ran it. A date already recorded on this machine still counts.
+- **A vault's own skills keep their links when a file moves.** Renaming, filing or archiving a file left a link to it from one of the vault's own skills pointing at the old place, and the check after an archive never reported it. The move now repoints those links, and the check reads the vault's own skills too.
+- **Ingest routes mail by a sender's whole address, never by their domain.** A sender who only shared a domain with someone on a vault's board, a common mail provider included, counted as a hint toward that vault. Only an address the vault itself holds counts now.
+- **The activity log records on a Mac and on Windows without Git.** Its hooks now try `py`, then `python3`, in whichever shell Claude Code runs them, so one setup records on every computer the vault's writers use. Before, a Mac recorded nothing, and a Windows computer without Git showed a notice on every step.
+- **Meetings on the Command Center read as meetings again.** A meeting a vault keeps in its own meetings list shows its title without link syntax, a long one cut short with the rest on hover, and an action shown as part of a meeting keeps its copy button.
+- **Mail from your own addresses is no longer routed by a contact card.** A mail sent from one of your mailboxes to another, from a mailbox the ingest does not read this time, or from an address on your own contact card landed in whichever vault held that address on a contact card. Such a mail is now judged on its content like any other.
+- **A one-off meeting already on your calendar is not written as an action.** Preparation for it goes under the action that follows it.
+- **The assistant reads the file that owns a fact before it answers or asserts.** The rule said to name that file, which a session could do without opening it.
+- **A deep clean audit says what it did not check.** An audit does not run the full deep clean's check for files that contradict each other. Its report now says so, where it used to read as a clean bill.
+- **The vault mirror holds only what its history keeps.** A file the mirror's ignore rules keep out, such as the activity log, is no longer copied into the mirror's folder, and the next run removes the copies earlier runs left there; the vault's own files are untouched. A `.gitignore` in the vault's top folder is no longer copied either: in the mirror it overruled those rules.
+- **A meeting prep states its objective plainly.** For a deal or another item on a lifecycle, the prep used to repeat the stage's exit wording followed by an instruction to sharpen it. It now writes what the meeting should achieve.
+
+### What to do
+
+1. Run `/para-upgrade`.
+2. If a vault records its use: logs already written are not rewritten, so search the files in its `resources/logs/sessions` folder for `?ses=` and for access keys, then sign out of any session and replace any key you find there.
+3. If a scheduled task runs triage or ingest on this machine, install the new hook as the autonomy tiers guide describes.
+4. If you added the activity hooks to your own Claude Code settings on your computer, as the old setup advised for a team mixing Macs and Windows, remove them there: the vault's own hooks now record on every computer, and both together record each step twice.
+5. Optional: to have drafts saved in your mailbox, allow your mail connection's draft tool in your computer's Claude Code settings, and keep sending refused.
+6. Run a deep clean once to remove the closed actions already past that window; it asks per file, naming for each item where its value lives.
+7. If your vault has a mirror and a `.gitignore` file in its top folder: before the mirror's next run, add the starting rules' new lines for files that can hold a secret to the mirror's ignore file, with any rule of your own from the vault's `.gitignore`. Until they are there, the mirror stops and names the ones missing.
+8. If you send from more than one vault, say which one keeps your voice profile; the others then point to it.
+9. In a vault with the IT module, run `/para-security` once the IT page is filled in.
+10. In a vault with the IT module, fill in the new Devices table, where each password and recovery code is kept, and the security rules page: only you know your devices and who to call.
+
+Full details: [CHANGELOG.md at this tag](https://github.com/Vinedine/para-os/blob/2026.12.01/CHANGELOG.md).
+
 ## 2026.11.02
 
 ### Highlights

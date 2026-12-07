@@ -14,6 +14,19 @@ Revisions are `YYYY.MM.NN`: the year and month a revision shipped, then its zero
 
 **One legacy label.** The first revision shipped as `2026.08` and was renumbered `2026.08.01`: a vault stamped `2026.08` is already on `2026.08.01`, collects only the entries after it, and is restamped.
 
+## 2026.12.01
+
+- Add `.claude/settings.local.json` under the runtime-state line, and where git already tracks that file, untrack it with `git rm --cached`: `.gitignore` (#1057)
+- In a vault whose `## Triage sources` says who pulls a row other than as `pulled by <name>` with a name its `## Who writes this vault` roster holds, ask the operator who pulls it, then rewrite it in that form, or drop it in a vault with no roster: `CLAUDE.md` (#1054)
+- In a vault that declares the activity module, and before its installer brings the new script, ask how many days of its activity log to keep (30 unless the operator names another number, `0` keeps every day) and write the answer as `retention_days`: `resources/scripts/activity.config.json` (#1041)
+- In a vault that declares the activity module, run `addons/activity/pipeline/activity_install.py --vault <vault> --commit <clone.commit>` from the clone, which brings the module's declarations, files and hooks in line with the kit: `.claude/settings.json` (#1103)
+- Put the one line "This vault's rules are in `CLAUDE.md`. Read it in full before anything else." at the top of the vault root's `AGENTS.md` where it is not there, creating the file where there is none: `AGENTS.md` (#501)
+- In a vault holding a voice profile with counted traits, propose rebuilding each per `para-shared/voice-profile.md` and show it whole before saving: a line quoting the person becomes a rule, a line quoting a draft and what was sent an entry under `## Edits`, its `## Sample` the first examples, more taken from messages filed in the vault as sent, and the counted traits leave; where the operator says another vault keeps their profile, leave here only its `**Accounts:**` line, a `**Voice:**` line with the path to that profile, and this vault's own channels and edits: `.claude/rules/voice-*.md` (#1138)
+- In a vault with the it module, add what the IT page lacks: a Devices table, and a Passwords and recovery codes column in the protection table after Two-step sign-in, one cell per system saying where they are kept and never the value: `areas/it/brief.md` (#1174)
+- In a vault with the it module, add the security rules page from the module's skeleton and fill it in with the operator: `areas/it/security-rules.md` (#1174)
+- In a vault that declares the processes module, copy the flow script with `upgrade_scan.py copy --vault <root> --clone <clone> --commit <clone.commit> addons/processes/pipeline/bpmn-draw.py resources/scripts/bpmn-draw.py`, then draw each process's flow again with `resources/scripts/bpmn-draw.py <process>.bpmn --write`: `resources/processes/*.bpmn` (#1176)
+- In a vault that declares the processes module, propose moving each register row that is the vault's own upkeep (intake, a scheduled run, a recurring check) to the IT page or a checkbox in its area's actions, and name each process left without a page or a flow as one to walk through: `resources/processes/register.md` (#1176)
+
 ## 2026.11.02
 
 - Add the paragraph and the import line `@.claude/para-os/core.md` that open `base/CLAUDE.md.template`, under the vault's description: `CLAUDE.md` (#993)
