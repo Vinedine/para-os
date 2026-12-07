@@ -222,7 +222,7 @@ class CommandLine(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.src = Path(self.tmp.name) / "order-to-invoice.bpmn"
-        self.src.write_text(ORDER, encoding="utf-8", newline="\n")
+        self.put(ORDER)
         self.picture = self.src.with_name("order-to-invoice-flow.svg")
 
     def run_script(self, *args):
@@ -230,6 +230,11 @@ class CommandLine(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = bd.main([str(self.src), *args])
         return code, out.getvalue()
+
+    def put(self, text):
+        # Path.write_text takes no newline before Python 3.10.
+        with open(self.src, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
 
     def read(self, path):
         with open(path, encoding="utf-8", newline="") as f:
@@ -249,7 +254,7 @@ class CommandLine(unittest.TestCase):
         self.assertIn("<bpmndi:BPMNDiagram", laid)
         self.assertNotIn("\r", self.read(self.picture))
         moved = laid.replace('<dc:Bounds x="', '<dc:Bounds x="1', 1)
-        self.src.write_text(moved, encoding="utf-8", newline="")
+        self.put(moved)
         code, out = self.run_script("--write")
         self.assertNotIn("laid out", out)
         self.assertEqual(self.read(self.src), moved)
@@ -257,7 +262,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.read(self.src), laid)
 
     def test_a_byte_order_mark_stays_and_is_no_part_of_the_digest(self):
-        self.src.write_text("\ufeff" + ORDER, encoding="utf-8", newline="\n")
+        self.put("\ufeff" + ORDER)
         self.run_script("--write")
         laid = self.read(self.src)
         self.assertTrue(laid.startswith("\ufeff<?xml"))
@@ -274,8 +279,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.run_script("--check")[0], 1)
         self.run_script("--write")
         self.assertEqual(self.run_script("--check")[0], 0)
-        self.src.write_text(self.read(self.src).replace("Ship it", "Ship it today"),
-                            encoding="utf-8", newline="")
+        self.put(self.read(self.src).replace("Ship it", "Ship it today"))
         code, out = self.run_script("--check")
         self.assertEqual((code, out.strip()),
                          (1, "order-to-invoice-flow.svg: is not what the file draws"))
@@ -291,7 +295,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(bd.DIGEST_RE.search(self.read(other)).group(1), want)
 
     def test_a_file_that_is_not_bpmn_exits_2(self):
-        self.src.write_text("not xml", encoding="utf-8")
+        self.put("not xml")
         self.assertEqual(self.run_script("--write")[0], 2)
         self.src.unlink()
         self.assertEqual(self.run_script()[0], 2)
