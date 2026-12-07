@@ -7,7 +7,7 @@ paths:
 
 **Order:** fixed.
 
-A page for one system that needs more than its row on the IT page: how it is laid out, what goes in and out of it. It sits beside the IT page as `areas/it/<system>.md`, linked after the system's name in its row: **Webshop** ([how it is laid out](webshop.md)). What the system is used for, who owns it and how it is protected stay in its rows.
+A page for one system that needs more than its row on the IT page: how it is laid out, what goes in and out of it, what to know before changing it. It sits beside the IT page as `areas/it/<system>.md`, linked after the system's name in its row: **Webshop** ([how it is laid out](webshop.md)). What the system is used for, who owns it and how it is protected stay in its rows.
 
 These paths also match the IT page and the connections page, which this shape does not govern: **it governs only a page a row of the Systems table links**.
 
@@ -19,6 +19,10 @@ These paths also match the IT page and the connections page, which this shape do
 _Last checked: YYYY-MM-DD._
 
 <What it is, and what this page reads it from: what was seen on screen, its public documentation, what was told.> What it is used for, and who looks after it: the [IT page](brief.md#systems).
+
+## Before you change it
+
+- <What breaks it if forgotten, or a standing decision with its reason.>
 
 ## Where it runs
 
