@@ -327,6 +327,203 @@ class Page(Vault):
                          ["security.md"])
 
 
+class Judge(Vault):
+    def setUp(self):
+        super().setUp()
+        self.create()
+        self.rows = self.root / "rows.json"
+
+    def judge(self, rows):
+        put(self.rows, rows if isinstance(rows, str) else json.dumps(rows))
+        return run("judge", "--vault", str(self.root), "--rows", str(self.rows))
+
+    def row(self, oid):
+        return next(l for l in self.page.read_text(encoding="utf-8").split("\n")
+                    if l.startswith(f"| **{oid}**"))
+
+    def test_judge_writes_the_rows_named_and_no_other_line(self):
+        before = self.page.read_text(encoding="utf-8").split("\n")
+        code, out, _ = self.judge({
+            "GV.OC-01": {"status": "met", "evidence": "the mission is on the IT page"},
+            "PR.AA-03": {"status": "Partly", "evidence": "off on one", "target": "no: none here"}})
+        self.assertEqual((code, json.loads(out)), (0, {"judged": 2}))
+        after = self.page.read_text(encoding="utf-8").split("\n")
+        self.assertEqual(sum(a != b for a, b in zip(before, after)), 2)
+        self.assertEqual(len(before), len(after))
+        self.assertNotIn(b"\r", self.page.read_bytes())
+        self.assertTrue(self.row("GV.OC-01").endswith("| met | the mission is on the IT page | yes |"))
+        doc = self.scan()
+        self.assertEqual(doc["problems"], [])
+        self.assertEqual(doc["total"]["met"], 1)
+        self.assertEqual(doc["total"]["out_of_target"], ["PR.AA-03"])
+
+    def test_a_key_left_out_keeps_the_cell(self):
+        self.set_row("GV.OC-01", "met", "first seen", "no: not ours")
+        self.assertEqual(self.judge({"GV.OC-01": {"status": "partly"}})[0], 0)
+        self.assertTrue(self.row("GV.OC-01").endswith("| partly | first seen | no: not ours |"))
+
+    def test_the_outcome_text_is_written_from_the_core(self):
+        put(self.page, self.page.read_text(encoding="utf-8").replace(
+            "| **GV.OC-01** The organizational mission", "| **GV.OC-01** Our mission"))
+        self.assertEqual([p["kind"] for p in self.scan()["problems"]], ["outcome_reworded"])
+        self.assertEqual(self.judge({"GV.OC-01": {"status": "not known"}})[0], 0)
+        self.assertEqual(self.scan()["problems"], [])
+
+    def test_one_row_that_would_be_a_problem_refuses_the_whole_file(self):
+        good = {"GV.OC-02": {"status": "met", "evidence": "seen"}}
+        before = self.page.read_bytes()
+        for bad, says in (
+                ({"XX.YY-99": {"status": "met", "evidence": "seen"}}, "not an outcome of the Core"),
+                ({"GV.OC-01": {"status": "done", "evidence": "seen"}}, "is not one of"),
+                ({"GV.OC-01": {"status": "met"}}, "met with no evidence"),
+                ({"GV.OC-01": {"status": "met", "evidence": "one\ntwo"}}, "more than one line"),
+                ({"GV.OC-01": {"target": "maybe"}}, "neither yes nor no"),
+                ({"GV.OC-01": {"target": "no"}}, "neither yes nor no"),
+                ({"GV.OC-01": {"status": "met", "evidence": 3}}, "not text")):
+            with self.subTest(says):
+                code, out, err = self.judge({**good, **bad})
+                self.assertEqual((code, out), (5, ""))
+                self.assertIn(next(iter(bad)), err)
+                self.assertIn(says, err)
+                self.assertEqual(self.page.read_bytes(), before)
+
+    def test_an_id_the_page_does_not_hold_once(self):
+        text = self.page.read_text(encoding="utf-8")
+        row = self.row("GV.OC-01") + "\n"
+        for page, times in ((text.replace(row, row + row), "2 times"),
+                            (text.replace(row, ""), "0 times")):
+            with self.subTest(times):
+                put(self.page, page)
+                code, _, err = self.judge({"GV.OC-01": {"status": "not known"}})
+                self.assertEqual(code, 5)
+                self.assertIn(times, err)
+
+    def test_a_row_of_the_wrong_width_needs_all_three_cells(self):
+        put(self.page, self.page.read_text(encoding="utf-8").replace(
+            self.row("GV.OC-01"), self.row("GV.OC-01") + " extra |"))
+        self.assertEqual(self.judge({"GV.OC-01": {"status": "not known"}})[0], 5)
+        code, _, _ = self.judge({"GV.OC-01": {"status": "not known", "evidence": "",
+                                              "target": "yes"}})
+        self.assertEqual(code, 0)
+        self.assertEqual(self.scan()["problems"], [])
+
+    def test_a_pipe_in_the_evidence_is_escaped_once(self):
+        for evidence in ("a | b", r"a \| b"):
+            with self.subTest(evidence):
+                self.assertEqual(self.judge(
+                    {"GV.OC-01": {"status": "met", "evidence": evidence}})[0], 0)
+                self.assertTrue(self.row("GV.OC-01").endswith(r"| met | a \| b | yes |"))
+                self.assertEqual(self.scan()["problems"], [])
+
+    def test_a_rows_file_that_is_missing_or_not_an_object_of_rows(self):
+        code, _, err = run("judge", "--vault", str(self.root))
+        self.assertEqual(code, 2)
+        self.assertIn("--rows", err)
+        self.assertEqual(run("judge", "--vault", str(self.root), "--rows",
+                             str(self.root / "none.json"))[0], 2)
+        for rows in ("not json", "[]", '{"GV.OC-01": "met"}'):
+            with self.subTest(rows):
+                self.assertEqual(self.judge(rows)[0], 2)
+
+
+class Count(Vault):
+    LATER = "2026-04-02"
+
+    def setUp(self):
+        super().setUp()
+        self.create()
+        self.set_row("GV.OC-01", "met")
+
+    def count(self, today=TODAY):
+        code, out, err = run("count", "--vault", str(self.root), "--today", today)
+        return code, json.loads(out), err
+
+    def text(self):
+        return self.page.read_text(encoding="utf-8")
+
+    def history_rows(self):
+        block = self.text().split("### History")[1].split("## Current profile")[0]
+        return [l for l in block.split("\n") if l.startswith("| 20")]
+
+    def test_count_writes_what_the_scan_counted(self):
+        code, doc, _ = self.count(self.LATER)
+        self.assertEqual(code, 0)
+        text = self.text()
+        self.assertIn("|---|---|---|---|\n"
+                      "| Govern (GV) | 31 | 3% (1 of 31) | 100% |\n"
+                      "| Identify (ID) | 21 | 0% (0 of 21) | 100% |\n", text)
+        self.assertIn("| Recover (RC) | 8 | 0% (0 of 8) | 100% |\n"
+                      "| **All** | 106 | 1% (1 of 106) | 100% |\n\n### History", text)
+        self.assertEqual(self.history_rows(), [doc["history"]["row"]])
+        self.assertIn(f"# Security profile\n\n_Last checked: {self.LATER}._\n\nHow the business", text)
+        self.assertNotIn(TODAY, text)
+        self.assertNotIn(b"\r", self.page.read_bytes())
+        self.assertEqual(self.scan(self.LATER)["problems"], [])
+
+    def test_count_changes_no_row_of_the_profile(self):
+        profile = lambda: self.text().split("## Current profile")[1]
+        rows = profile()
+        self.count()
+        self.assertEqual(profile(), rows)
+
+    def test_a_second_count_on_one_day_replaces_its_rows(self):
+        self.count()
+        self.set_row("GV.OC-02", "met")
+        code, doc, _ = self.count()
+        self.assertEqual(code, 0)
+        self.assertTrue(doc["history"]["replaces_last"])
+        self.assertEqual(self.history_rows(),
+                         [f"| {TODAY} | 2% (2 of 106) | 100% | 2 | 0 | 0 | 104 | 0 |"])
+        self.assertEqual(self.text().count("| **All** |"), 1)
+        self.assertEqual(self.text().count("| Govern (GV) |"), 1)
+
+    def test_a_later_day_adds_its_row_after_the_last(self):
+        self.count()
+        self.set_row("GV.OC-02", "partly")
+        _, doc, _ = self.count(self.LATER)
+        self.assertEqual(doc["history"]["change_points"], 0)
+        self.assertEqual([r.split(" | ")[0] for r in self.history_rows()],
+                         [f"| {TODAY}", f"| {self.LATER}"])
+
+    def test_what_stands_between_the_two_tables_is_kept(self):
+        tier = "**Tier 1, Partial.** Managed case by case."
+        put(self.page, self.text().replace("\n### History", f"\n{tier}\n\n### History"))
+        self.count()
+        self.count(self.LATER)
+        self.assertEqual(self.text().count(f"| 100% |\n\n{tier}\n\n### History"), 1)
+
+    def test_a_function_out_of_the_target_shows_no_percentage(self):
+        for _, oid, _ in outcomes(load_core()):
+            if oid.startswith("RC."):
+                self.set_row(oid, "not known", "", "no: nothing to recover")
+        self.assertEqual(self.count()[0], 0)
+        self.assertIn("| Recover (RC) | 0 | - (0 of 0) | - |", self.text())
+
+    def test_count_writes_nothing_while_a_problem_is_left(self):
+        self.set_row("GV.OC-02", "done")
+        before = self.page.read_bytes()
+        code, doc, err = self.count(self.LATER)
+        self.assertEqual(code, 5)
+        self.assertEqual([p["kind"] for p in doc["problems"]], ["bad_status"])
+        self.assertIn("nothing written", err)
+        self.assertEqual(self.page.read_bytes(), before)
+
+    def test_count_needs_both_tables_on_the_page(self):
+        for head, name in (("| Function | In target |", "Score"), ("| Date | Evidenced |", "History")):
+            with self.subTest(name):
+                put(self.page, self.text().replace(head, "| Was | here |", 1))
+                before = self.page.read_bytes()
+                code, _, err = self.count(self.LATER)
+                self.assertEqual(code, 5)
+                self.assertIn(f"the {name} table is not on the page", err)
+                self.assertEqual(self.page.read_bytes(), before)
+
+    def test_a_table_without_its_rule_line_still_gets_its_rows(self):
+        put(self.page, self.text().replace("proves met |\n|---|---|---|---|\n", "proves met |\n", 1))
+        self.assertEqual(self.count()[0], 0)
+        self.assertIn("proves met |\n| Govern (GV) | 31 |", self.text())
+
+
 class Calls(Vault):
     def test_a_folder_that_is_no_vault(self):
         (self.root / "CLAUDE.md").unlink()
@@ -346,6 +543,13 @@ class Calls(Vault):
         self.assertEqual(code, 0)
         doc = json.loads(out)
         self.assertRegex(doc["history"]["row"], r"^\| \d{4}-\d{2}-\d{2} \|")
+
+    def test_judge_and_count_need_the_page(self):
+        for command in (("judge", "--rows", "rows.json"), ("count",)):
+            with self.subTest(command[0]):
+                code, _, err = run(*command, "--vault", str(self.root))
+                self.assertEqual(code, 3)
+                self.assertIn("`create` comes first", err)
 
 
 if __name__ == "__main__":

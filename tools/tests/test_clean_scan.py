@@ -1500,8 +1500,8 @@ class ModulePages(VaultCase):
         self.page("areas/it/connections.md")
         self.page("areas/it/security-rules.md", line="")
         self.page("areas/it/security.md", line="_Last checked: 2026-12-01, the laptop._")
-        for rel in ("areas/it/brief.md", "areas/it/connections.md"):
-            self.touch(self.root / rel, "2026-11-30")
+        for name in ("brief.md", "connections.md", "security-rules.md"):
+            self.touch(self.root / f"areas/it/{name}", "2026-11-30")
         self.assertEqual(self.findings(), {
             "no_dated_line": ["areas/it/security-rules.md"],
             "dated_line_not_a_date": ["areas/it/security.md"]})
@@ -1521,6 +1521,18 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings(), {"changed_after_dated_line": [{
             "page": "areas/it/security.md", "dated": "2026-12-01",
             "changed": [{"path": "areas/it/brief.md", "changed": "2026-12-05"}]}]})
+
+    def test_a_security_profile_last_checked_before_the_rules_changed(self):
+        self.declare("it")
+        for name in ("brief.md", "connections.md", "security-rules.md", "security.md"):
+            self.page(f"areas/it/{name}", line="_Last checked: 2026-12-07._"
+                      if name == "security-rules.md" else "_Last checked: 2026-12-01._")
+            self.touch(self.root / f"areas/it/{name}", "2026-12-01")
+        self.assertEqual(self.findings(), {})
+        self.touch(self.root / "areas/it/security-rules.md", "2026-12-07")
+        self.assertEqual(self.findings(), {"changed_after_dated_line": [{
+            "page": "areas/it/security.md", "dated": "2026-12-01",
+            "changed": [{"path": "areas/it/security-rules.md", "changed": "2026-12-07"}]}]})
 
     def test_a_script_the_scripts_readme_does_not_name(self):
         self.declare("it")

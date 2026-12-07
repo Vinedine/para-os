@@ -38,7 +38,7 @@ python3 "<this skill's base directory>/scripts/security_scan.py" scan --vault <r
 
 ### Step 2: Scope and gather
 
-Where Scope says "not known", propose it from the IT page (the business, its people, the systems of the Systems table, the devices the work runs on) and ask once. Then read the IT page, the security rules page, the connections page, each system's own page and the IT area's actions, and judge every outcome that is "not known" or whose evidence a later change has overtaken. **How a row is judged: [references/judging.md](references/judging.md).**
+Where Scope says "not known", propose it from the IT page (the business, its people, the systems of the Systems table, the devices the work runs on) and ask once. Then read the IT page, the security rules page, the connections page, each system's own page and the IT area's actions, and judge every outcome that is "not known" or whose evidence a later change has overtaken. **How a row is judged: [references/judging.md](references/judging.md).** A judged row is written by the script's `judge --rows <file>`, the file as its docstring gives it.
 
 ### Step 3: Ask what no file shows
 
@@ -46,7 +46,7 @@ Put what is still "not known" to the operator, grouped by system, per [para-shar
 
 ### Step 4: Count
 
-Scan again. Write the Score table from `functions` and `total`, the Tier, and the History row as `history.row`, in place of the last row where `replaces_last`. Then the dated line.
+Run the script with `count`: from a new scan it writes the Score table, the History row and the dated line, and prints that scan. Then write the Tier.
 
 ### Step 5: Report, and the gaps as actions
 
@@ -54,7 +54,7 @@ Report per [references/judging.md](references/judging.md#the-report). Under `sco
 
 ### The walk-through
 
-For `<system>`, or when the operator takes the offer: one step a message, each with where to click, then wait for what they saw. Take the steps from the vendor's own help page, fetched now, never from memory: sign-in screens change. Write each result to the system's row on the IT page, then to the profile rows that rest on it, and close with a scan and its `history.change_points`.
+For `<system>`, or when the operator takes the offer: one step a message, each with where to click, then wait for what they saw. Take the steps from the vendor's own help page, fetched now, never from memory: sign-in screens change. Write each result to the system's row on the IT page, then `judge` the profile rows that rest on it, and close with `count` and its `history.change_points`.
 
 ## Strict rules
 
