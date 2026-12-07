@@ -119,6 +119,19 @@ class TestReading(unittest.TestCase):
         self.assertIn("Dry run", run(self.root).stdout)
         self.assertFalse((page.parent / "systems-map.svg").exists())
 
+    def test_text_in_angle_brackets_is_kept_and_only_html_tags_go(self):
+        text = PAGE.replace("| Orders |", "| Orders<br>for `<shop>` & co |")
+        lines, systems, date, *_ = smap.read_page(page_in(self.root, text))
+        self.assertEqual(lines[0].what, "Ordersfor <shop> & co")
+        self.assertIn("for &lt;shop&gt; &amp; co", smap.render(smap.build(lines, systems), date))
+
+    def test_the_caption_follows_the_number_of_groups(self):
+        lines, systems, date, *_ = smap.read_page(page_in(self.root))
+        self.assertIn("1 group passes information on its own", smap.render(smap.build(lines, systems), date))
+        two = PAGE.replace("| Suppliers | Books | Invoices | Somehow |", "| Suppliers | Bank | Invoices | Automatic |")
+        lines, systems, date, *_ = smap.read_page(page_in(self.root, two.replace("| Webshop | Books |", "| Webshop | Payroll |")))
+        self.assertIn("2 groups pass information on their own", smap.render(smap.build(lines, systems), date))
+
     def test_a_page_with_no_table_of_lines_stops(self):
         result = run(page_in(self.root, "# IT\n\nNothing yet.\n"))
         self.assertNotEqual(result.returncode, 0)
@@ -159,6 +172,19 @@ class TestLanguages(unittest.TestCase):
         lines, systems, date, _, lang, _ = smap.read_page(page_in(self.root, dutch))
         self.assertEqual((lang, lines[0].kind), ("nl", "plan"))
         self.assertIn("Planned", smap.render(smap.build(lines, systems), date, lang))
+
+    def test_a_language_gives_the_caption_as_one_text_or_as_one_and_many(self):
+        nl = dict(DUTCH["languages"]["nl"], groups_sub=" %s geeft zelf door.")
+        smap.load_languages(self.config({"languages": {"nl": nl, "fr": dict(
+            nl, conn=["De", "Vers", "Quoi", "Comment", "Source"], groups_sub=[" %s seul.", " %s seuls."])}}))
+        dutch = ("| Van | Naar | Wat er overgaat | Hoe | Bron |\n|---|---|---|---|---|\n"
+                 "| Kassa | Boekhouding | Verkopen | Automatisch | verteld |\n")
+        lines, systems, date, *_ = smap.read_page(page_in(self.root, dutch))
+        lay = smap.build(lines, systems)
+        self.assertIn("1 group geeft zelf door.", smap.render(lay, date, "nl"))
+        self.assertIn("1 group seul.", smap.render(lay, date, "fr"))
+        with self.assertRaises(SystemExit):
+            smap.load_languages(self.config({"languages": {"nl": dict(nl, groups_sub=["a"])}}))
 
     def test_a_language_whose_headers_do_not_fit_stops(self):
         with self.assertRaises(SystemExit):
