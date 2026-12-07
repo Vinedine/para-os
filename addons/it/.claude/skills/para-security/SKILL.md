@@ -8,7 +8,7 @@ argument-hint: '[score|<system>] [--test]'
 
 # Para security
 
-For a vault that declares the it module. It follows the framework's own five steps for a profile: scope it, gather what is known, create it, turn the gaps into an action plan, and update it as the plan is carried out. The page is `areas/it/security.md`, shaped by the vault's `.claude/rules/security-profile.md`: read that before writing a row.
+For a vault that declares the it module. The page is `areas/it/security.md`, shaped by the vault's `.claude/rules/security-profile.md`: read that before writing a row.
 
 ## Arguments
 
@@ -50,7 +50,7 @@ Run the script with `count`: from a new scan it writes the Score table, the Hist
 
 ### Step 5: Report, and the gaps as actions
 
-Report per [references/judging.md](references/judging.md#the-report). Under `score` stop there. Otherwise propose the action plan and write it only on a yes: every outcome in the target that is not met, grouped into actions one sitting can close (one system, or one kind of fix), in the IT area's `actions.md` as `.claude/rules/writing-actions.md` shapes them and under its cap, the rest in its Backlog. Order them by what a break-in there would open: first the accounts that unlock others (mail, the domain's DNS, the password manager, an administrator), then backups and their restore, then written rules and training. An action already open for a gap gets the gap added, never a twin.
+Report per [references/judging.md](references/judging.md#the-report). Under `score` stop there. Otherwise propose the action plan and write it only on a yes: every outcome in the target that is partly or not met, grouped into actions one sitting can close (one system, or one kind of fix), in the IT area's `actions.md` as `.claude/rules/writing-actions.md` shapes them and under its cap, the rest in its Backlog. Order them by what a break-in there would open: first the accounts that unlock others (mail, the domain's DNS, the password manager, an administrator), then backups and their restore, then written rules and training. An action already open for a gap gets the gap added, never a twin.
 
 ### The walk-through
 

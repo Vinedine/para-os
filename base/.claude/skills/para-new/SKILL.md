@@ -36,7 +36,7 @@ The first job is **classification, not scaffolding**: most requests to "start a 
 |---|---|
 | *(none)* | Ask what the user wants to create, then run the full flow. |
 | `<name>` | Full flow: classify, interview, propose, scaffold. |
-| `project` / `area` / `idea` / `contact` `<name>` | Same, with the shape declared; **the sorting test still runs** and overrules a wrong one. |
+| `project` / `area` / `idea` / `contact` `<name>` | Same, with the shape declared; **the sorting test still runs**. |
 | `<noun> <name>` | The noun of a lifecycle the vault declares (`deal`, `property`): a **staged entity** ([references/scaffold.md](references/scaffold.md)). |
 | `promote <name>` | The idea-to-project path. |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
