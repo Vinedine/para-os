@@ -122,6 +122,20 @@ class Layout(unittest.TestCase):
                          ["the flow from Review goes back to Draft: a link event reads better"])
         self.assertEqual(len(waypoints(laid)["f2"]), 4)
 
+    def test_what_the_layout_leaves_out_is_named(self):
+        text = bpmn('    <task id="a" name="Pack"/>\n    <task name="Label"/>\n'
+                    '    <boundaryEvent id="late" name="Too late" attachedToRef="a"/>\n'
+                    '    <dataStoreReference id="store"/>\n'
+                    '    <sequenceFlow id="f1" sourceRef="a" targetRef="store"/>\n')
+        self.assertEqual(bd.laid_out(text)[1], [
+            "Label has no id and is not drawn",
+            "Too late is attached to a step and is drawn as a step of its own",
+            "the flow from a to store has no id, or an end that is no step, and is not drawn"])
+
+    def test_a_process_with_no_steps_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "no steps"):
+            bd.laid_out(bpmn(""))
+
     def test_a_step_in_no_lane_is_named(self):
         text = bpmn('    <task id="a" name="Pack"/>\n', {"Warehouse": []})
         self.assertEqual(bd.laid_out(text)[1], ["Pack is in no lane: drawn in the first"])
@@ -241,6 +255,15 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.read(self.src), moved)
         self.assertEqual(self.run_script("--layout", "--write")[0], 0)
         self.assertEqual(self.read(self.src), laid)
+
+    def test_a_byte_order_mark_stays_and_is_no_part_of_the_digest(self):
+        self.src.write_text("\ufeff" + ORDER, encoding="utf-8", newline="\n")
+        self.run_script("--write")
+        laid = self.read(self.src)
+        self.assertTrue(laid.startswith("\ufeff<?xml"))
+        want = hashlib.sha256(laid[1:].encode("utf-8")).hexdigest()
+        self.assertEqual(bd.DIGEST_RE.search(self.read(self.picture)).group(1), want)
+        self.assertEqual(self.run_script("--check")[0], 0)
 
     def test_the_picture_is_of_the_file_as_written(self):
         self.run_script("--write")

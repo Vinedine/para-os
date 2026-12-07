@@ -129,6 +129,14 @@ def lay_out(root):
         warnings.append("the file holds %d processes: only the first is laid out" % len(processes))
 
     nodes = [el for el in process if kind(el) and el.get("id")]
+    if not nodes:
+        raise ValueError("the process holds no steps")
+    for el in process:
+        if kind(el) and not el.get("id"):
+            warnings.append("%s has no id and is not drawn" % label(el))
+        elif local(el) == "boundaryEvent":
+            warnings.append("%s is attached to a step and is drawn as a step of its own"
+                            % label(el))
     ids = [n.get("id") for n in nodes]
     by_id = dict(zip(ids, nodes))
     index = {i: n for n, i in enumerate(ids)}
@@ -145,13 +153,13 @@ def lay_out(root):
 
     flows, out, into = [], defaultdict(list), defaultdict(list)
     for f in process.findall("b:sequenceFlow", NS):
-        if f.get("sourceRef") in by_id and f.get("targetRef") in by_id:
-            if not f.get("id"):
-                warnings.append("a flow from %s has no id and is not drawn" % f.get("sourceRef"))
-                continue
-            flows.append(f)
-            out[f.get("sourceRef")].append(f)
-            into[f.get("targetRef")].append(f)
+        if not (f.get("id") and f.get("sourceRef") in by_id and f.get("targetRef") in by_id):
+            warnings.append("the flow from %s to %s has no id, or an end that is no step, and "
+                            "is not drawn" % (f.get("sourceRef"), f.get("targetRef")))
+            continue
+        flows.append(f)
+        out[f.get("sourceRef")].append(f)
+        into[f.get("targetRef")].append(f)
 
     # A flow that closes a loop is set aside, so the rest orders the steps.
     back, state = set(), {}
@@ -472,8 +480,9 @@ def main(argv=None):
     src = Path(args.bpmn)
     picture = src.with_name(src.stem + "-flow.svg")
     try:
-        with open(src, encoding="utf-8-sig", newline="") as f:
+        with open(src, encoding="utf-8", newline="") as f:
             text = f.read()
+        mark, text = text[:1] if text[:1] == "\ufeff" else "", text.lstrip("\ufeff")
         root = ET.fromstring(text.encode("utf-8"))
         lay = args.layout or not has_diagram(root)
         if args.check:
@@ -503,7 +512,7 @@ def main(argv=None):
     if args.write:
         if lay:
             with open(src, "w", encoding="utf-8", newline="") as f:
-                f.write(laid)
+                f.write(mark + laid)
             print("laid out: " + src.name)
         with open(picture, "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)

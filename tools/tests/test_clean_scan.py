@@ -1277,7 +1277,7 @@ class ModulePages(VaultCase):
     def test_with_both_modules_a_skill_is_named_on_its_row_or_on_the_it_page(self):
         self.declare("it, processes")
         for name in ("weekly-report", "intake"):
-            self.skill(name, "2026-12-05")
+            self.skill(name, "2026-11-01")
         self.page("areas/it/brief.md")
         self.page("areas/it/connections.md")
         self.page("resources/processes/register.md", line="_Last checked: 2026-12-06._")
@@ -1287,6 +1287,30 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings(), {"skills_not_on_it_page": ["intake"]})
         self.page("areas/it/brief.md", "`/intake` runs every morning.")
         self.assertEqual(self.findings(), {})
+
+    def test_a_changed_skill_leaves_behind_the_page_that_names_it(self):
+        self.declare("it, processes")
+        for name in ("weekly-report", "intake"):
+            self.skill(name, "2026-12-05")
+        self.page("areas/it/brief.md", "`/intake` runs every morning.")
+        self.page("areas/it/connections.md")
+        self.page("resources/processes/register.md", "| Reporting | `/weekly-report` |")
+        self.assertEqual(
+            [(f["page"], [c["path"] for c in f["changed"]])
+             for f in self.findings()["changed_after_dated_line"]],
+            [("resources/processes/register.md", [".claude/skills/weekly-report"]),
+             ("areas/it/brief.md", [".claude/skills/intake"])])
+
+    def test_a_process_page_with_no_bpmn_file_beside_it(self):
+        self.declare("processes")
+        self.page("resources/processes/register.md")
+        self.page("resources/processes/register-board.md")
+        self.page("resources/processes/order.md")
+        self.assertEqual(self.findings(),
+                         {"pages_without_flow": ["resources/processes/order.md"]})
+        write(self.root, "resources/processes/order.bpmn", "<definitions/>\n")
+        self.assertEqual(self.findings(),
+                         {"flows_behind_bpmn": ["resources/processes/order-flow.svg"]})
 
     def test_with_processes_alone_no_skill_is_asked_for_a_row(self):
         self.declare("processes")
