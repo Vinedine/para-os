@@ -721,10 +721,11 @@ def unmarked_scripts(vault):
 IT_PAGE = "areas/it/brief.md"
 CONNECTIONS_PAGE = "areas/it/connections.md"
 SYSTEMS_MAP = "areas/it/systems-map.svg"
-# Checked once the vault holds them: the profile /para-security keeps, which a later change to
-# the IT pages leaves behind, and the security rules page.
-SECURITY_PAGES = {"areas/it/security.md": [IT_PAGE, CONNECTIONS_PAGE],
-                  "areas/it/security-rules.md": []}
+# Checked once the vault holds them: the security rules page, and the profile /para-security
+# keeps, which a later change to the IT pages or the rules leaves behind.
+RULES_PAGE = "areas/it/security-rules.md"
+SECURITY_PAGES = {"areas/it/security.md": [IT_PAGE, CONNECTIONS_PAGE, RULES_PAGE],
+                  RULES_PAGE: []}
 # The digest the it module's map script writes into the picture, of the data flows it drew.
 MAP_DIGEST_RE = re.compile(r"para-os data-flows: sha256:([0-9a-f]{64})")
 # The digest the processes module's flow script writes into a picture, of the file it drew.
