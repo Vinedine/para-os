@@ -22,7 +22,7 @@ _Last checked: YYYY-MM-DD._
 
 ## Before you change it
 
-- <What breaks it if forgotten, or a standing decision with its reason.>
+- <What breaks it if forgotten, or a standing decision with its reason> (<seen or told, YYYY-MM-DD>).
 
 ## Where it runs
 
