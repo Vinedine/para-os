@@ -48,10 +48,10 @@ the ending it had:
 
 A key left out keeps the row's cell, and the outcome text is written from the Core. One row
 that the scan would then name as a problem refuses the whole file, each reason on stderr: an ID
-the Core lacks or the page does not hold once, a status outside the four, a judged status with
-no evidence (neither asked of a row out of the target, as the scan counts neither), evidence on
-more than one line, a target that is neither `yes` nor `no: <reason>`. A `|` in the evidence
-or the reason is escaped. It prints `{"judged": <rows written>}`.
+the Core lacks or the page does not hold once, a key that is no cell, a status outside the
+four, a judged status with no evidence (neither asked of a row out of the target, as the scan
+counts neither), evidence on more than one line, a target that is neither `yes` nor
+`no: <reason>`. A `|` in a cell is escaped. It prints `{"judged": <rows written>}`.
 
 `count` scans and, where `problems` is empty, writes what the scan counted: the rows of the
 Score table, `history.row` after the History table's last row or in its place, and today's
@@ -73,6 +73,7 @@ from pathlib import Path
 PAGE = "areas/it/security.md"
 CORE_FILE = Path(__file__).resolve().parent / "csf_core.json"
 STATUSES = ("met", "partly", "not met", "not known")
+KEYS = ("status", "evidence", "target")
 ROW = re.compile(r"^\|\s*\*\*([A-Z]{2}\.[A-Z]{2}-\d{2})\*\*")
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
 DATED_LINE = re.compile(r"^_Last checked: (\d{4}-\d{2}-\d{2})\._\s*$", re.M)
@@ -81,7 +82,7 @@ HISTORY_HEAD = ("| Date | Evidenced | If not known proves met | Met | Partly | N
                 "Not known | Out of target |")
 SCORE_HEAD = "| Function | In target | Evidenced | If not known proves met |"
 RULE = re.compile(r"^\|[-:| ]+\|\s*$")
-TARGET = re.compile(r"^(?:yes|no:[ \t]*\S[^\r\n]*)$", re.I)
+TARGET = re.compile(r"^(?:yes|no:[^\S\r\n]*\S[^\r\n]*)$", re.I)
 
 
 def load_core():
@@ -315,8 +316,10 @@ def judge(vault, rows_file):
             continue
         n = at[oid][0]
         old = cells(lines[n])
-        row = dict(zip(("status", "evidence", "target"), old[1:])) if len(old) == 4 else {}
-        row.update({k: new[k] for k in ("status", "evidence", "target") if k in new})
+        row = {**(dict(zip(KEYS, old[1:])) if len(old) == 4 else {}), **new}
+        if set(row) - set(KEYS):
+            refused.append(f"{oid}: {', '.join(sorted(set(row) - set(KEYS)))} is not a cell of a row")
+            continue
         if len(row) < 3:
             refused.append(f"{oid}: its row is not four cells wide, so give all three cells")
             continue
@@ -334,7 +337,8 @@ def judge(vault, rows_file):
                 refused.append(f"{oid}: {status} with no evidence")
         if re.search(r"[\r\n]", row["evidence"]):
             refused.append(f"{oid}: evidence on more than one line")
-        evidence, target = (CELL_SPLIT.sub(r"\\|", row[k]) for k in ("evidence", "target"))
+        status, evidence, target = (CELL_SPLIT.sub(r"\\|", v)
+                                    for v in (status, row["evidence"], row["target"]))
         lines[n] = (f"| **{oid}** {known[oid]} | {status} |{evidence and ' ' + evidence} | {target} |"
                     + cr(lines[n]))
     if refused:

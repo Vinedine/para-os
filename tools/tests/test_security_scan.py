@@ -17,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,14 @@ def put(path, text):
     """Write with LF endings. `Path.write_text` takes no `newline` before Python 3.10."""
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def mix(page):
+    """Give every other line of the page a CRLF ending, and return its lines as bytes."""
+    lines = page.read_bytes().split(b"\n")
+    lines[:-1:2] = [l + b"\r" for l in lines[:-1:2]]
+    page.write_bytes(b"\n".join(lines))
+    return lines
 
 
 class Vault(unittest.TestCase):
@@ -382,6 +391,7 @@ class Judge(Vault):
                 ({"GV.OC-01": {"status": "met", "evidence": "one\rtwo"}}, "more than one line"),
                 ({"GV.OC-01": {"target": "no: one\rtwo"}}, "neither yes nor no"),
                 ({"GV.OC-01": {"evidence": None}}, "not text"),
+                ({"GV.OC-01": {"statu": "met", "evidence": "seen"}}, "statu is not a cell"),
                 ({"GV.OC-01": {"status": "met", "evidence": 3}}, "not text")):
             with self.subTest(says):
                 code, out, err = self.judge({**good, **bad})
@@ -424,6 +434,25 @@ class Judge(Vault):
                 self.assertEqual(self.judge({"GV.OC-01": {"target": target}})[0], 0)
                 self.assertTrue(self.row("GV.OC-01").endswith(r"| not known | | no: a \| b |"))
                 self.assertEqual(self.scan()["problems"], [])
+
+    def test_a_pipe_in_the_status_of_a_row_out_of_the_target_is_escaped(self):
+        self.assertEqual(self.judge(
+            {"GV.OC-01": {"status": "a | b", "target": "no: not ours"}})[0], 0)
+        self.assertTrue(self.row("GV.OC-01").endswith(r"| a \| b | | no: not ours |"))
+        self.assertEqual(self.scan()["problems"], [])
+
+    def test_a_reason_after_a_no_break_space(self):
+        self.assertEqual(self.judge({"GV.OC-01": {"target": "no: no team"}})[0], 0)
+        doc = self.scan()
+        self.assertEqual((doc["problems"], doc["total"]["out_of_target"]), ([], ["GV.OC-01"]))
+
+    def test_a_page_of_mixed_endings_stays_mixed(self):
+        before = mix(self.page)
+        self.assertEqual(self.judge({"GV.OC-01": {"status": "met", "evidence": "seen"}})[0], 0)
+        after = self.page.read_bytes().split(b"\n")
+        changed = [n for n, (a, b) in enumerate(zip(before, after)) if a != b]
+        self.assertEqual((len(before), len(changed)), (len(after), 1))
+        self.assertEqual(before[changed[0]].endswith(b"\r"), after[changed[0]].endswith(b"\r"))
 
     def test_a_row_out_of_the_target_is_not_asked_for_a_status_or_evidence(self):
         self.set_row("GV.OC-01", "n/a", "", "no: not ours")
@@ -581,6 +610,14 @@ class Count(Vault):
         self.assertIn(b"| **All** | 106 | 1% (1 of 106) | 100% |\r\n\r\n### History", raw)
         self.assertIn(f"_Last checked: {self.LATER}._\r\n".encode("utf-8"), raw)
         self.assertEqual(profile(), rows)
+
+    def test_count_leaves_a_page_of_mixed_endings_mixed(self):
+        before = Counter(mix(self.page))
+        self.assertEqual(self.count(self.LATER)[0], 0)
+        after = Counter(self.page.read_bytes().split(b"\n"))
+        self.assertEqual([l.rstrip(b"\r") for l in before - after],
+                         [f"_Last checked: {TODAY}._".encode("utf-8")])
+        self.assertEqual(sum((after - before).values()), 9)    # 7 Score rows, 1 History, the date
 
 
 class Calls(Vault):
