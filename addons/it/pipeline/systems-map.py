@@ -87,7 +87,9 @@ DIGEST = "para-os data-flows: sha256:%s"
 # How many words each list in a language takes.
 SIZES = {"conn": 5, "sys": 2, "line": 2, "group": 2, "box": 2, "groups_sub": 2}
 # What a cell's HTML may hold; any other text in angle brackets is the cell's own.
-TAGS = re.compile(r"</?(?:br|wbr|b|i|u|s|a|em|strong|code|sub|sup|span|mark|small|kbd)\b[^>]*>", re.I)
+TAGS = re.compile(r"<!--.*?-->|</?(?:wbr|b|i|u|s|a|p|em|strong|code|sub|sup|span|mark|small|kbd|del|ins|"
+                  r"div|li|ul|ol|img|hr|font)(?=[\s/>])[^>]*>", re.I | re.S)
+BREAK = re.compile(r"<br\s*/?>", re.I)
 
 
 def load_languages(path=CONFIG):
@@ -113,7 +115,8 @@ def load_languages(path=CONFIG):
                                 if n in en and isinstance(w, str)})
             elif k in SIZES and not (isinstance(v, (list, tuple)) and len(v) == SIZES[k]
                                      and all(isinstance(w, str) for w in v)):
-                sys.exit("%s: languages.%s.%s takes %d words" % (path, code, k, SIZES[k]))
+                sys.exit("%s: languages.%s.%s takes %d words%s" % (
+                    path, code, k, SIZES[k], ", or one text" if k == "groups_sub" else ""))
             elif k not in SIZES and not isinstance(v, str):
                 sys.exit("%s: languages.%s.%s takes a text" % (path, code, k))
             merged[k] = v
@@ -151,7 +154,7 @@ def plain(s):
     """Markdown cell text to plain text."""
     s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", s)
     s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
-    s = TAGS.sub("", s)
+    s = TAGS.sub("", BREAK.sub(" ", s))
     s = s.replace("**", "").replace("`", "").replace("\\|", "|")
     s = re.sub(r"(?<![\w*])[_*]([^_*]+)[_*](?![\w*])", r"\1", s)
     return " ".join(s.split())

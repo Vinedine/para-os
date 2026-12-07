@@ -122,8 +122,12 @@ class TestReading(unittest.TestCase):
     def test_text_in_angle_brackets_is_kept_and_only_html_tags_go(self):
         text = PAGE.replace("| Orders |", "| Orders<br>for `<shop>` & co |")
         lines, systems, date, *_ = smap.read_page(page_in(self.root, text))
-        self.assertEqual(lines[0].what, "Ordersfor <shop> & co")
+        self.assertEqual(lines[0].what, "Orders for <shop> & co")
         self.assertIn("for &lt;shop&gt; &amp; co", smap.render(smap.build(lines, systems), date))
+        for cell, text in (("A <!-- note --> B", "A B"), ("<p>A</p><div class='x'>B</div>", "AB"),
+                           ("to <a@shop.example> or <b-tree>", "to <a@shop.example> or <b-tree>"),
+                           ("see <a href='x'>the <b>list</b></a>", "see the list")):
+            self.assertEqual(smap.plain(cell), text)
 
     def test_the_caption_follows_the_number_of_groups(self):
         lines, systems, date, *_ = smap.read_page(page_in(self.root))
