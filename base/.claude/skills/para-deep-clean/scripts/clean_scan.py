@@ -727,6 +727,8 @@ SECURITY_PAGES = {"areas/it/security.md": [IT_PAGE, CONNECTIONS_PAGE],
                   "areas/it/security-rules.md": []}
 # The digest the it module's map script writes into the picture, of the data flows it drew.
 MAP_DIGEST_RE = re.compile(r"para-os data-flows: sha256:([0-9a-f]{64})")
+# The digest the processes module's flow script writes into a picture, of the file it drew.
+FLOW_DIGEST_RE = re.compile(r"para-os bpmn: sha256:([0-9a-f]{64})")
 REGISTER_DIR = "resources/processes"
 REGISTER = f"{REGISTER_DIR}/register.md"
 # The italic line under a page's title that opens on a label and a date, in any language
@@ -965,9 +967,10 @@ def module_pages(vault, decl, clone, ref):
     """Where the pages the it and processes modules keep current no longer match the files,
     for a vault that declares either module; None for any other. `pages` is every such page
     the vault holds, an inventory; `findings` holds candidates only, each key present when it
-    found one, each checked against a page the vault holds. An own skill belongs in the
-    register where the vault declares processes, else on the IT page; a scheduled task is
-    one the task registry lists for this vault, whatever the Claude app runs."""
+    found one, each checked against a page the vault holds. An own skill belongs on the IT
+    page, or where the vault declares processes too on the row of the process it runs: with
+    processes alone no page has to name one. A scheduled task is one the task registry lists
+    for this vault, whatever the Claude app runs."""
     it, processes = "it" in decl["modules"], "processes" in decl["modules"]
     if not (it or processes):
         return None
@@ -994,13 +997,21 @@ def module_pages(vault, decl, clone, ref):
     if missing:
         found["missing"] = missing
 
-    key, pages = ("skills_not_in_register", registers) if processes else \
-        ("skills_not_on_it_page", [IT_PAGE])
-    pages = [rel for rel in pages if rel in texts]
-    text = "\n".join(texts[rel] for rel in pages)
-    unnamed = [s for s in skills if pages and not names_skill(text, s)]
-    if unnamed:
-        found[key] = unnamed
+    if IT_PAGE in texts:
+        text = "\n".join(texts[rel] for rel in [IT_PAGE] + registers if rel in texts)
+        unnamed = [s for s in skills if not names_skill(text, s)]
+        if unnamed:
+            found["skills_not_on_it_page"] = unnamed
+    if processes:
+        behind = []
+        for src in sorted((vault / REGISTER_DIR).glob("*.bpmn")):
+            picture = src.with_name(src.stem + "-flow.svg")
+            drawn = FLOW_DIGEST_RE.search(read_text(picture)) if picture.is_file() else None
+            now = hashlib.sha256(read_text(src).encode("utf-8")).hexdigest()
+            if not drawn or drawn.group(1) != now:
+                behind.append(rel_posix(vault, picture))
+        if behind:
+            found["flows_behind_bpmn"] = behind
 
     tracked = tracked_paths(vault)
     for rel, text in texts.items():
