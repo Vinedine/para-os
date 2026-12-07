@@ -67,7 +67,8 @@ LANG = {
         "how": {"auto": "automatic", "hand": "by hand", "plan": "planned", "open": "to confirm"},
         "line": ("data flow", "data flows"), "group": ("group", "groups"),
         "box": ("system or party", "systems and parties"), "and": "and",
-        "groups_sub": " %s pass information on their own (shaded).",
+        "groups_sub": (" %s passes information on its own (shaded).",
+                       " %s pass information on their own (shaded)."),
         "desc": "%s joined by %s ",
         "groups_desc": "The groups that pass information on their own: %s. ",
         "desc_end": "Each flow carries a number, and the list below the picture gives what travels on it.",
@@ -84,7 +85,11 @@ DIGEST = "para-os data-flows: sha256:%s"
 
 
 # How many words each list in a language takes.
-SIZES = {"conn": 5, "sys": 2, "line": 2, "group": 2, "box": 2}
+SIZES = {"conn": 5, "sys": 2, "line": 2, "group": 2, "box": 2, "groups_sub": 2}
+# What a cell's HTML may hold; any other text in angle brackets is the cell's own.
+TAGS = re.compile(r"<!--.*?-->|</?(?:wbr|b|i|u|s|a|p|em|strong|code|sub|sup|span|mark|small|kbd|del|ins|"
+                  r"div|li|ul|ol|img|hr|font)(?=[\s/>])[^>]*>", re.I | re.S)
+BREAK = re.compile(r"<br\s*/?>", re.I)
 
 
 def load_languages(path=CONFIG):
@@ -103,12 +108,15 @@ def load_languages(path=CONFIG):
         merged = {}
         for k, en in LANG["en"].items():
             v = words.get(k, en)
+            if k == "groups_sub" and isinstance(v, str):    # one text, whatever the count
+                v = (v, v)
             if isinstance(en, dict):
                 v = dict(en, **{n: w for n, w in (v.items() if isinstance(v, dict) else [])
                                 if n in en and isinstance(w, str)})
             elif k in SIZES and not (isinstance(v, (list, tuple)) and len(v) == SIZES[k]
                                      and all(isinstance(w, str) for w in v)):
-                sys.exit("%s: languages.%s.%s takes %d words" % (path, code, k, SIZES[k]))
+                sys.exit("%s: languages.%s.%s takes %d words%s" % (
+                    path, code, k, SIZES[k], ", or one text" if k == "groups_sub" else ""))
             elif k not in SIZES and not isinstance(v, str):
                 sys.exit("%s: languages.%s.%s takes a text" % (path, code, k))
             merged[k] = v
@@ -146,7 +154,7 @@ def plain(s):
     """Markdown cell text to plain text."""
     s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", s)
     s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
-    s = re.sub(r"<[^>]+>", "", s)
+    s = TAGS.sub("", BREAK.sub(" ", s))
     s = s.replace("**", "").replace("`", "").replace("\\|", "|")
     s = re.sub(r"(?<![\w*])[_*]([^_*]+)[_*](?![\w*])", r"\1", s)
     return " ".join(s.split())
@@ -659,7 +667,7 @@ def render(lay, date, lang="en", drawn_from=None):
     tally = ", ".join("%d %s" % (counts[k], how_words[k]) for k, _ in KINDS if counts[k])
     sub = "%s: %s." % (plural(len(lines), *L["line"]), tally)
     if groups:
-        sub += L["groups_sub"] % plural(len(groups), *L["group"])
+        sub += L["groups_sub"][len(groups) != 1] % plural(len(groups), *L["group"])
     desc = L["desc"] % (plural(len(boxes), *L["box"]), sub)
     if groups:
         desc += L["groups_desc"] % "; ".join(
