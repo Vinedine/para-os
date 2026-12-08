@@ -30,6 +30,13 @@ SCRIPT = HERE / "activity.py"
 _HOME = tempfile.TemporaryDirectory()
 os.environ["PARAOS_HOME"] = _HOME.name
 
+# The ledger's locks live in the temp folder, so the run gets one of its own that goes when it
+# ends, for the hooks the tests fire as much as for the tests themselves.
+_TEMP = tempfile.TemporaryDirectory()
+for _name in ("TMPDIR", "TEMP", "TMP"):
+    os.environ[_name] = _TEMP.name
+tempfile.tempdir = _TEMP.name
+
 spec = importlib.util.spec_from_file_location("activity", SCRIPT)
 ledger = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ledger)
@@ -1123,6 +1130,61 @@ class TestEndToEnd(unittest.TestCase):
             line = lines[0]
             self.assertEqual(line["event"], "UserPromptSubmit")
             self.assertEqual(line["prompt"], "file the invoice")
+
+
+class TestConcurrentAppend(unittest.TestCase):
+    """Parallel tool calls fire their hooks at once, and each appends to the session's one
+    ledger file: every line has to arrive whole, on Windows too."""
+
+    def test_processes_appending_at_once_leave_every_line_whole(self):
+        procs, lines = 8, 300
+        code = ("import importlib.util, json, sys\n"
+                "s = importlib.util.spec_from_file_location('activity', sys.argv[1])\n"
+                "m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+                "for i in range(int(sys.argv[4])):\n"
+                "    m.append_line(sys.argv[2], json.dumps({'p': sys.argv[3], 'i': i,"
+                " 'pad': 'x' * 80}) + '\\n')\n")
+        with tempfile.TemporaryDirectory(prefix="a ledger ") as tmp:
+            path = Path(tmp) / "20260105-ann-abcd1234.jsonl"
+            kids = [subprocess.Popen([sys.executable, "-c", code, str(SCRIPT), str(path),
+                                      str(p), str(lines)]) for p in range(procs)]
+            self.assertEqual([k.wait(timeout=120) for k in kids], [0] * procs)
+            rows = path.read_text(encoding="utf-8").splitlines()
+        broken = []
+        for row in rows:
+            try:
+                json.loads(row)
+            except ValueError:
+                broken.append(row)
+        self.assertEqual((len(rows), broken[:2]), (procs * lines, []))
+
+    def test_a_lock_held_past_the_wait_is_ignored_and_the_line_written_anyway(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "20260105-ann-abcd1234.jsonl"
+            hung = os.open(ledger.lock_path(path), os.O_RDWR | os.O_CREAT)
+            try:
+                self.assertTrue(ledger.take_lock(hung))
+                start = time.monotonic()
+                with mock.patch.object(ledger, "LOCK_WAIT_S", 0.1):
+                    ledger.append_line(path, "whole\n")
+                waited = time.monotonic() - start
+                ledger.release_lock(hung)
+            finally:
+                os.close(hung)
+            self.assertEqual((path.read_text(encoding="utf-8"), waited >= 0.1), ("whole\n", True))
+
+    def test_lock_files_two_days_old_go_and_the_rest_stay(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(ledger.tempfile, "gettempdir", return_value=tmp):
+            now = time.time()
+            for name, age_days in ((ledger.LOCK_PREFIX + "old.lock", 3),
+                                   (ledger.LOCK_PREFIX + "today.lock", 1),
+                                   ("someone-else.lock", 3)):
+                (Path(tmp) / name).write_text("")
+                os.utime(Path(tmp) / name, (now - age_days * 86400,) * 2)
+            ledger.prune_locks(now)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()),
+                             [ledger.LOCK_PREFIX + "today.lock", "someone-else.lock"])
 
 
 class TestShippedHooks(unittest.TestCase):
