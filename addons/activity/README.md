@@ -25,7 +25,7 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
 
 ## Prerequisites
 
-- **Python 3.9+**, no packages, as `py` or `python3`.
+- **Python 3.9+**, no packages, started as `py`: on Windows the launcher the python.org installer brings, elsewhere the one `activity.py --install-py` writes, which a session there runs by itself ([`para-os/activity.md`](para-os/activity.md)).
 - **Claude Code**, terminal or the Desktop app's Code tab. Both read the same project settings, and hooks fire in both.
 - **The people using the vault know it is on.** Not a technical prerequisite. See [What to tell people](#what-to-tell-people).
 
@@ -38,7 +38,7 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
    python3 <clone>/addons/activity/pipeline/activity_install.py --vault <vault> --commit <commit>
    ```
 
-   It adds the module to the vault's `CLAUDE.md`, copies `para-os/activity.md` and `activity.py`, merges [`pipeline/hooks.json`](pipeline/hooks.json) into `.claude/settings.json`, adds a row to the scripts README's file table where the vault keeps one, and proves the hook records through every shell it finds (the Windows form below, started directly). The hooks' one command runs in `sh`, Git Bash and PowerShell alike and tries `py -3`, then `python3`: the first that starts takes the event, and the other finds nothing left to read. Where everyone who works in the vault is on Windows, add `--platform windows`: each hook then starts `py -3` itself, with no shell, so a PC without Git Bash opens its sessions without Claude Code's warning that a hook ran in PowerShell. `--platform any` puts the shared command back. Run again, the installer keeps the form the vault has and changes nothing; with `--check` it lists what an installed vault has drifted from, and writes nothing.
+   It adds the module to the vault's `CLAUDE.md`, copies `para-os/activity.md` and `activity.py`, merges [`pipeline/hooks.json`](pipeline/hooks.json) into `.claude/settings.json`, adds a row to the scripts README's file table where the vault keeps one, and proves the hook records on this machine. Every hook starts `py -3` itself, with no shell, so it needs neither Git Bash nor PowerShell, and no session opens on a warning that a hook ran in one. Run again, the installer changes nothing; with `--check` it lists what an installed vault has drifted from, an older hook form among it, and writes nothing.
 
 2. Each person accepts the **workspace trust prompt** once, the first time they open the folder. Project hooks do not run before that. It is stored per folder per machine, so it is a first-open step, not a recurring one. Say so in the walkthrough or it reads as a security warning about your own vault.
 

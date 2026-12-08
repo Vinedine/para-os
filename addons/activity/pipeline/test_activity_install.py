@@ -84,11 +84,13 @@ class InstallCase(unittest.TestCase):
         return root
 
     def run_installer(self, root, *extra, commit="HEAD"):
-        home = self.tmp / "home"   # the person's own settings are read, never the real ones
+        home = self.tmp / "home"   # the person's own settings and py, never the real ones
+        path = os.pathsep.join([str(home / ".local" / "bin"), os.environ.get("PATH", "")])
         done = subprocess.run([sys.executable, str(INSTALLER), "--vault", str(root),
                                "--clone", str(self.clone), "--commit", commit, *extra],
                               capture_output=True, text=True, timeout=300,
-                              env=dict(os.environ, HOME=str(home), USERPROFILE=str(home)))
+                              env=dict(os.environ, HOME=str(home), USERPROFILE=str(home),
+                                       PATH=path))
         return done.returncode, json.loads(done.stdout)
 
     @staticmethod
@@ -116,7 +118,7 @@ class InstallCase(unittest.TestCase):
         self.assertEqual(json.loads(settings)["hooks"], self.shipped)
         self.assertIn("| `activity.py` |", self.text(root, "resources/scripts/README.md"))
         self.assertEqual(out["readme"], "row added")
-        self.assertTrue(out["proof"] and all(p["recorded"] for p in out["proof"]), out["proof"])
+        self.assertEqual(out["proof"], [{"shell": "none", "recorded": True}], out)
 
     def test_a_second_run_changes_nothing(self):
         root = self.vault()
@@ -134,8 +136,8 @@ class InstallCase(unittest.TestCase):
         self.assertEqual(self.run_installer(root, "--check"), (0, dict(out, drift=[])))
         settings = json.loads(self.text(root, ".claude/settings.json"))
         del settings["hooks"]["SessionEnd"]
-        settings["hooks"]["PostToolUse"] = [{"hooks": [{"type": "command", "command": "py",
-            "args": ["-3", "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"]}]}]
+        settings["hooks"]["PostToolUse"] = [{"hooks": [{"type": "command", "command":
+            'py -3 "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"; exit 0'}]}]
         (root / ".claude/settings.json").write_text(json.dumps(settings), encoding="utf-8")
         with open(root / installer.SCRIPT, "a", encoding="utf-8") as fh:
             fh.write("# edited\n")
@@ -163,20 +165,41 @@ class InstallCase(unittest.TestCase):
         self.assertEqual(json.loads(self.text(older, ".claude/settings.json"))["hooks"],
                          self.shipped)
 
-    def test_platform_windows_wires_py_with_no_shell_and_a_later_run_keeps_it(self):
+    def test_a_vault_on_the_shell_form_drifts_and_a_rerun_puts_the_one_form(self):
         root = self.vault()
-        code, out = self.run_installer(root, "--platform", "windows")
-        has_py = bool(shutil.which("py"))
-        self.assertEqual((code, out["platform"], out["proof"]),
-                         (0 if has_py else 1, "windows", [{"shell": "none", "recorded": has_py}]))
-        windows = {e: [{"hooks": [installer.WINDOWS]}] for e in self.shipped}
-        self.assertEqual(json.loads(self.text(root, ".claude/settings.json"))["hooks"], windows)
-        out = self.run_installer(root)[1]
-        self.assertEqual((out["platform"], out["changed"]), ("windows", []))
-        self.assertEqual(self.run_installer(root, "--check")[1]["drift"], [])
-        self.assertEqual(self.run_installer(root, "--platform", "any")[1]["platform"], "any")
+        self.run_installer(root)
+        old = 'py -3 "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"; exit 0'
+        settings = json.loads(self.text(root, ".claude/settings.json"))
+        settings["hooks"] = {e: [{"hooks": [{"type": "command", "command": old}]}]
+                             for e in self.shipped}
+        (root / ".claude/settings.json").write_text(json.dumps(settings), encoding="utf-8")
+        drift = self.run_installer(root, "--check")[1]["drift"]
+        self.assertEqual({(d["kind"], d["event"]) for d in drift},
+                         {("other-command", e) for e in self.shipped})
+        self.assertEqual(self.run_installer(root)[0], 0)
         self.assertEqual(json.loads(self.text(root, ".claude/settings.json"))["hooks"],
                          self.shipped)
+
+    def test_a_ref_still_shipping_the_shell_form_is_wired_and_proved_through_the_shells(self):
+        script = '"${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"'
+        old = {e: [{"hooks": [{"type": "command", "command":
+               f"py -3 {script}; python3 {script}; exit 0"}]}] for e in self.shipped}
+        hooks = self.clone / "addons" / "activity" / "pipeline" / "hooks.json"
+        hooks.write_text(json.dumps({"hooks": old}, indent=2) + "\n", encoding="utf-8")
+        git(self.clone, "commit", "-q", "-am", "the older form")
+        try:
+            root = self.vault()
+            out = self.run_installer(root)[1]
+        finally:
+            git(self.clone, "reset", "-q", "--hard", "HEAD~1")
+        self.assertEqual(json.loads(self.text(root, ".claude/settings.json"))["hooks"], old)
+        self.assertTrue(out["proof"] and all(p["shell"] != "none" for p in out["proof"]), out)
+
+    def test_a_system_with_no_py_gets_one_in_the_home_before_the_proof(self):
+        code, out = self.run_installer(self.vault())
+        self.assertEqual((code, out["proof"]), (0, [{"shell": "none", "recorded": True}]), out)
+        if os.name != "nt" and not shutil.which("py"):
+            self.assertEqual(Path(out["py"]["py"]), self.tmp / "home" / ".local" / "bin" / "py")
 
     def test_an_existing_modules_line_and_crlf_are_kept(self):
         claude = CLAUDE.replace("**Type:** test-vault\n", "**Type:** test-vault\n**Modules:** sales\n")
