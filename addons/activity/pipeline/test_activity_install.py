@@ -195,6 +195,17 @@ class InstallCase(unittest.TestCase):
         self.assertEqual(json.loads(self.text(root, ".claude/settings.json"))["hooks"], old)
         self.assertTrue(out["proof"] and all(p["shell"] != "none" for p in out["proof"]), out)
 
+    def test_a_script_with_no_install_py_report_is_named_not_trusted(self):
+        root = self.vault()
+        (root / installer.SCRIPT).parent.mkdir(parents=True, exist_ok=True)
+        for body, want in (("", "no report: the script at this ref has no --install-py"),
+                           ("print('not json')", None)):
+            (root / installer.SCRIPT).write_text(body + "\n", encoding="utf-8")
+            report = installer.install_py(root)
+            self.assertEqual(set(report), {"error"})
+            if want:
+                self.assertEqual(report["error"], want)
+
     def test_a_system_with_no_py_gets_one_in_the_home_before_the_proof(self):
         code, out = self.run_installer(self.vault())
         self.assertEqual((code, out["proof"]), (0, [{"shell": "none", "recorded": True}]), out)

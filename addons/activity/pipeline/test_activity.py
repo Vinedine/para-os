@@ -1241,6 +1241,33 @@ class TestInstallPy(unittest.TestCase):
                              ({"py": None, "written": False}, 1))
             self.assertFalse((Path(home) / ".local").exists())
 
+    def test_a_py_that_cannot_start_or_a_home_it_cannot_write_reports_failure(self):
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            own = Path(home) / "own"
+            own.mkdir()
+            for name in ("py", "py.exe"):   # found on either system, and no program at all
+                (own / name).write_bytes(b"")
+                (own / name).chmod(0o755)
+            report, code = self.install(home, str(own))
+            self.assertEqual((report["works"], code), (False, 1))
+            blocked = Path(home) / "a file"
+            blocked.write_text("")
+            report, code = self.install(blocked, str(Path(home) / "empty"))
+            self.assertEqual((report["py"], report["written"], "error" in report, code),
+                             (None, False, True, 1))
+
+    def test_run_by_hand_it_prints_its_report(self):
+        if os.name == "nt" and not shutil.which("py"):
+            self.skipTest("no py launcher on this Windows machine")
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            path_env = os.pathsep.join([str(Path(home) / ".local" / "bin"),
+                                        os.environ.get("PATH", "")])
+            done = subprocess.run([sys.executable, str(SCRIPT), "--install-py"],
+                                  capture_output=True, text=True, timeout=120,
+                                  env=dict(os.environ, HOME=home, PATH=path_env))
+            report = json.loads(done.stdout)
+            self.assertEqual((done.returncode, bool(report["py"])), (0, True), report)
+
     @unittest.skipIf(os.name == "nt", "a stand-in py is a sh script")
     def test_a_py_found_is_kept_and_reported_as_not_working_when_it_refuses_the_3(self):
         for body, works in (('exec "{0}" "$@"', False), ('shift; exec "{0}" "$@"', True)):
