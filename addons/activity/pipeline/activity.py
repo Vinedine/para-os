@@ -38,12 +38,19 @@ Install and configuration: see README.md in this folder.
 """
 
 import datetime
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 import time
 from pathlib import Path
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 DEFAULTS = {
     "record_prompts": True,
@@ -85,6 +92,8 @@ SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".obsidian", 
 # The ledger writes into this folder. Without excluding it the hook reports its own log
 # file on every call, forever.
 LEDGER_PREFIX = "resources/logs/"
+LOCK_WAIT_S = 5          # past this a held lock is ignored, so a hung hook never stops the rest
+LOCK_DIR = "paraos-activity"   # under the temp folder: the ledger locks, and nothing else
 
 
 def vault_root(script_path):
@@ -479,6 +488,81 @@ def prune(folder, now, days):
             continue
 
 
+def append_line(path, line):
+    """Append one whole line. The hooks of parallel tool calls append to one file at once, and
+    neither Windows' append nor a synced drive's filesystem keeps that whole: lines land on
+    each other and others vanish. A ledger file is written from one machine only, its name
+    holding the person and the session, so a lock in this machine's temp folder lets one hook
+    append at a time. One held past LOCK_WAIT_S is ignored and the line appended anyway, and so
+    is one that cannot be made at all: an unlocked line beats a lost one."""
+    try:
+        lock = os.open(lock_path(path), os.O_RDWR | os.O_CREAT, 0o666)
+    except OSError:
+        lock = None
+    try:
+        held = lock is not None and take_lock(lock)
+        try:
+            with open(path, "ab") as fh:
+                fh.write(line.encode("utf-8"))
+        finally:
+            if held:
+                release_lock(lock)
+    finally:
+        if lock is not None:
+            os.close(lock)
+
+
+def lock_dir():
+    """This machine's folder of ledger locks, in its temp folder."""
+    return os.path.join(tempfile.gettempdir(), LOCK_DIR)
+
+
+def lock_path(path):
+    """This machine's lock file for one ledger file, its folder made if need be."""
+    key = hashlib.sha1(os.path.normcase(os.path.abspath(path)).encode("utf-8")).hexdigest()[:16]
+    os.makedirs(lock_dir(), exist_ok=True)
+    return os.path.join(lock_dir(), f"{key}.lock")
+
+
+def take_lock(fd):
+    """Whether the lock on `fd` was taken within LOCK_WAIT_S."""
+    deadline = time.monotonic() + LOCK_WAIT_S
+    while True:
+        try:
+            if os.name == "nt":
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.005)
+
+
+def release_lock(fd):
+    if os.name == "nt":
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+def prune_locks(now_s):
+    """Delete this machine's lock files untouched for two days: one is made per ledger file."""
+    try:
+        entries = list(os.scandir(lock_dir()))
+    except OSError:
+        return
+    for entry in entries:
+        try:
+            if entry.name.endswith(".lock") and now_s - entry.stat().st_mtime > 2 * 86400:
+                os.unlink(entry.path)
+        except OSError:   # held by a running hook, or already gone
+            continue
+
+
 def main():
     if sys.stdin.isatty():   # no piped event, e.g. someone running this by hand - nothing to log
         return
@@ -515,10 +599,10 @@ def main():
     # this summarises today's; that is a rounding error next to having no answer at all.
     if record["event"] == "SessionEnd" and cfg["record_summary"]:
         record["summary"] = summarise_session(read_session_records(path), record["at"])
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    append_line(path, json.dumps(record, ensure_ascii=False) + "\n")
     if record["event"] == "SessionStart":
         prune(path.parent, now, cfg["retention_days"])
+        prune_locks(time.time())
 
 
 if __name__ == "__main__":
