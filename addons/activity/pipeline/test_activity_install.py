@@ -18,6 +18,27 @@ HERE = Path(__file__).resolve().parent
 INSTALLER = HERE / "activity_install.py"
 os.environ["PARAOS_HOME"] = tempfile.mkdtemp()   # no hook a proof fires reads the real one
 
+# A proof's hook takes its lock in the temp folder, so this module's tests get one of their own
+# and put the real one back after.
+_TEMP_VARS = ("TMPDIR", "TEMP", "TMP")
+_saved = {}
+
+
+def setUpModule():
+    _saved["dir"] = tempfile.TemporaryDirectory()
+    _saved["env"] = {name: os.environ.get(name) for name in _TEMP_VARS}
+    for name in _TEMP_VARS:
+        os.environ[name] = _saved["dir"].name
+
+
+def tearDownModule():
+    for name, value in _saved["env"].items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+    _saved["dir"].cleanup()
+
 spec = importlib.util.spec_from_file_location("activity_install", INSTALLER)
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)

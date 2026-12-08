@@ -30,12 +30,29 @@ SCRIPT = HERE / "activity.py"
 _HOME = tempfile.TemporaryDirectory()
 os.environ["PARAOS_HOME"] = _HOME.name
 
-# The ledger's locks live in the temp folder, so the run gets one of its own that goes when it
-# ends, for the hooks the tests fire as much as for the tests themselves.
-_TEMP = tempfile.TemporaryDirectory()
-for _name in ("TMPDIR", "TEMP", "TMP"):
-    os.environ[_name] = _TEMP.name
-tempfile.tempdir = _TEMP.name
+# The ledger's locks live in the temp folder, so this module's tests get one of their own, for
+# the hooks they fire as much as for the tests themselves, and put the real one back after.
+_TEMP_VARS = ("TMPDIR", "TEMP", "TMP")
+_saved = {}
+
+
+def setUpModule():
+    _saved["dir"] = tempfile.TemporaryDirectory()
+    _saved["env"] = {name: os.environ.get(name) for name in _TEMP_VARS}
+    _saved["tempdir"] = tempfile.tempdir
+    for name in _TEMP_VARS:
+        os.environ[name] = _saved["dir"].name
+    tempfile.tempdir = _saved["dir"].name
+
+
+def tearDownModule():
+    tempfile.tempdir = _saved["tempdir"]
+    for name, value in _saved["env"].items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+    _saved["dir"].cleanup()
 
 spec = importlib.util.spec_from_file_location("activity", SCRIPT)
 ledger = importlib.util.module_from_spec(spec)
@@ -1173,18 +1190,25 @@ class TestConcurrentAppend(unittest.TestCase):
                 os.close(hung)
             self.assertEqual((path.read_text(encoding="utf-8"), waited >= 0.1), ("whole\n", True))
 
+    def test_a_lock_that_cannot_be_made_still_lets_the_line_through(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "20260105-ann-abcd1234.jsonl"
+            blocker = Path(tmp) / "not a folder"
+            blocker.write_text("")
+            with mock.patch.object(ledger, "lock_dir", return_value=str(blocker / "locks")):
+                ledger.append_line(path, "whole\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "whole\n")
+
     def test_lock_files_two_days_old_go_and_the_rest_stay(self):
         with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(ledger.tempfile, "gettempdir", return_value=tmp):
+                mock.patch.object(ledger, "lock_dir", return_value=tmp):
             now = time.time()
-            for name, age_days in ((ledger.LOCK_PREFIX + "old.lock", 3),
-                                   (ledger.LOCK_PREFIX + "today.lock", 1),
-                                   ("someone-else.lock", 3)):
+            for name, age_days in (("old.lock", 3), ("today.lock", 1), ("notes.txt", 3)):
                 (Path(tmp) / name).write_text("")
                 os.utime(Path(tmp) / name, (now - age_days * 86400,) * 2)
             ledger.prune_locks(now)
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()),
-                             [ledger.LOCK_PREFIX + "today.lock", "someone-else.lock"])
+                             ["notes.txt", "today.lock"])
 
 
 class TestShippedHooks(unittest.TestCase):

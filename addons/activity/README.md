@@ -111,7 +111,7 @@ The **full session transcript is not read**, though every hook event names its p
 
 `<vault>/resources/logs/sessions/YYYYMMDD-<user>-<session>.jsonl`, one file per session per person per day. Several people syncing one folder cannot share one append target: that produces conflict copies, not a log.
 
-Parallel tool calls fire their hooks at once, and neither Windows nor a synced drive keeps two appends to one file apart: lines land on each other and others vanish. So each hook takes a lock in its own machine's temp folder before it appends, which works because a ledger file is only ever written from one machine. A lock still held after five seconds is ignored rather than waited on, and a session's start deletes lock files two days old.
+Parallel tool calls fire their hooks at once, and neither Windows nor a synced drive keeps two appends to one file apart: lines land on each other and others vanish. So each hook takes a lock in its own machine's temp folder (`paraos-activity`) before it appends, which works because a ledger file is only ever written from one machine. A lock still held after five seconds is ignored, a lock that cannot be made at all lets the line through unlocked, and a session's start deletes lock files two days old.
 
 This is machine output living inside a human vault, which the [scripts convention](../../base/resources/scripts/README.md) otherwise avoids by putting runtime state under `~/.paraos/`. It is deliberate and it is the only choice that works: state outside the vault never reaches the person maintaining it. What keeps it honest: the files are small and machine-readable rather than something a reader must skim.
 

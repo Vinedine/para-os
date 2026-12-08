@@ -93,7 +93,7 @@ SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".obsidian", 
 # file on every call, forever.
 LEDGER_PREFIX = "resources/logs/"
 LOCK_WAIT_S = 5          # past this a held lock is ignored, so a hung hook never stops the rest
-LOCK_PREFIX = "paraos-activity-"
+LOCK_DIR = "paraos-activity"   # under the temp folder: the ledger locks, and nothing else
 
 
 def vault_root(script_path):
@@ -493,10 +493,14 @@ def append_line(path, line):
     neither Windows' append nor a synced drive's filesystem keeps that whole: lines land on
     each other and others vanish. A ledger file is written from one machine only, its name
     holding the person and the session, so a lock in this machine's temp folder lets one hook
-    append at a time. One held past LOCK_WAIT_S is ignored and the line appended anyway."""
-    lock = os.open(lock_path(path), os.O_RDWR | os.O_CREAT, 0o666)
+    append at a time. One held past LOCK_WAIT_S is ignored and the line appended anyway, and so
+    is one that cannot be made at all: an unlocked line beats a lost one."""
     try:
-        held = take_lock(lock)
+        lock = os.open(lock_path(path), os.O_RDWR | os.O_CREAT, 0o666)
+    except OSError:
+        lock = None
+    try:
+        held = lock is not None and take_lock(lock)
         try:
             with open(path, "ab") as fh:
                 fh.write(line.encode("utf-8"))
@@ -504,13 +508,20 @@ def append_line(path, line):
             if held:
                 release_lock(lock)
     finally:
-        os.close(lock)
+        if lock is not None:
+            os.close(lock)
+
+
+def lock_dir():
+    """This machine's folder of ledger locks, in its temp folder."""
+    return os.path.join(tempfile.gettempdir(), LOCK_DIR)
 
 
 def lock_path(path):
-    """This machine's lock file for one ledger file."""
+    """This machine's lock file for one ledger file, its folder made if need be."""
     key = hashlib.sha1(os.path.normcase(os.path.abspath(path)).encode("utf-8")).hexdigest()[:16]
-    return os.path.join(tempfile.gettempdir(), f"{LOCK_PREFIX}{key}.lock")
+    os.makedirs(lock_dir(), exist_ok=True)
+    return os.path.join(lock_dir(), f"{key}.lock")
 
 
 def take_lock(fd):
@@ -541,13 +552,12 @@ def release_lock(fd):
 def prune_locks(now_s):
     """Delete this machine's lock files untouched for two days: one is made per ledger file."""
     try:
-        entries = list(os.scandir(tempfile.gettempdir()))
+        entries = list(os.scandir(lock_dir()))
     except OSError:
         return
     for entry in entries:
         try:
-            if (entry.name.startswith(LOCK_PREFIX) and entry.name.endswith(".lock")
-                    and now_s - entry.stat().st_mtime > 2 * 86400):
+            if entry.name.endswith(".lock") and now_s - entry.stat().st_mtime > 2 * 86400:
                 os.unlink(entry.path)
         except OSError:   # held by a running hook, or already gone
             continue
