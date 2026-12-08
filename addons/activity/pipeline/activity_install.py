@@ -381,7 +381,8 @@ def main(argv=None):
     ap.add_argument("--commit", default="origin/stable")
     ap.add_argument("--platform", choices=("windows", "any"),
                     help="windows: every writer is on Windows, so the hooks start py with no "
-                         "shell; any: the shipped command. Default: the form wired")
+                         "shell; any: the shipped command. Default: the form wired. "
+                         "Ignored with --remove")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="report drift and write nothing")
     mode.add_argument("--remove", action="store_true", help="take the module out of the vault")
