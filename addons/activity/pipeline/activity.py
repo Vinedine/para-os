@@ -4,7 +4,8 @@
 para-os-integration: activity 2026.12.01
 
 A Claude Code hook. Reads one event as JSON on stdin, writes one JSONL line into
-`<vault>/resources/logs/sessions/`, exits 0 no matter what.
+`<vault>/resources/logs/sessions/`, exits 0 no matter what. Run as `python3 activity.py
+--install-py`, it writes the `py` the hooks start on a system that has none, such as a Mac.
 
 Three properties are load-bearing and none of them is an optimization:
 
@@ -42,6 +43,9 @@ import hashlib
 import json
 import os
 import re
+import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -94,6 +98,15 @@ SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".obsidian", 
 LEDGER_PREFIX = "resources/logs/"
 LOCK_WAIT_S = 5          # past this a held lock is ignored, so a hung hook never stops the rest
 LOCK_DIR = "paraos-activity"   # under the temp folder: the ledger locks, and nothing else
+
+# Every vault's hooks start `py -3`, the Windows launcher, with no shell. A system with no `py`
+# gets this one: Python 3 itself refuses `-3`, so it goes, and python3 runs the rest.
+PY_SHIM = """#!/bin/sh
+# Written by the para-os activity module (activity.py --install-py): the hooks start py -3.
+[ "$1" = "-3" ] && shift
+[ -x {python} ] && exec {python} "$@"
+exec python3 "$@"
+"""
 
 
 def vault_root(script_path):
@@ -563,6 +576,36 @@ def prune_locks(now_s):
             continue
 
 
+def install_py(home, path_env, python, windows=os.name == "nt"):
+    """`<home>/.local/bin/py` where `path_env` finds no `py`, so the hooks start here too.
+    Windows, where `py` is the launcher, and a file already at that path are left alone; a
+    `py` found must take the hooks' `-3`. Returns the report and the exit code: 1 where no
+    `py` can start a hook."""
+    found = shutil.which("py", path=path_env)
+    if found:
+        try:
+            works = subprocess.run([found, "-3", "-c", "pass"], stdin=subprocess.DEVNULL,
+                                   capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            works = False
+        return {"py": found, "written": False, "works": works}, 0 if works else 1
+    if windows:
+        return {"py": None, "written": False}, 1
+    target = Path(home) / ".local" / "bin" / "py"
+    report = {"py": str(target), "written": not target.exists()}
+    try:
+        if report["written"]:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(PY_SHIM.format(python=shlex.quote(python)).encode("utf-8"))
+            target.chmod(0o755)
+    except OSError as err:
+        return {"py": None, "written": False, "error": str(err)}, 1
+    dirs = {os.path.normpath(os.path.expanduser(d))
+            for d in (path_env or "").split(os.pathsep) if d}
+    report["on_path"] = os.path.normpath(str(target.parent)) in dirs
+    return report, 0 if report["on_path"] else 1
+
+
 def main():
     if sys.stdin.isatty():   # no piped event, e.g. someone running this by hand - nothing to log
         return
@@ -606,6 +649,11 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--install-py"]:
+        report, code = install_py(Path.home(), os.environ.get("PATH"),
+                                  shutil.which("python3") or sys.executable)
+        print(json.dumps(report))
+        sys.exit(code)
     try:
         main()
     except Exception:

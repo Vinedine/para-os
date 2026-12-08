@@ -1211,36 +1211,113 @@ class TestConcurrentAppend(unittest.TestCase):
                              ["notes.txt", "today.lock"])
 
 
+class TestInstallPy(unittest.TestCase):
+    """Every vault's hooks start `py -3`, so a system with no `py` gets one that runs python3."""
+
+    def install(self, home, path_env, windows=False):
+        return ledger.install_py(home, path_env, sys.executable, windows=windows)
+
+    def test_a_system_with_no_py_gets_one_on_its_path_and_a_second_run_keeps_it(self):
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            bin_dir = Path(home) / ".local" / "bin"
+            path_env = os.pathsep.join([str(Path(home) / "empty"), str(bin_dir)])
+            self.assertEqual(self.install(home, path_env),
+                             ({"py": str(bin_dir / "py"), "written": True, "on_path": True}, 0))
+            shim = (bin_dir / "py").read_text(encoding="utf-8")
+            self.assertTrue(shim.startswith("#!/bin/sh\n"))
+            self.assertIn('[ "$1" = "-3" ] && shift', shim)
+            if os.name != "nt":
+                self.assertTrue(os.access(bin_dir / "py", os.X_OK))
+            report, code = self.install(home, path_env)
+            self.assertEqual((report["written"], code), (False, 0))
+            self.assertEqual((bin_dir / "py").read_text(encoding="utf-8"), shim)
+
+    def test_off_the_path_it_says_so_and_a_py_found_or_windows_writes_nothing(self):
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            report, code = self.install(home, str(Path(home) / "empty"))
+            self.assertEqual((report["written"], report["on_path"], code), (True, False, 1))
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            self.assertEqual(self.install(home, "", windows=True),
+                             ({"py": None, "written": False}, 1))
+            self.assertFalse((Path(home) / ".local").exists())
+
+    def test_a_py_that_cannot_start_or_a_home_it_cannot_write_reports_failure(self):
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            own = Path(home) / "own"
+            own.mkdir()
+            for name in ("py", "py.exe"):   # found on either system, and no program at all
+                (own / name).write_bytes(b"")
+                (own / name).chmod(0o755)
+            report, code = self.install(home, str(own))
+            self.assertEqual((report["works"], code), (False, 1))
+            blocked = Path(home) / "a file"
+            blocked.write_text("")
+            report, code = self.install(blocked, str(Path(home) / "empty"))
+            self.assertEqual((report["py"], report["written"], "error" in report, code),
+                             (None, False, True, 1))
+
+    def test_run_by_hand_it_prints_its_report(self):
+        if os.name == "nt" and not shutil.which("py"):
+            self.skipTest("no py launcher on this Windows machine")
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            path_env = os.pathsep.join([str(Path(home) / ".local" / "bin"),
+                                        os.environ.get("PATH", "")])
+            done = subprocess.run([sys.executable, str(SCRIPT), "--install-py"],
+                                  capture_output=True, text=True, timeout=120,
+                                  env=dict(os.environ, HOME=home, PATH=path_env))
+            report = json.loads(done.stdout)
+            self.assertEqual((done.returncode, bool(report["py"])), (0, True), report)
+
+    @unittest.skipIf(os.name == "nt", "a stand-in py is a sh script")
+    def test_a_py_found_is_kept_and_reported_as_not_working_when_it_refuses_the_3(self):
+        for body, works in (('exec "{0}" "$@"', False), ('shift; exec "{0}" "$@"', True)):
+            with self.subTest(works=works), tempfile.TemporaryDirectory(prefix="a home ") as home:
+                own = Path(home) / "own"
+                own.mkdir()
+                (own / "py").write_text("#!/bin/sh\n" + body.format(sys.executable) + "\n")
+                (own / "py").chmod(0o755)
+                self.assertEqual(self.install(home, str(own)),
+                                 ({"py": str(own / "py"), "written": False, "works": works},
+                                  0 if works else 1))
+                self.assertFalse((Path(home) / ".local").exists())
+
+    @unittest.skipIf(os.name == "nt", "the shim is a sh script, for a system with no py")
+    def test_the_shim_drops_the_3_and_runs_python(self):
+        with tempfile.TemporaryDirectory(prefix="a home ") as home:
+            report, _ = self.install(home, "")
+            done = subprocess.run([report["py"], "-3", "-c", "import sys; print(sys.argv[1:])",
+                                   "x"], capture_output=True, text=True, timeout=60)
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, "['x']"), done.stderr)
+
+
 class TestShippedHooks(unittest.TestCase):
-    """hooks.json is the one block every vault wires, so its command records once through
-    each shell a hook can run in: sh on macOS and Linux, Git Bash or PowerShell on Windows."""
+    """hooks.json is the one block every vault wires: `py -3` started with no shell, as Claude
+    Code starts a hook with `args`, by the launcher on Windows and install_py's `py` elsewhere."""
 
-    SHELLS = (["sh", "-c"], ["pwsh", "-NoProfile", "-Command"],
-              ["powershell", "-NoProfile", "-Command"])
-
-    def test_every_event_runs_the_same_command(self):
+    def test_every_event_runs_the_same_hook(self):
         block = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))["hooks"]
-        commands = {h["command"] for groups in block.values() for g in groups for h in g["hooks"]}
-        self.assertEqual(len(block), 7)
-        self.assertEqual(len(commands), 1)
+        hooks = {json.dumps(h, sort_keys=True) for groups in block.values() for g in groups
+                 for h in g["hooks"]}
+        self.assertEqual((len(block), len(hooks)), (7, 1))
 
-    def test_each_shell_here_records_the_event_once(self):
+    def test_the_hook_started_directly_records_the_event_once(self):
         block = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))["hooks"]
-        command = block["UserPromptSubmit"][0]["hooks"][0]["command"]
-        if not (shutil.which("py") or shutil.which("python3")):
-            self.skipTest("neither py nor python3 is on PATH")
-        shells = [s for s in self.SHELLS if shutil.which(s[0])]
-        self.assertTrue(shells)
-        for shell in shells:
-            with self.subTest(shell=shell[0]), tempfile.TemporaryDirectory(prefix="a vault ") as tmp:
-                root, _ = scaffold_vault(tmp)
-                done = subprocess.run(
-                    shell + [command.replace("${CLAUDE_PROJECT_DIR}", str(root))],
-                    input=json.dumps({"hook_event_name": "UserPromptSubmit",
-                                      "session_id": "abcdef1234", "prompt": "hi"}),
-                    capture_output=True, text=True, timeout=120)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertEqual([r["event"] for r in session_lines(root)], ["UserPromptSubmit"])
+        hook = block["UserPromptSubmit"][0]["hooks"][0]
+        with tempfile.TemporaryDirectory(prefix="a home ") as home, \
+                tempfile.TemporaryDirectory(prefix="a vault ") as tmp:
+            path_env = os.pathsep.join([str(Path(home) / ".local" / "bin"),
+                                        os.environ.get("PATH", "")])
+            if not ledger.install_py(home, path_env, sys.executable)[0]["py"]:
+                self.skipTest("no py launcher on this Windows machine")
+            root, _ = scaffold_vault(tmp)
+            done = subprocess.run(
+                [a.replace("${CLAUDE_PROJECT_DIR}", str(root))
+                 for a in [hook["command"], *hook["args"]]],
+                input=json.dumps({"hook_event_name": "UserPromptSubmit",
+                                  "session_id": "abcdef1234", "prompt": "hi"}),
+                capture_output=True, text=True, timeout=120, env=dict(os.environ, PATH=path_env))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual([r["event"] for r in session_lines(root)], ["UserPromptSubmit"])
 
 
 if __name__ == "__main__":
