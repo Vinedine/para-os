@@ -142,6 +142,21 @@ class InstallCase(unittest.TestCase):
         self.assertEqual(json.loads(self.text(older, ".claude/settings.json"))["hooks"],
                          self.shipped)
 
+    def test_platform_windows_wires_py_with_no_shell_and_a_later_run_keeps_it(self):
+        root = self.vault()
+        code, out = self.run_installer(root, "--platform", "windows")
+        has_py = bool(shutil.which("py"))
+        self.assertEqual((code, out["platform"], out["proof"]),
+                         (0 if has_py else 1, "windows", [{"shell": "none", "recorded": has_py}]))
+        windows = {e: [{"hooks": [installer.WINDOWS]}] for e in self.shipped}
+        self.assertEqual(json.loads(self.text(root, ".claude/settings.json"))["hooks"], windows)
+        out = self.run_installer(root)[1]
+        self.assertEqual((out["platform"], out["changed"]), ("windows", []))
+        self.assertEqual(self.run_installer(root, "--check")[1]["drift"], [])
+        self.assertEqual(self.run_installer(root, "--platform", "any")[1]["platform"], "any")
+        self.assertEqual(json.loads(self.text(root, ".claude/settings.json"))["hooks"],
+                         self.shipped)
+
     def test_an_existing_modules_line_and_crlf_are_kept(self):
         claude = CLAUDE.replace("**Type:** test-vault\n", "**Type:** test-vault\n**Modules:** sales\n")
         root = self.vault(claude=claude, newline="\r\n")

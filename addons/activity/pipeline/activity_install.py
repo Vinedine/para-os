@@ -4,7 +4,8 @@ at a committed ref; or remove it.
 
 para-os-integration: activity 2026.12.01
 
-    py -3 activity_install.py --vault <path> [--clone <path>] [--commit <ref>] [--check]
+    py -3 activity_install.py --vault <path> [--clone <path>] [--commit <ref>]
+                              [--platform windows|any] [--check]
     py -3 activity_install.py --vault <path> --remove
 
 Every file comes from the clone at `--commit` (default `origin/stable`, the ref /para-upgrade
@@ -19,11 +20,15 @@ measures against), never from its working tree. Run again, an install changes no
                   shipped group once: any hook naming `resources/scripts/activity.py` is
                   dropped and the shipped group appended. Only the `hooks` value is rewritten,
                   at the file's own indent, and only where it changes; every other byte stays.
+                  `--platform windows`, for a vault whose every writer is on Windows, puts
+                  `WINDOWS` in each group instead: `py -3` started with no shell, so a PC
+                  without Git Bash runs no hook in PowerShell. `--platform any` puts the shipped
+                  command back; without either, the form wired stays (`platform` says which).
   scripts README  A row for `activity.py` in the table of `resources/scripts/README.md` whose
                   header opens on `File`, where the vault keeps one: `readme` says which.
   proof           The wired command, run through each of sh, pwsh and powershell found here
-                  against a temporary copy of the script with one synthetic event, must write
-                  one ledger line in every one.
+                  (the Windows hook started directly, once) against a temporary copy of the
+                  script with one synthetic event, must write one ledger line in every one.
   elsewhere       The vault's `.claude/settings.local.json` and the person's own settings,
                   where either holds an activity hook, which records every event a second time.
 
@@ -70,6 +75,7 @@ SETTINGS = ".claude/settings.json"
 README = "resources/scripts/README.md"
 SCRIPT = "resources/scripts/activity.py"
 CONFIG = "resources/scripts/activity.config.json"
+WINDOWS = {"type": "command", "command": "py", "args": ["-3", "${CLAUDE_PROJECT_DIR}/" + SCRIPT]}
 IMPORT, CORE = "@.claude/para-os/activity.md", "@.claude/para-os/core.md"
 FIELD_RE = re.compile(r"^\*\*(Type|Flavor|Modules):\*\*[ \t]*(.*?)[ \t]*$")
 SHELLS = (["sh", "-c"], ["pwsh", "-NoProfile", "-Command"],
@@ -177,6 +183,18 @@ def groups_of(hooks, event):
     return [g for g in (hooks.get(event) or []) if isinstance(g, dict)]
 
 
+def platform_of(hooks):
+    """`windows` where every activity hook wired is the Windows hook, else `any`."""
+    mine = [h for e in hooks for g in groups_of(hooks, e) for h in g.get("hooks") or []
+            if is_activity(h)]
+    return "windows" if mine and all(h == WINDOWS for h in mine) else "any"
+
+
+def for_platform(shipped, platform):
+    return {e: [dict(g, hooks=[WINDOWS]) for g in groups] for e, groups in shipped.items()
+            } if platform == "windows" else shipped
+
+
 def wired(hooks, event, group):
     """Whether the event holds the shipped group, and no other activity hook."""
     mine = [h for g in groups_of(hooks, event) for h in g.get("hooks") or [] if is_activity(h)]
@@ -260,17 +278,18 @@ def without_row(text):
 
 # ----------------------------------------------------------------------------- the proof
 
-def prove(command, script):
-    """Each shell found here, and whether the command recorded one line through it."""
+def prove(hook, script):
+    """Each way the hook starts here, and whether it recorded one line: `none` for a hook with
+    `args`, which starts its program directly, else each shell found."""
+    runs = ([("none", [hook["command"], *hook["args"]])] if "args" in hook else
+            [(s[0], s + [hook["command"]]) for s in SHELLS if shutil.which(s[0])])
     out = []
-    for shell in SHELLS:
-        if not shutil.which(shell[0]):
-            continue
+    for name, argv in runs:
         root = Path(tempfile.mkdtemp(prefix="activity proof "))
         (root / SCRIPT).parent.mkdir(parents=True)
         (root / SCRIPT).write_bytes(script)
         try:
-            subprocess.run(shell + [command.replace("${CLAUDE_PROJECT_DIR}", str(root))],
+            subprocess.run([a.replace("${CLAUDE_PROJECT_DIR}", str(root)) for a in argv],
                            input=json.dumps({"hook_event_name": "SessionStart",
                                              "session_id": "installer-proof"}),
                            capture_output=True, text=True, timeout=120)
@@ -278,7 +297,7 @@ def prove(command, script):
             pass
         logs = list((root / "resources" / "logs" / "sessions").glob("*.jsonl"))
         lines = logs[0].read_text(encoding="utf-8").splitlines() if len(logs) == 1 else []
-        out.append({"shell": shell[0], "recorded": len(lines) == 1})
+        out.append({"shell": name, "recorded": len(lines) == 1})
         shutil.rmtree(root, ignore_errors=True)   # a timed-out child may still hold the ledger
     return out
 
@@ -360,6 +379,9 @@ def main(argv=None):
     ap.add_argument("--vault", required=True)
     ap.add_argument("--clone", default=str(CLONE))
     ap.add_argument("--commit", default="origin/stable")
+    ap.add_argument("--platform", choices=("windows", "any"),
+                    help="windows: every writer is on Windows, so the hooks start py with no "
+                         "shell; any: the shipped command. Default: the form wired")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="report drift and write nothing")
     mode.add_argument("--remove", action="store_true", help="take the module out of the vault")
@@ -390,7 +412,9 @@ def main(argv=None):
     except (ValueError, AttributeError):
         emit({"error": f"{SETTINGS} is not a JSON object"})
         return 5
-    report = {"vault": str(vault), "commit": commit}
+    platform = args.platform or platform_of(hooks)
+    shipped = for_platform(shipped, platform)
+    report = {"vault": str(vault), "commit": commit, "platform": platform}
     new_claude = declared(claude)
     if new_claude is None:
         emit(dict(report, error="CLAUDE.md has no **Type:** line or no core import"))
@@ -416,8 +440,8 @@ def main(argv=None):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
             changed.append(rel)
-    command = shipped["SessionStart"][0]["hooks"][0]["command"]
-    report.update(changed=changed, proof=prove(command, masters[SCRIPT]),
+    report.update(changed=changed, proof=prove(shipped["SessionStart"][0]["hooks"][0],
+                                               masters[SCRIPT]),
                   elsewhere=elsewhere(vault))
     emit(report, indent=2)
     return 0 if report["proof"] and all(p["recorded"] for p in report["proof"]) else 1
