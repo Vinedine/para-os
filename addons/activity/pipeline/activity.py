@@ -45,6 +45,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -577,11 +578,19 @@ def prune_locks(now_s):
 
 def install_py(home, path_env, python, windows=os.name == "nt"):
     """`<home>/.local/bin/py` where `path_env` finds no `py`, so the hooks start here too.
-    Windows, where `py` is the launcher, and a file already at that path are left alone.
-    Returns the report and the exit code: 1 where no `py` can start a hook."""
+    Windows, where `py` is the launcher, and a file already at that path are left alone; a
+    `py` found must take the hooks' `-3`. Returns the report and the exit code: 1 where no
+    `py` can start a hook."""
     found = shutil.which("py", path=path_env)
-    if found or windows:
-        return {"py": found, "written": False}, 0 if found else 1
+    if found:
+        try:
+            works = subprocess.run([found, "-3", "-c", "pass"], stdin=subprocess.DEVNULL,
+                                   capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            works = False
+        return {"py": found, "written": False, "works": works}, 0 if works else 1
+    if windows:
+        return {"py": None, "written": False}, 1
     target = Path(home) / ".local" / "bin" / "py"
     report = {"py": str(target), "written": not target.exists()}
     try:
@@ -591,7 +600,8 @@ def install_py(home, path_env, python, windows=os.name == "nt"):
             target.chmod(0o755)
     except OSError as err:
         return {"py": None, "written": False, "error": str(err)}, 1
-    dirs = {os.path.normpath(d) for d in (path_env or "").split(os.pathsep) if d}
+    dirs = {os.path.normpath(os.path.expanduser(d))
+            for d in (path_env or "").split(os.pathsep) if d}
     report["on_path"] = os.path.normpath(str(target.parent)) in dirs
     return report, 0 if report["on_path"] else 1
 

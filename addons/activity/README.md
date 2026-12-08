@@ -42,7 +42,7 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
 
 2. Each person accepts the **workspace trust prompt** once, the first time they open the folder. Project hooks do not run before that. It is stored per folder per machine, so it is a first-open step, not a recurring one. Say so in the walkthrough or it reads as a security warning about your own vault.
 
-3. Verify before trusting it: open a session, ask one thing, then look for a file in `resources/logs/sessions/`. No file means the hook did not fire, which is nearly always step 2.
+3. Verify before trusting it: open a session, ask one thing, then look for a file in `resources/logs/sessions/`. No file means the hook did not fire, which is nearly always step 2, or on a Mac a `py` its session has not yet written.
 
 ## Configuration
 

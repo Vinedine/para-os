@@ -1239,14 +1239,20 @@ class TestInstallPy(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="a home ") as home:
             self.assertEqual(self.install(home, "", windows=True),
                              ({"py": None, "written": False}, 1))
-            own = Path(home) / "own"
-            own.mkdir()
-            for name in ("py", "py.exe"):
-                (own / name).write_text("")
-                (own / name).chmod(0o755)
-            report, code = self.install(home, str(own))
-            self.assertEqual((report["written"], code), (False, 0))
             self.assertFalse((Path(home) / ".local").exists())
+
+    @unittest.skipIf(os.name == "nt", "a stand-in py is a sh script")
+    def test_a_py_found_is_kept_and_reported_as_not_working_when_it_refuses_the_3(self):
+        for body, works in (('exec "{0}" "$@"', False), ('shift; exec "{0}" "$@"', True)):
+            with self.subTest(works=works), tempfile.TemporaryDirectory(prefix="a home ") as home:
+                own = Path(home) / "own"
+                own.mkdir()
+                (own / "py").write_text("#!/bin/sh\n" + body.format(sys.executable) + "\n")
+                (own / "py").chmod(0o755)
+                self.assertEqual(self.install(home, str(own)),
+                                 ({"py": str(own / "py"), "written": False, "works": works},
+                                  0 if works else 1))
+                self.assertFalse((Path(home) / ".local").exists())
 
     @unittest.skipIf(os.name == "nt", "the shim is a sh script, for a system with no py")
     def test_the_shim_drops_the_3_and_runs_python(self):
