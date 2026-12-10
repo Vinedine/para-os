@@ -1465,8 +1465,6 @@ def _normalize_connector(text):
     lowered = text.lower()
     if "gmail" in lowered and "claude" in lowered:
         return "claude_ai_Gmail"
-    if "google-workspace" in lowered:
-        return "google-workspace"
     return text
 
 
