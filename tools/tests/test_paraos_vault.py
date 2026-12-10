@@ -2583,6 +2583,13 @@ class TriageSourcesTable(VaultCase):
         self.assertEqual(row["connector"], "claude_ai_Gmail")
         self.assertEqual(row["mailbox"], "alex.rivera@example.com")
 
+    def test_a_second_google_workspace_server_keeps_its_own_name(self):
+        self.write_claude(["# V", "", "## Triage sources", "", "| Source | Type | Endpoint | R |",
+                           "|---|---|---|---|", "| team | connector: `google-workspace-team` | "
+                           "`team@work.example` | Team mail. |"])
+        row = triage_sources(self.root)["rows"][0]
+        self.assertEqual((row["kind"], row["connector"]), ("connector", "google-workspace-team"))
+
     def test_a_connector_row_ending_recording_is_a_recording_source(self):
         self.write_claude(["# V", "", "## Triage sources", "", "| Source | Type | Endpoint | R |",
                            "|---|---|---|---|", "| calls | connector: notetaker recording | "
