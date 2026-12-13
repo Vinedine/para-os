@@ -62,7 +62,7 @@ How an action is written and closed is in `.claude/rules/writing-actions.md`, wh
 
 Read the owning file before answering or asserting, and check `triage/` before searching by date. System-of-record data beats a hand-kept table; when they disagree, correct the table. Answer from the operator's own documents by quoting the clause with its file and page.
 
-A mailbox or calendar read through a connector is read-only: surface and draft, never send or change anything in it but saving a draft as `para-shared/drafting.md` allows.
+A mailbox or calendar read through a connector is read-only: surface and draft, never send or change anything in it but saving a draft as `para-shared/drafting.md` allows, or creating, updating or deleting a calendar event where the harness allows the event tools. Never answer an invitation, and add a guest only when the operator asks: the guest is mailed an invitation.
 
 ## Who is working
 
