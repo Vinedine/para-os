@@ -823,10 +823,8 @@ function buildPortfolio(el, made, data, under, fit) {
     const out = edges.find((x) => x.kind === 'watch' && x.source === e.target);
     return {src: A.byId.get(e.source), task: A.byId.get(e.target), vault: out ? String(out.target).replace('vault:', '') : ''};
   }).filter((w) => w.src && w.task);
-  const runs = nodes.filter((n) => n.kind === 'task').map((n) => {
-    const times = parseDetail(n.detail).times || [];
-    return {n, times, first: times[0] || '99'};
-  }).sort((a, b) => a.first.localeCompare(b.first) || a.n.label.localeCompare(b.n.label));
+  const runs = nodes.filter((n) => n.kind === 'task').map((n) => ({n, when: parseDetail(n.detail).when || ''}))
+    .sort((a, b) => (a.when || '99').localeCompare(b.when || '99') || a.n.label.localeCompare(b.n.label));
   const VIA = {mcp: 0, cli: 1, script: 2};
   const sysMap = new Map();
   for (const n of nodes) {
@@ -923,10 +921,10 @@ function buildPortfolio(el, made, data, under, fit) {
     const h = 28 + runs.length * pitch + 8, onTime = runs.filter((r) => (r.n.status || 'ok') === 'ok').length;
     const g = card(x, y, w, h, 'Scheduled runs', runs.some((r) => r.n.status !== 'none') ? onTime + ' of ' + runs.length + ' on time' : 'no runs read yet');
     runs.forEach((r, i) => {
-      const ry = y + 38 + i * pitch, rg = row(g, x, ry, w, r.n.id), two = r.times.length > 1;
+      const ry = y + 38 + i * pitch, rg = row(g, x, ry, w, r.n.id), wide = r.when.length > 5;
       svgEl('circle', {class: 'dot-' + (r.n.status || 'ok'), cx: x + 14, cy: ry, r: 3.5}, rg);
-      TM(rg, {x: x + 23, y: ry}, r.times.join(' '));
-      T(rg, {x: x + (two ? 88 : 56), y: ry, 'font-size': FS}, clip(r.n.label, Math.floor((w - (two ? 98 : 66)) / 6.2)));
+      TM(rg, {x: x + 23, y: ry}, r.when);
+      T(rg, {x: x + (wide ? 88 : 56), y: ry, 'font-size': FS}, clip(r.n.label, Math.floor((w - (wide ? 98 : 66)) / 6.2)));
     });
     return h;
   }

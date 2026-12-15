@@ -116,18 +116,21 @@ class Pieces(unittest.TestCase):
         self.assertEqual([r["note"] for r in rows[1:]], ["Gone.", "Handed over: no longer read on this machine."])
 
     def test_a_cron_line_gives_its_times_and_its_words(self):
-        self.assertEqual(cc.schedule("0 6,16 * * *"), (["06:00", "16:00"], "06:00 and 16:00 every day"))
-        self.assertEqual(cc.schedule("30 7 * * 1"), (["07:30"], "07:30 Mondays"))
+        self.assertEqual(cc.schedule("0 6,16 * * *"), ("06:00 16:00", "06:00 and 16:00 every day"))
+        self.assertEqual(cc.schedule("0 8-17 * * 1-5"), ("08:00-17:00", "hourly 08:00 to 17:00 Monday to Friday"))
+        self.assertEqual(cc.schedule("0 6,12,18 * * *"), ("06:00 +2", "06:00 and 12:00 and 18:00 every day"))
+        self.assertEqual(cc.schedule("0,30 8-10 * * *")[0], "08:00 +5")
+        self.assertEqual(cc.schedule("30 7 * * 1"), ("07:30", "07:30 Mondays"))
         self.assertEqual(cc.schedule("0 7 * * 2-6")[1], "07:00 Tuesday to Saturday")
         self.assertEqual(cc.schedule("0 7 * * 2,4")[1], "07:00 Tuesdays and Thursdays")
         self.assertEqual(cc.schedule("0 7 * * MON-FRI")[1], "07:00 Monday to Friday")
         self.assertEqual(cc.schedule("0 7 * * mon,thu")[1], "07:00 Mondays and Thursdays")
         self.assertEqual(cc.schedule("0 7 * * SUN")[1], "07:00 Sundays")
         self.assertEqual(cc.schedule("0 7 * * FRI-SUN")[1], "07:00 Friday to Sunday")
-        self.assertEqual(cc.schedule("*/5 * * * *"), ([], "*/5 * every day"))
-        self.assertEqual(cc.schedule("0 x-3 * * 99"), ([], "0 x-3 every day"))
-        self.assertEqual(cc.schedule("hourly"), ([], "hourly"))
-        self.assertEqual(cc.schedule(None), ([], ""))
+        self.assertEqual(cc.schedule("*/5 * * * *"), ("", "*/5 * every day"))
+        self.assertEqual(cc.schedule("0 x-3 * * 99"), ("", "0 x-3 every day"))
+        self.assertEqual(cc.schedule("hourly"), ("", "hourly"))
+        self.assertEqual(cc.schedule(None), ("", ""))
 
     def test_the_last_due_time_looks_a_week_back(self):
         self.assertEqual(cc.last_due("0 6,16 * * *", NOW), NOW.replace(hour=6))
@@ -462,6 +465,7 @@ class WholePage(unittest.TestCase):
         self.assertFalse([n for n in nodes if n.endswith(":funnel")])
         self.assertEqual({k: nodes["run:ingest"][k] for k in ("status", "sub", "label")},
                          {"status": "ok", "sub": "06:00 and 16:00 every day", "label": "Ingest"})
+        self.assertEqual(nodes["run:ingest"]["detail"]["when"], "06:00 16:00")
         self.assertEqual((nodes["run:center"]["status"], nodes["run:watch"]["status"], nodes["run:watch"]["label"]),
                          ("bad", "none", "watch"))
         self.assertEqual((nodes["run:center"]["detail"]["summary"], nodes["run:watch"]["sub"]),

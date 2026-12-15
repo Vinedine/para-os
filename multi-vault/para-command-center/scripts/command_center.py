@@ -521,14 +521,19 @@ def day_words(days):
 
 
 def schedule(cron):
-    """`(times, words)` of a five-field cron line: its `HH:MM` fire times where the minute and
-    hour fields list them, and the line in words. A line of another shape is its own words."""
+    """`(when, words)` of a five-field cron line: its fire times as a run's row has room for
+    them, and the line in words. A line of another shape is its own words."""
     parts = str(cron or "").split()
     if len(parts) != 5:
-        return [], str(cron or "")
+        return "", str(cron or "")
     minutes, hours = cron_field(parts[0], 0, 59), cron_field(parts[1], 0, 23)
     times = [f"{h:02d}:{m:02d}" for h in hours for m in minutes] if minutes and hours else []
-    return times, f"{' and '.join(times) or ' '.join(parts[:2])} {day_words(cron_days(parts[4]))}"
+    when, words = " ".join(times), " and ".join(times) or " ".join(parts[:2])
+    if len(times) > 2:
+        when = f"{times[0]} +{len(times) - 1}"
+        if len(minutes) == 1 and hours[-1] - hours[0] == len(hours) - 1:
+            when, words = f"{times[0]}-{times[-1]}", f"hourly {times[0]} to {times[-1]}"
+    return when, f"{words} {day_words(cron_days(parts[4]))}"
 
 
 def last_due(cron, now):
@@ -621,11 +626,11 @@ def catalog(entries, vaults, calendars, flows, synced, routed, repos, sites, lis
 
     hub = refresh = None
     for t in tasks:
-        times, words = schedule(t.get("cron"))
+        when, words = schedule(t.get("cron"))
         last = t["last"] if isinstance(t.get("last"), dict) else {}
         rid = node(f"run:{t['id']}", 2, t.get("title") or t["id"], "task", status=run_status(t, runs_at),
                    sub=words if t.get("enabled") is not False else f"paused · {words}", ref=t["id"],
-                   detail={"schedule": words, "times": times, "last": last.get("end") or "",
+                   detail={"schedule": words, "when": when, "last": last.get("end") or "",
                            "last_status": last.get("status") or "", "summary": last.get("summary") or "",
                            "skill": t.get("skill") or ""})
         if t.get("skill") == "para-ingest" and hub is None:
