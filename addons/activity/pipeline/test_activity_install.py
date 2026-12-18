@@ -49,8 +49,9 @@ README = ("# scripts\n\n| File | What it is | Config | Writes |\n|------|-----|-
           "| `sync.py` | A sync. | None | Notes |\n\nMore text.\n")
 
 
-def git(cwd, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+def git(cwd, *args):   # no auto maintenance: its detached run writes into .git during cleanup
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                    "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args],
                    cwd=cwd, check=True, capture_output=True)
 
 
@@ -65,9 +66,8 @@ class InstallCase(unittest.TestCase):
             target = cls.clone / "addons" / "activity" / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(HERE.parent / rel, target)
-        git(cls.clone, "init", "-q")
-        git(cls.clone, "add", "-A")
-        git(cls.clone, "commit", "-q", "-m", "fixture")
+        for args in ("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "fixture"):
+            git(cls.clone, *args)
         cls.shipped = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))["hooks"]
 
     def vault(self, claude=CLAUDE, settings=SETTINGS, readme=README, newline="\n"):

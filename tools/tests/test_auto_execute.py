@@ -447,8 +447,8 @@ class Executor(unittest.TestCase):
 
     def init_git(self):
         self.git("init", "-q")
-        self.git("config", "user.name", "t")
-        self.git("config", "user.email", "t@example.invalid")
+        for kv in "user.name=t", "user.email=t@example.invalid", "gc.auto=0", "maintenance.auto=false":
+            self.git("config", *kv.split("="))   # no detached run writes into .git during cleanup
         self.git("add", "-A")
         self.git("commit", "-qm", "start")
 
