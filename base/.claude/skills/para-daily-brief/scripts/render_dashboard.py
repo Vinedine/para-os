@@ -351,7 +351,8 @@ def page_data(scan, judgment, mechanical, local, name=None):
     registry entry already knows it; else it is looked up."""
     names = {p["person"]: p["name"] for p in scan.get("people") or []}
     tri, codes = triage(scan)
-    items = [dict(i, contact_name=names.get(i["contact"]) or i["contact_text"] or None)
+    items = [dict(i, contact_name=names.get(i["contact"]) or i["contact_text"] or None,
+                  last_touch_note=cut(i["last_touch_note"]), next_step=plain(i["next_step"]))
              for i in scan.get("pipeline_items") or []]
     name = name or display_name(scan["vault"])
     return {"vault": scan["vault"], "name": name, "today": scan["today"],

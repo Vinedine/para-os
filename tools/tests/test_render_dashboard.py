@@ -181,6 +181,20 @@ class Tasks(DashboardCase):
         self.assertEqual(owed["person_name"], "Piet Peeters")
         self.assertEqual([c["stage"] for c in got["pipeline"][0]["counts"]], ["Lead", "Proposal", "Won"])
 
+    def test_the_pipeline_cuts_a_long_last_touch_and_takes_the_marks_off_a_step(self):
+        root = build_people_vault(Path(self.tmp.name) / "people")
+        write(root, "resources/ideas/acme/brief.md",
+              "# acme\n\n**Stage:** Proposal (since 2026-09-01)\n"
+              "**Champion:** [An](../../../areas/network/an-aerts.md)\n"
+              "**Last touch:** 2026-09-14, An mailed `quote.pdf`; before it, 2026-09-10, a call\n")
+        write(root, "areas/network/an-aerts.md", "# An Aerts\n\n## Next actions\n"
+              "- [ ] Send `prices.xlsx` to An; she asked twice 📅 2026-09-22\n"
+              "  - for [acme](../../resources/ideas/acme/brief.md)\n")
+        got = data(render(json.loads(json.dumps(scan(root, date(2026, 9, 21)))))[1])
+        acme = next(i for i in got["pipeline_items"] if i["name"] == "acme")
+        self.assertEqual((acme["last_touch"], acme["last_touch_note"], acme["next_step"]),
+                         ("2026-09-14", "An mailed quote.pdf", "Send prices.xlsx to An; she asked twice"))
+
 
 class Drilldowns(DashboardCase):
 
