@@ -706,6 +706,12 @@ class Dashboard(VaultCase):
         # A lone contact lends its soonest card item to the one entity it champions.
         self.assertEqual(gamma["next_step"], "Send Piet the case study")
 
+    def test_a_link_in_a_next_step_reads_as_its_label(self):
+        write(self.root, "areas/network/piet-peeters.md", "# Piet Peeters\n\n## Next actions\n"
+              "- [ ] Send [Piet](piet-peeters.md) the [quote](../../resources/quote (signed).pdf) 📅 2026-09-24\n")
+        items = {i["name"]: i for i in scan(self.root, TODAY)["pipeline_items"]}
+        self.assertEqual(items["Gamma"]["next_step"], "Send Piet the quote")
+
     def test_people_owed_both_ways_with_the_latest_touch_and_its_source(self):
         rows = {p["person"]: p for p in self.report["people"]}
         self.assertNotIn("nobody", rows)
