@@ -1407,7 +1407,6 @@ const LIVE = JSON.parse(document.getElementById('live').textContent);
 const EVERY = 5000;
 const builtAt = (data) => Date.parse(data.meta.generated_at) || 0;
 let shown = 0;
-const show = (data) => { shown = builtAt(data); dash.show(data); };
 // one line for both sources, each clearing only its own words: the files' come first
 const said = {files: [], copy: []};
 const say = (from, ...words) => {
@@ -1417,6 +1416,8 @@ const say = (from, ...words) => {
   line.hidden = !text; line.querySelector('span').textContent = text || '';
   b.hidden = !label; b.textContent = label || ''; b.onclick = act || null;
 };
+// whichever source drew the data, the copy has nothing left to report
+const show = (data) => { shown = builtAt(data); say('copy'); dash.show(data); };
 
 const unpack = async (gz) => {
   const bytes = new Blob([Uint8Array.from(atob(gz), (c) => c.charCodeAt(0))]);
@@ -1431,7 +1432,6 @@ async function followCopy() {
     if (!snap.exists) { if (!snap.metadata.fromCache && !shown) { clearTimeout(slow); say('copy', 'No data yet: the next run of /para-command-center brings it.'); } return; }
     unpack(snap.data().gz).then((data) => {
       clearTimeout(slow);
-      if (!shown) say('copy');
       if (builtAt(data) > shown) show(data);
     }).catch(failed);
   }, failed);

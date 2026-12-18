@@ -1,7 +1,7 @@
 ---
 name: para-command-center
 description: Build and publish the Command Center, one page across every vault the registry lists - today's meetings, what is late or due, a map of every vault by neighbourhood and street with what came in this week and where it went, the scheduled runs, the repos and websites, and the weeks ahead. A script builds it from files on disk; the skill only reads the calendars and publishes. Read-only. Use when the operator runs several vaults and asks to "refresh the command center", "show me everything at once", "where do all my vaults stand", or types /para-command-center.
-allowed-tools: Bash(python3 *), Bash(py *), Read, Write, Artifact, ToolSearch, mcp__google-workspace__list_calendars, mcp__google-workspace__get_events, mcp__scheduled-tasks__list_scheduled_tasks, mcp__scheduled-tasks__list_task_runs
+allowed-tools: Bash(python3 *), Bash(py *), Read, Write, Artifact, ArtifactData, ToolSearch, mcp__google-workspace__list_calendars, mcp__google-workspace__get_events, mcp__scheduled-tasks__list_scheduled_tasks, mcp__scheduled-tasks__list_task_runs
 argument-hint: '[--offline] [--test]'
 ---
 <!-- reviewed with: claude-opus-5-5 -->
