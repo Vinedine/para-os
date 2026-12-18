@@ -622,6 +622,12 @@ class WholePage(unittest.TestCase):
         with mock.patch.object(cc, "TITLE", "Another page"):
             self.assertTrue(build("2026-03-11")["publish_page"])
 
+    def test_the_page_shows_the_logo_kept_in_the_para_os_home(self):
+        write(self.home, "brand/logo.svg", '<svg xmlns="http://www.w3.org/2000/svg"/>')
+        page = self.tmp / "cc.html"
+        self.assertEqual(self.run_main("--today", "2026-03-10", "--offline", "--out", str(page))[0], 0)
+        self.assertIn('<script id="logo" type="application/json">"data:image/svg+xml;base64,', page.read_text(encoding="utf-8"))
+
     def test_a_local_page_needs_no_out(self):
         code, out, _ = self.run_main("--publish", "local")
         self.assertEqual((code, json.loads(out)["publish"]), (0, "local"))

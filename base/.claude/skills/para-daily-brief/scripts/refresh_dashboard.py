@@ -50,7 +50,7 @@ for folder in (HERE, SHARED_DIR):
     if folder.is_dir() and str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 
-WATCHED_FOLDERS = ("projects", "areas", "triage", "resources/ideas")
+WATCHED_FOLDERS = ("projects", "areas", "triage", "resources/ideas", "resources/brand")
 
 
 def find_vault(start):

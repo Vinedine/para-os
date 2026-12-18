@@ -103,7 +103,7 @@ class Staleness(RefreshCase):
         render_now(self.root, today=TODAY)
         self.assertTrue(is_current(self.root))
 
-    def test_an_edited_action_file_a_new_triage_item_or_a_new_idea_makes_it_stale(self):
+    def test_an_edited_action_file_a_new_triage_item_a_new_idea_or_a_logo_makes_it_stale(self):
         render_now(self.root, today=TODAY)
         self.touch("projects/acme-website/actions.md", "# a\n\n- [ ] Rewritten\n")
         self.assertFalse(is_current(self.root))
@@ -112,6 +112,9 @@ class Staleness(RefreshCase):
         self.assertFalse(is_current(self.root))
         render_now(self.root, today=TODAY)
         self.touch("resources/ideas/fresh/brief.md", "# Fresh\n")
+        self.assertFalse(is_current(self.root))
+        render_now(self.root, today=TODAY)
+        self.touch("resources/brand/logo.svg", "<svg/>")
         self.assertFalse(is_current(self.root))
 
     def test_a_deleted_entity_makes_it_stale(self):

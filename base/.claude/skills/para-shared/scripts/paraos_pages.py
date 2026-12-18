@@ -7,6 +7,7 @@
     py -3 paraos_pages.py run --skill <skill> --scan <scan.json> --out-dir <folder> --vault <path>
     py -3 paraos_pages.py refresh --page <name> [--out-dir <folder>] --vault <path>
     py -3 paraos_pages.py match <title> [<listed title> ...]
+    py -3 paraos_pages.py logo <picture> --vault <path>
 
 A page has a name: a skill's own page is named for the skill (`daily-brief`), a page the vault
 declares for its script's stem (`vendor-board`). One index, `$PARAOS_HOME/cache/pages.json`,
@@ -47,6 +48,12 @@ A page no row builds, a skill with no single scan, or a scan that fails is its `
 and a `vault` just before `dashboard` dropped. It prints `{"match": <that title>}`, null when
 no listed title is the same page.
 
+`logo` makes a picture the logo the kit's pages show, and their installed app's icon: the one
+file `logo.<ending>` in the vault's `resources/brand/`, or in `brand/` of the para-os home for
+the page of no vault. An svg, png, jpg or webp, told by its content, of at most LOGO_MAX bytes;
+it replaces the one there, never the artwork in another format. It prints `logo`, the file written, and `error`, why the picture was
+refused, which changes nothing and exits 1. `page_logo` reads it, one put there by hand too.
+
 A live page (pages.md) is imported, not run from here: `fill_page` puts its data, or the files
 it follows, into a template beside `live-page.js`, the code every live page shares, and
 `live_page` writes its database document and returns what its printed line adds.
@@ -75,6 +82,9 @@ KIT_PAGES = {"daily-brief": "para-daily-brief", "command-center": "para-command-
 PAGES_HEADING = "pages"
 RUN_TIMEOUT = 300
 LIVE_SCRIPT = Path(__file__).with_name("live-page.js")
+LOGO_TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+LOGO_FILE_RE = re.compile(r"logo\.(svg|png|jpe?g|webp)", re.I)
+LOGO_MAX = 512 * 1024  # the page carries it whole
 # only the owner and editors write the data, and reading a file needs the desktop app's full access
 CAPABILITIES = {"db": {"rules": [{"path": "", "write": "admin"}]}, "desktop": {}}
 
@@ -185,6 +195,56 @@ def retire(page, replaced_by, paraos_home=None):
     return retired
 
 
+# --------------------------------------------------------------------- a page's logo
+
+def brand_dir(vault, paraos_home=None):
+    home = vault_key(vault) == vault_key(paraos_home_dir(paraos_home))
+    return Path(vault) / ("brand" if home else "resources/brand")
+
+
+def logo_files(folder):
+    return [p for p in sorted(folder.iterdir()) if LOGO_FILE_RE.fullmatch(p.name) and p.is_file()
+            ] if folder.is_dir() else []
+
+
+def logo_kind(raw):
+    """The LOGO_TYPES key of a picture, by its content. Raises ValueError with why a page cannot
+    show it."""
+    kind = ("png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "jpg" if raw.startswith(b"\xff\xd8\xff")
+            else "webp" if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+            else "svg" if b"<svg" in raw[:4096].lower() else None)
+    if not kind:
+        raise ValueError("it is no svg, png, jpg or webp picture")
+    if len(raw) > LOGO_MAX:
+        raise ValueError(f"it is {len(raw) // 1024} KB, and a logo is at most {LOGO_MAX // 1024} KB")
+    return kind
+
+
+def page_logo(vault, paraos_home=None):
+    """The logo as a data: URI, or None. One that cannot be shown is named on stderr."""
+    for path in logo_files(brand_dir(vault, paraos_home)):
+        try:
+            raw = path.read_bytes()
+            kind = logo_kind(raw)
+        except (OSError, ValueError) as wrong:
+            print(f"paraos_pages: {path.as_posix()} is not shown: {wrong}", file=sys.stderr)
+            continue
+        return f"data:{LOGO_TYPES[kind]};base64,{base64.b64encode(raw).decode('ascii')}"
+    return None
+
+
+def save_logo(vault, picture, paraos_home=None):
+    raw = Path(picture).read_bytes()
+    folder = brand_dir(vault, paraos_home)
+    path = folder / f"logo.{logo_kind(raw)}"
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    for old in logo_files(folder):
+        if not old.samefile(path):
+            old.unlink()
+    return path.resolve()
+
+
 # ----------------------------------------------------------------------- a live page
 
 def home_path(path):
@@ -196,12 +256,12 @@ def home_path(path):
         return path.as_posix()
 
 
-def fill_page(template, title, data, live=None):
+def fill_page(template, title, data, live=None, logo=None):
     """The page with `data` in it, or with none and the `live` files its installed app follows.
     The data goes in last, so nothing it holds is taken for a mark."""
     text = Path(template).read_text(encoding="utf-8").replace("__PARAOS_TITLE__", html.escape(title))
     text = text.replace("__PARAOS_LIVE_SCRIPT__", LIVE_SCRIPT.read_text(encoding="utf-8").rstrip())
-    for mark, value in (("__PARAOS_LIVE__", live), ("__PARAOS_DATA__", data)):
+    for mark, value in (("__PARAOS_LOGO__", logo), ("__PARAOS_LIVE__", live), ("__PARAOS_DATA__", data)):
         blob = json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")  # no tag closes the block
         text = text.replace(mark, blob)
     return text
@@ -373,6 +433,9 @@ def main(argv=None):
     m = sub.add_parser("match", help="the listed artifact title a page republishes to")
     m.add_argument("title")
     m.add_argument("listed", nargs="*")
+    o = sub.add_parser("logo", help="make a picture the logo a vault's pages show")
+    o.add_argument("picture")
+    o.add_argument("--vault", required=True, help="the vault, or the para-os home")
     args = ap.parse_args(argv)
     utf8_stdout()
 
@@ -389,6 +452,13 @@ def main(argv=None):
                           "error": None if retired else f"no page {args.page} in the index"},
                          ensure_ascii=False))
         return 0 if retired else 1
+    elif args.cmd == "logo":
+        try:
+            path, error = save_logo(args.vault, args.picture).as_posix(), None
+        except (OSError, ValueError) as wrong:
+            path, error = None, str(wrong)
+        print(json.dumps({"logo": path, "error": error}, ensure_ascii=False))
+        return 1 if error else 0
     elif args.cmd == "match":
         print(json.dumps({"match": match(args.title, args.listed)}, ensure_ascii=False))
     elif args.cmd == "refresh":

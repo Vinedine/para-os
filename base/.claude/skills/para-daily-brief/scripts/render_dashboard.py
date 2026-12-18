@@ -69,7 +69,7 @@ try:
     )
     from brief_scan import EMPHASIS_RE, SENTENCE_END_RE, first_end  # noqa: E402
     from paraos_pages import (  # noqa: E402
-        PUBLISH, cached, fill_page, home_path, live_page, local_page, publish_choice,
+        PUBLISH, cached, fill_page, home_path, live_page, local_page, page_logo, publish_choice,
         remembered_url, store,
     )
 except ImportError as missing:
@@ -507,7 +507,7 @@ def write_local(out, scan, judgment=None):
     on it always finds the new one whole."""
     title, data = brief(scan, judgment, local=True)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(fill_page(TEMPLATE, title, data), encoding="utf-8")
+    out.write_text(fill_page(TEMPLATE, title, data, logo=page_logo(scan["vault"])), encoding="utf-8")
     out.with_suffix(".built.js").write_text(f'window.PARAOS_BUILT = "{data["built"]}";\n',
                                             encoding="utf-8")
     return title
@@ -516,14 +516,15 @@ def write_local(out, scan, judgment=None):
 def write_claude(out, scan, judgment=None, embed=False):
     """The page for claude.ai at `out`; returns its title and what its printed line adds."""
     title, data = brief(scan, judgment)
+    logo = page_logo(scan["vault"])
     out.parent.mkdir(parents=True, exist_ok=True)
     if embed:
-        out.write_text(fill_page(TEMPLATE, title, data), encoding="utf-8")
+        out.write_text(fill_page(TEMPLATE, title, data, logo=logo), encoding="utf-8")
         if cached(scan["vault"], PAGE).get("shell"):
             store(scan["vault"], PAGE, shell=None)  # so that a later live run publishes its page again
         return title, {}
     text = fill_page(TEMPLATE, title, None, {"data": home_path(local_page(scan["vault"], PAGE)),
-                                             "name": data["name"]})
+                                             "name": data["name"]}, logo)
     out.write_text(text, encoding="utf-8")
     return title, live_page(scan["vault"], PAGE, out, text, data, data["built"])
 
