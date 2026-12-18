@@ -13,6 +13,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -83,6 +84,8 @@ class Rendering(RefreshCase):
         self.assertIn("the next /para-daily-brief run chooses with judgment", html)
         self.assertIn('"local": true', html)   # a page on this machine carries Work on this links
         self.assertTrue(stamp.is_file())
+        built = re.search(r'"built": "([^"]+)"', html).group(1)
+        self.assertIn(f'"{built}"', page.with_suffix(".built.js").read_text(encoding="utf-8"))
         self.assertEqual([], [p for p in self.root.rglob("*.html")])
 
     def test_the_cli_render_prints_where_the_page_went(self):

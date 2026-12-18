@@ -200,8 +200,7 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
   // header and next action
   $("title").innerHTML = "";
   $("title").append(document.createTextNode(D.name + " "), el("small", null, "· Daily Brief"));
-  var asof = "Data from " + short(D.today);
-  $("asof").textContent = asof;
+  $("asof").textContent = "Built " + short(D.built.slice(0, 10)) + " " + D.built.slice(11, 16);
   if (diff(TODAY, D.today) > 0) $("asof").append(el("span", "stale", " · " + diff(TODAY, D.today) + "d old, dates below count from today"));
   var nx = $("next");
   nx.append(el("strong", null, "Next action"));
@@ -435,8 +434,36 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
     });
   }
 
-  $("foot").textContent = "Generated " + D.today + " " + D.generated_by + " · read-only: repairs via /para-deep-clean" +
+  $("foot").textContent = "Generated " + D.generated_by + " · read-only: repairs via /para-deep-clean" +
     (D.local ? " · a local page: nothing on it leaves this machine." : "");
+
+  // a local page left open reloads once a newer one is in place, the open tile and rows kept.
+  // The marker is a script because a file:// page may load one but not fetch a file.
+  if (D.local) {
+    var KEY = "paraos-view", view = {};
+    var rowName = function (d) { var s = d.querySelector("summary"); return (s.querySelector(".name") || s).textContent; };
+    var rows = function () { return Array.prototype.slice.call(document.querySelectorAll("details")); };
+    try { view = JSON.parse(sessionStorage.getItem(KEY)) || {}; sessionStorage.removeItem(KEY); } catch (e) { /* no storage: nothing to restore */ }
+    TILES.forEach(function (row, i) { if (row[0] === view.tile) $("tiles").children[i].click(); });
+    rows().forEach(function (d) { d.open = (view.rows || []).indexOf(rowName(d)) >= 0; });
+    var seen = view.marker;  // reloaded for this one already: never twice, whatever the page holds
+    setInterval(function () {
+      var s = el("script");
+      s.src = location.href.replace(/\.html([?#].*)?$/, "") + ".built.js?" + Date.now();
+      s.onerror = function () { s.remove(); };
+      s.onload = function () {
+        s.remove();
+        var marker = window.PARAOS_BUILT;
+        if (marker === D.built || marker === seen) return;
+        try {
+          sessionStorage.setItem(KEY, JSON.stringify({marker: marker, tile: current,
+            rows: rows().filter(function (d) { return d.open; }).map(rowName)}));
+        } catch (e) { return; }
+        location.reload();
+      };
+      document.head.append(s);
+    }, 10000);
+  }
 })();
 </script>
 </body>

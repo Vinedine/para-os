@@ -99,6 +99,13 @@ class Page(DashboardCase):
         self.assertNotIn(" src=", page)
         self.assertIsNone(re.search(r"https?://", page))
 
+    def test_the_page_carries_the_time_it_was_built(self):
+        report = self.report()
+        _, page = render(report, self.judgment(report), built="2026-09-15T10:38:07")
+        self.assertEqual(data(page)["built"], "2026-09-15T10:38:07")
+        self.assertRegex(self.page(self.judgment(report), report)["built"],
+                         r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
+
     def test_both_dark_mode_guards_are_present(self):
         _, page = render(self.report(), self.judgment(self.report()))
         self.assertIn(':root:not([data-theme="light"])', page)
@@ -463,6 +470,7 @@ class Cli(DashboardCase):
         self.assertEqual((code, printed["title"], printed["page"], printed["publish"]),
                          (0, "BelFoot Dashboard", "daily-brief", "claude"))
         self.assertFalse(data(Path(printed["out"]).read_text(encoding="utf-8"))["local"])
+        self.assertFalse(Path(printed["out"]).with_suffix(".built.js").exists())
 
     def test_a_claude_page_needs_an_out_and_a_mechanical_render_no_judgment(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
@@ -478,7 +486,10 @@ class Cli(DashboardCase):
         page = local_page(self.root, PAGE)
         self.assertEqual(Path(printed["out"]), page)
         self.assertEqual(page, self.home / "cache" / "daily-brief" / "vault.html")
-        self.assertTrue(data(page.read_text(encoding="utf-8"))["local"])
+        got = data(page.read_text(encoding="utf-8"))
+        self.assertTrue(got["local"])
+        self.assertEqual((page.parent / "vault.built.js").read_text(encoding="utf-8"),
+                         'window.PARAOS_BUILT = "%s";\n' % got["built"])
 
 
 if __name__ == "__main__":

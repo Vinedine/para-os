@@ -7,14 +7,17 @@
 
 The page is `dashboard.html` beside this script with the data embedded: it loads nothing
 from the network, and its script works out lateness, days waited and days in stage from the
-day it is opened, so a page read two days after its data still reads right.
+day it is opened, so a page read two days after its data still reads right. Its header says
+when it was built, by this machine's clock.
 
 Where it goes, and the artifact it was last published to, is para-shared's
 `paraos_pages.py`, under the page name `daily-brief`; `--publish` records the choice there.
 Every action carries a Copy prompt button, `work_prompt`'s text for a new Claude Code
 session. A local page, the one scripts/refresh_dashboard.py keeps current, also carries "Work
 on this" links that open that session in the vault, which the artifact viewer refuses;
-`--out` is then not needed. Render prints one JSON line: `out`, `page`, `publish`, the
+`--out` is then not needed. Beside it, written after it, `<vault folder>.built.js` holds its
+build time: a page left open checks that file and reloads itself once it names another.
+Render prints one JSON line: `out`, `page`, `publish`, the
 page's `title` and `description`, and `url`, the artifact this vault's dashboard was last
 published to (null when none is remembered).
 
@@ -46,6 +49,7 @@ import html
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 SHARED_DIR = Path(__file__).resolve().parents[2] / "para-shared" / "scripts"
@@ -476,19 +480,37 @@ def mechanical_flags(scan):
 
 # --------------------------------------------------------------------------- the page
 
-def render(scan, judgment=None, local=False):
-    """The page: from the model's judgment file, or, with none, from the scan alone."""
+def render(scan, judgment=None, local=False, built=None):
+    """The page: from the model's judgment file, or, with none, from the scan alone. `built`
+    is the time its header gives, now when none is passed."""
     if scan.get("scope") != "vault":
         raise JudgmentError("the dashboard is a vault-wide page; an entity scope has none")
     mechanical = judgment is None
     if mechanical:
         judgment = {"flags": mechanical_flags(scan)}
-    data = page_data(scan, judgment, mechanical, local)
+    data = dict(page_data(scan, judgment, mechanical, local), built=built or build_time())
     title = f"{data['name']} Dashboard"
     template = TEMPLATE.read_text(encoding="utf-8")
     blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")  # no tag closes the block
     page = template.replace("__PARAOS_TITLE__", html.escape(title)).replace("__PARAOS_DATA__", blob)
     return title, page
+
+
+def build_time():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def write_page(out, scan, judgment=None, local=False):
+    """Render to `out` and return the title. A local page's marker goes last, so a page that
+    reloads on it always finds the new one whole."""
+    built = build_time()
+    title, page = render(scan, judgment, local, built)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page, encoding="utf-8")
+    if local:
+        out.with_suffix(".built.js").write_text(f'window.PARAOS_BUILT = "{built}";\n',
+                                                encoding="utf-8")
+    return title
 
 
 def main(argv=None):
@@ -529,12 +551,10 @@ def main(argv=None):
               file=sys.stderr)
         return 2
     try:
-        title, page = render(scan, judgment, local=publish == "local")
+        title = write_page(out, scan, judgment, local=publish == "local")
     except JudgmentError as wrong:
         print(f"render_dashboard: {wrong}", file=sys.stderr)
         return 2
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page, encoding="utf-8")
     print(json.dumps({"out": out.as_posix(), "page": PAGE, "publish": publish, "title": title,
                       "description": DESCRIPTION, "url": remembered_url(scan["vault"], PAGE)},
                      ensure_ascii=False))

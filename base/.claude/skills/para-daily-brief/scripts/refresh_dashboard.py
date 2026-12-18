@@ -9,8 +9,8 @@ The page is `render_dashboard.py --mechanical`, as a local page: every number th
 own page carries and every fired health flag, with the Next action picked by the brief's own
 sort and no agenda, which stay model work. It is written to
 `$PARAOS_HOME/cache/daily-brief/<vault folder>.html`,
-never inside the vault, beside a stamp of the files it was rendered from and a log of the
-last background run.
+never inside the vault, beside a stamp of the files it was rendered from, a log of the last
+background run, and the marker that makes a page left open reload itself.
 
 Without `--render`, the script is the hook: it resolves the vault from `--vault`, else
 `$CLAUDE_PROJECT_DIR`, else the working directory, walking up to the vault root, and exits
@@ -112,13 +112,11 @@ def render_now(vault, paraos_home=None, today=None):
     """Scan, render the numbers-only page and stamp what it was rendered from. The stamp is
     taken before the scan, so an edit made during the render is caught by the next run."""
     from brief_scan import scan
-    from render_dashboard import render
+    from render_dashboard import write_page
     page, stamp, _ = cache_paths(vault, paraos_home)
     seen = fingerprint(vault)
     report = json.loads(json.dumps(scan(vault, today or date.today(), paraos_home=paraos_home)))
-    title, html = render(report, local=True)
-    page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(html, encoding="utf-8")
+    title = write_page(page, report, local=True)
     stamp.write_text(json.dumps(seen) + "\n", encoding="utf-8")
     return {"out": page.as_posix(), "title": title}
 
