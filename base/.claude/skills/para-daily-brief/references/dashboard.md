@@ -5,8 +5,8 @@
 `scripts/render_dashboard.py` builds the page from the scan output plus a judgment file holding only what the model decided: the flag lines worth showing, the agenda, and the Next action. Its docstring gives the judgment file's fields.
 
 1. Write the judgment file beside the scan output, never inside the vault.
-2. Run `render_dashboard.py --scan <scan output> --judgment <judgment file> --out <scratchpad>/vault-dashboard.html`. It prints `out`, `page`, `publish`, the page's `title` and `description`, and the `url` this vault's dashboard was last published to.
-3. Publish it per [para-shared/pages.md](../../para-shared/pages.md), which owns where the page goes, the remembered URL and the title match that updates yesterday's page in place.
+2. Run `render_dashboard.py --scan <scan output> --judgment <judgment file> --out <scratchpad>/vault-dashboard.html`. It prints one line of JSON, which step 3 publishes from. Where no tool here writes an artifact's database, add `--embed`: the page then holds its data and is published like any other.
+3. Publish it per [para-shared/pages.md](../../para-shared/pages.md), as a live page where it goes to claude.ai. That file owns where the page goes, the remembered URL and the title match that updates yesterday's page in place.
 
 **Exit 2 over the judgment** (it named a task or flag the scan does not hold): fix the judgment and render again.
 
@@ -18,4 +18,4 @@
 
 ## Without a brief run
 
-`scripts/refresh_dashboard.py`, run from an end-of-turn hook its docstring gives, keeps the local page current under `$PARAOS_HOME/cache/daily-brief/` with no model run, if the operator wires it.
+`scripts/refresh_dashboard.py`, run from an end-of-turn hook its docstring gives, keeps the local page current under `$PARAOS_HOME/cache/daily-brief/` with no model run, if the operator wires it. The claude.ai page installed as a desktop app follows that file, so it too stays current between runs.

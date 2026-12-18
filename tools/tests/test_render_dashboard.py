@@ -10,7 +10,9 @@ a real vault or the machine's own cache. The page's script, which lays the data 
 it against the day it is opened, is not run here; what it is handed is.
 """
 
+import base64
 import contextlib
+import gzip
 import io
 import json
 import os
@@ -27,12 +29,18 @@ SCRIPTS = ROOT / "base" / ".claude" / "skills" / "para-daily-brief" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from brief_scan import scan
-from render_dashboard import PAGE, JudgmentError, cut, main, mechanical_now, render
-from paraos_pages import local_page, publish_choice, remember, remembered_url
+from render_dashboard import PAGE, TEMPLATE, JudgmentError, brief, cut, main, mechanical_now
+from paraos_pages import cached, fill_page, home_path, local_page, publish_choice, remember, remembered_url
 from test_brief_scan import build_people_vault, build_vault, write
 
 TODAY = date(2026, 9, 15)
 DATA_RE = re.compile(r'<script id="data" type="application/json">(.*?)</script>', re.S)
+
+
+def render(*args, **kw):
+    """The title, and the page with its data in it."""
+    title, held = brief(*args, **kw)
+    return title, fill_page(TEMPLATE, title, held)
 
 
 def data(page):
@@ -99,6 +107,13 @@ class Page(DashboardCase):
         self.assertNotIn(" src=", page)
         self.assertIsNone(re.search(r"https?://", page))
 
+    def test_the_page_carries_the_time_it_was_built(self):
+        report = self.report()
+        _, page = render(report, self.judgment(report), built="2026-09-15T10:38:07")
+        self.assertEqual(data(page)["built"], "2026-09-15T10:38:07")
+        self.assertRegex(self.page(self.judgment(report), report)["built"],
+                         r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
+
     def test_both_dark_mode_guards_are_present(self):
         _, page = render(self.report(), self.judgment(self.report()))
         self.assertIn(':root:not([data-theme="light"])', page)
@@ -109,13 +124,14 @@ class Page(DashboardCase):
               "# a\n\n- [ ] Fix </script><script>alert(1)</script> & co 📅 2026-09-01\n")
         _, page = render(self.report(), self.judgment(self.report()))
         self.assertNotIn("<script>alert", page)
-        self.assertEqual(page.count("</script>"), 2)
+        self.assertEqual(page.count("</script>"), TEMPLATE.read_text(encoding="utf-8").count("</script>"))
         self.assertIn("</script><script>alert(1)", json.dumps(data(page), ensure_ascii=False))
 
-    def test_a_judgment_string_reaches_the_page_escaped(self):
+    def test_a_judgment_string_reaches_the_page_as_text_never_as_markup(self):
         report = self.report()
-        got = self.page(self.judgment(report, flags=["**x** <b>y</b> `z`"]), report)
-        self.assertEqual(got["flags"][0]["html"], "<b>x</b> &lt;b&gt;y&lt;/b&gt; <code>z</code>")
+        got = self.page(self.judgment(report, flags=["**x** <b>y</b> [z](a.md)"]), report)
+        self.assertEqual(got["flags"][0]["rich"], "**x** <b>y</b> z")
+        self.assertIsNone(re.search(r"innerHTML = (?!ICON_|SHELL|\"\")", TEMPLATE.read_text(encoding="utf-8")))
 
 
 class Tasks(DashboardCase):
@@ -199,12 +215,12 @@ class Drilldowns(DashboardCase):
         report = self.report()
         flag = {"text": "**No deep clean recorded**", "kind": "deep_clean_due"}
         got = self.page(self.judgment(report, flags=[flag]), report)["flags"]
-        self.assertEqual(got, [{"html": "<b>No deep clean recorded</b>", "tasks": [], "rows": []}])
+        self.assertEqual(got, [{"rich": "**No deep clean recorded**", "tasks": [], "rows": []}])
 
     def test_a_plain_string_flag_opens_on_nothing(self):
         report = self.report()
         got = self.page(self.judgment(report, flags=["**x: 14 open**"]), report)["flags"]
-        self.assertEqual(got, [{"html": "<b>x: 14 open</b>", "tasks": [], "rows": []}])
+        self.assertEqual(got, [{"rich": "**x: 14 open**", "tasks": [], "rows": []}])
 
     def test_an_idea_carries_its_stage_date_revisit_and_the_actions_naming_it(self):
         write(self.root, "resources/ideas/acme-deal/brief.md",
@@ -249,7 +265,7 @@ class Judgment(DashboardCase):
 
     def test_the_next_action_names_where_it_sits(self):
         got = self.page(self.judgment(self.report()))["next_action"]
-        self.assertEqual((got["html"], got["where"], got["note"]),
+        self.assertEqual((got["rich"], got["where"], got["note"]),
                          ("Open the file", "business:4", None))
 
     def test_the_next_action_carries_a_prompt_with_its_file_and_line_where_it_names_them(self):
@@ -268,7 +284,7 @@ class Judgment(DashboardCase):
             {"label": "Today", "events": [{"when": "09:30", "title": "**Call**", "sub": "Ann"}]},
             {"label": "Tomorrow", "events": []}], agenda_note="Calendar unread"), report)
         self.assertEqual(got["agenda"], [{"label": "Today", "events": [
-            {"when": "09:30", "html": "<b>Call</b> · Ann"}]}])
+            {"when": "09:30", "rich": "**Call** · Ann"}]}])
         self.assertEqual(got["agenda_note"], "Calendar unread")
 
     def test_an_entity_scope_has_no_page(self):
@@ -280,7 +296,7 @@ class Mechanical(DashboardCase):
 
     def test_the_next_action_is_the_first_of_the_briefs_own_sort(self):
         got = self.page()
-        self.assertEqual((got["next_action"]["html"], got["generated_by"], got["agenda"]),
+        self.assertEqual((got["next_action"]["rich"], got["generated_by"], got["agenda"]),
                          ("Late thing", "from the scan alone", []))
         self.assertIn("the next /para-daily-brief run chooses", got["next_action"]["note"])
 
@@ -305,7 +321,7 @@ class Mechanical(DashboardCase):
         other = Path(self.tmp.name) / "quiet"
         write(other, "areas/work/actions.md", "# a\n\n- [ ] Someday\n")
         got = data(render(json.loads(json.dumps(scan(other, TODAY))))[1])
-        self.assertEqual(got["next_action"]["html"], "Nothing is overdue or due this week.")
+        self.assertEqual(got["next_action"]["rich"], "Nothing is overdue or due this week.")
 
     def test_every_fired_flag_is_worded_and_opens_on_its_items(self):
         write(self.home, "data/deep-clean/vault.txt", "2026-09-01\n")
@@ -322,28 +338,28 @@ class Mechanical(DashboardCase):
         flags = self.page(report=report)["flags"]
         self.assertEqual(len(flags), len(fired))
         self.assertTrue(all(f["tasks"] or f["rows"] for f in flags))
-        text = " ".join(f["html"] for f in flags)
-        self.assertIn("busy: 12 open</b>, over the cap of 8", text)
+        text = " ".join(f["rich"] for f in flags)
+        self.assertIn("busy: 12 open**, over the cap of 8", text)
         self.assertIn("Weekly review", " ".join(json.dumps(f) for f in flags) +
                       json.dumps(self.page(report=report)["tasks"]))
         self.assertIn("projects/acme-website/brief.md: 502 lines", text)
         self.assertIn("undated", text)
-        self.assertIn("<b>stalled: nothing open</b>, and 1 more", text)
-        self.assertIn("<b>1 done item with its box open</b> (areas/busy/actions.md:15)", text)
+        self.assertIn("**stalled: nothing open**, and 1 more", text)
+        self.assertIn("**1 done item with its box open** (areas/busy/actions.md:15)", text)
 
     def test_a_deep_clean_due_is_worded_with_its_date_or_as_never_recorded(self):
-        self.assertIn("<b>No <code>/para-deep-clean</code> recorded</b>",
-                      " ".join(f["html"] for f in self.page()["flags"]))
+        self.assertIn("**No `/para-deep-clean` recorded**",
+                      " ".join(f["rich"] for f in self.page()["flags"]))
         write(self.home, "data/deep-clean/vault.txt", "2026-08-01\n")
-        self.assertIn("<b>Last <code>/para-deep-clean</code> 2026-08-01</b> (45 days ago)",
-                      " ".join(f["html"] for f in self.page()["flags"]))
+        self.assertIn("**Last `/para-deep-clean` 2026-08-01** (45 days ago)",
+                      " ".join(f["rich"] for f in self.page()["flags"]))
 
     def test_open_card_checkboxes_are_worded_as_the_vaults_own_rule(self):
         write(self.root, "CLAUDE.md", "# BelFoot Vault Conventions\n\n"
               "### Where a checkbox may live\n\n| Bucket | `actions.md` | State |\n|---|---|---|\n"
               "| `areas/network/` | **never** | a checkbox on a card is a filing error |\n")
         write(self.root, "areas/network/ann-smet.md", "# Ann\n\n## Next actions\n\n- [ ] Call\n")
-        text = " ".join(f["html"] for f in self.page()["flags"])
+        text = " ".join(f["rich"] for f in self.page()["flags"])
         self.assertIn("2 under areas/network/ (worst: areas/network/ann-smet.md, 1)", text)
         self.assertIn("this vault's contact cards hold none", text)
         self.assertNotIn("archive hygiene", text)
@@ -362,9 +378,9 @@ class SilentSource(DashboardCase):
 
     def test_a_silent_source_is_worded_and_opens_on_its_ledger(self):
         flag = next(f for f in self.page(report=self.silent_report())["flags"]
-                    if "granola" in f["html"])
-        self.assertIn("<b>granola: nothing since 2026-09-01</b> (14 days, expected every week)",
-                      flag["html"])
+                    if "granola" in f["rich"])
+        self.assertIn("**granola: nothing since 2026-09-01** (14 days, expected every week)",
+                      flag["rich"])
         self.assertTrue(flag["rows"][0]["label"].endswith("data/granola/synced.json"))
 
     def test_a_judgment_flag_opens_only_on_a_source_the_scan_flagged(self):
@@ -462,7 +478,35 @@ class Cli(DashboardCase):
         code, printed = self.run_main(self.files() + ["--out", str(Path(self.tmp.name) / "o.html")])
         self.assertEqual((code, printed["title"], printed["page"], printed["publish"]),
                          (0, "BelFoot Dashboard", "daily-brief", "claude"))
-        self.assertFalse(data(Path(printed["out"]).read_text(encoding="utf-8"))["local"])
+        self.assertFalse(Path(printed["out"]).with_suffix(".built.js").exists())
+
+    def claude(self, *more):
+        code, printed = self.run_main(self.files() + ["--out", str(Path(self.tmp.name) / "o.html"), *more])
+        self.assertEqual(code, 0)
+        return printed, Path(printed["out"]).read_text(encoding="utf-8")
+
+    def test_a_claude_page_holds_no_data_and_names_the_local_page_its_app_follows(self):
+        printed, page = self.claude()
+        self.assertIsNone(data(page))
+        self.assertIn('{"data": "%s", "name": "BelFoot"}' % home_path(local_page(self.root, PAGE)), page)
+        self.assertNotIn("__PARAOS_", page)
+        document = json.loads(Path(printed["data"]).read_text(encoding="utf-8"))
+        held = json.loads(gzip.decompress(base64.b64decode(document["gz"])))
+        self.assertEqual((held["name"], held["local"], held["built"]), ("BelFoot", False, document["built"]))
+
+    def test_a_claude_page_is_published_again_only_when_it_changed(self):
+        first, _ = self.claude()
+        self.assertTrue(first["publish_page"])
+        remember(self.root, PAGE, "https://example.invalid/b", first["title"], shell=first["shell"])
+        self.assertFalse(self.claude()[0]["publish_page"])
+
+    def test_an_embedded_page_holds_its_data_and_the_next_live_run_publishes_again(self):
+        remember(self.root, PAGE, "https://example.invalid/b", "BelFoot Dashboard", shell=self.claude()[0]["shell"])
+        printed, page = self.claude("--embed")
+        self.assertFalse(data(page)["local"])
+        self.assertNotIn("publish_page", printed)
+        self.assertIsNone(cached(self.root, PAGE)["shell"])
+        self.assertTrue(self.claude()[0]["publish_page"])
 
     def test_a_claude_page_needs_an_out_and_a_mechanical_render_no_judgment(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
@@ -478,7 +522,10 @@ class Cli(DashboardCase):
         page = local_page(self.root, PAGE)
         self.assertEqual(Path(printed["out"]), page)
         self.assertEqual(page, self.home / "cache" / "daily-brief" / "vault.html")
-        self.assertTrue(data(page.read_text(encoding="utf-8"))["local"])
+        got = data(page.read_text(encoding="utf-8"))
+        self.assertTrue(got["local"])
+        self.assertEqual((page.parent / "vault.built.js").read_text(encoding="utf-8"),
+                         'window.PARAOS_BUILT = "%s";\n' % got["built"])
 
 
 if __name__ == "__main__":
