@@ -619,7 +619,6 @@ def nothing_open(vault, tasks, per_file_dates):
 # reads: the lanes and flags above are the brief's, and the review adds its own report key.
 
 REVIEW_DAYS = {"week": 7, "month": 30}
-NAME_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
 
 def review_window(arg, today):
@@ -698,7 +697,7 @@ def staged_entities(vault, lc):
                 if matched:
                     closed = (row.get("section") or "").strip().lower() == "closed"
                     out[(s["home"], row["line"])] = {
-                        "name": NAME_LINK_RE.sub(r"\1", row["name"]).strip(), "path": s["home"],
+                        "name": link_labels(row["name"]).strip(), "path": s["home"],
                         "line": row["line"], "stage": matched["name"], "since": info["since"],
                         "terminal": matched["terminal"], "closed": closed or matched["terminal"]}
             continue
@@ -855,7 +854,7 @@ def last_touch(text):
     m = DATE_RE.search(text or "")
     if not m:
         return None, (text or "").strip()
-    return m.group(0), NAME_LINK_RE.sub(r"\1", text[m.end():]).strip(" ,;-")
+    return m.group(0), link_labels(text[m.end():]).strip(" ,;-")
 
 
 def next_step_for(e, contact, tasks, deals_of):
@@ -869,7 +868,7 @@ def next_step_for(e, contact, tasks, deals_of):
             deals_of.get(contact, 0) == 1 or (home and any(x.startswith(home) for x in t["links"])))
         if mine or theirs:
             wait = t.get("waiting_on")
-            return f"waiting on them: {wait['what'] or 'a reply'}" if wait else headline(t["text"])
+            return f"waiting on them: {wait['what'] or 'a reply'}" if wait else headline(link_labels(t["text"]))
     return None
 
 
@@ -889,7 +888,7 @@ def pipeline_items(vault, tasks):
                 fields, step = header_fields(vault / e["path"]), ""
             card, raw = contact_of(vault, e["path"], {k: v for k, v in fields.items()
                                                       if isinstance(v, str)})
-            found.append((lc, e, card, raw, fields, NAME_LINK_RE.sub(r"\1", step)))
+            found.append((lc, e, card, raw, fields, link_labels(step)))
     deals_of = {}
     for _, _, card, _, _, _ in found:
         if card:
@@ -899,7 +898,7 @@ def pipeline_items(vault, tasks):
         touched, note = last_touch(field_ci(fields, "Last touch"))
         out.append({"lifecycle": lc["heading"], "stage": e["stage"], "name": e["name"],
                     "contact": card,
-                    "contact_text": NAME_LINK_RE.sub(r"\1", raw).split("(")[0].strip(" *"),
+                    "contact_text": link_labels(raw).split("(")[0].strip(" *"),
                     "since": e["since"], "last_touch": touched, "last_touch_note": note,
                     "next_step": step or next_step_for(e, card, tasks, deals_of)})
     return out
