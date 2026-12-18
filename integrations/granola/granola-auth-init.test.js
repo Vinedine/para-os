@@ -17,6 +17,14 @@ const { gcm, macKey, macDecrypt, decrypt } = require("./granola-auth-init.js");
 
 const STORE = { workos_tokens: JSON.stringify({ access_token: "a.b.c", refresh_token: "r1" }) };
 
+const TEMP = [];
+process.on("exit", () => {
+  for (const d of TEMP) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
+});
+// Resolved, as Node resolves a script's own folder: macOS spells its temp folder two ways.
+const TMP = fs.realpathSync(os.tmpdir());
+const tempDir = () => { const d = fs.mkdtempSync(path.join(TMP, "granola-init-")); TEMP.push(d); return d; };
+
 // Chromium's macOS scheme: "v10", then AES-128-CBC under PBKDF2(password), IV of 16 spaces.
 function macEncrypt(plain, password) {
   const c = crypto.createCipheriv("aes-128-cbc", macKey(password), Buffer.alloc(16, " "));
@@ -61,7 +69,7 @@ function runWith(env, code) {
 }
 
 test("an older app's plain supabase.json is read as it is", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "granola-app-"));
+  const dir = tempDir();
   fs.writeFileSync(path.join(dir, "supabase.json"), JSON.stringify(STORE));
   const r = runWith({ GRANOLA_APP_DIR: dir },
     `process.stdout.write(JSON.stringify(require(${JSON.stringify(path.join(__dirname, "granola-auth-init.js"))}).readStore()))`);
@@ -70,7 +78,7 @@ test("an older app's plain supabase.json is read as it is", () => {
 });
 
 test("a missing token store names the folder it looked in", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "granola-app-"));
+  const dir = tempDir();
   const r = runWith({ GRANOLA_APP_DIR: dir },
     `require(${JSON.stringify(path.join(__dirname, "granola-auth-init.js"))}).readStore()`);
   assert.notStrictEqual(r.status, 0);
@@ -95,13 +103,6 @@ test("a store that the data key does not open is refused by name", () => {
 // run on every OS.
 
 const AUTH_INIT = path.join(__dirname, "granola-auth-init.js");
-const TEMP = [];
-process.on("exit", () => {
-  for (const d of TEMP) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
-});
-// Resolved, as Node resolves a script's own folder: macOS spells its temp folder two ways.
-const TMP = fs.realpathSync(os.tmpdir());
-const tempDir = () => { const d = fs.mkdtempSync(path.join(TMP, "granola-init-")); TEMP.push(d); return d; };
 
 const PRELOAD = path.join(tempDir(), "preload.js");
 fs.writeFileSync(PRELOAD, `

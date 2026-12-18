@@ -131,16 +131,14 @@ def vault_md(marker, header=""):
 class CloneCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="upgrade-scan-")).resolve()
+        tmp = tempfile.TemporaryDirectory(prefix="upgrade-scan-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.tmp = Path(tmp.name).resolve()
         cls.clone = cls.tmp / "para-os"
         cls.clone.mkdir()
         build_clone(cls.clone)
         cls.rev_a = git_in(cls.clone, "rev-parse", "main~1")
         cls.rev_b = git_in(cls.clone, "rev-parse", "main")
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     @classmethod
     def vault(cls, name, marker="2026.09.01", files=(), header=""):

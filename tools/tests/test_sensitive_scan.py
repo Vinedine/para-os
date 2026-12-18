@@ -360,14 +360,14 @@ class Files(unittest.TestCase):
         self.assertEqual(len(find(self.root)), 1)
 
     def test_a_symlink_is_not_followed(self):
-        outside = write(tempfile.mkdtemp(), "x.txt", "password: hunter2\n")
-        self.addCleanup(outside.unlink)
-        link = self.root / "link.md"
+        outside = write(self.root, "x.txt", "password: hunter2\n")
+        vault = self.root / "vault"
+        vault.mkdir()
         try:
-            link.symlink_to(outside)
+            (vault / "link.md").symlink_to(outside)
         except (OSError, NotImplementedError):
             self.skipTest("no symlinks here")
-        self.assertEqual(find(self.root), [])
+        self.assertEqual(find(vault), [])
 
     def test_declared_patterns_reach_the_walk(self):
         write(self.root, "a.md", "number C-000123\n")

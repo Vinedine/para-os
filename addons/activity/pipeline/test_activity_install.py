@@ -16,18 +16,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 INSTALLER = HERE / "activity_install.py"
-os.environ["PARAOS_HOME"] = tempfile.mkdtemp()   # no hook a proof fires reads the real one
 
-# A proof's hook takes its lock in the temp folder, so this module's tests get one of their own
-# and put the real one back after.
-_TEMP_VARS = ("TMPDIR", "TEMP", "TMP")
+# A proof's hook reads PARAOS_HOME and takes its lock in the temp folder, so this module's tests
+# get a folder of their own for both and put the real ones back after.
+_VARS = ("PARAOS_HOME", "TMPDIR", "TEMP", "TMP")
 _saved = {}
 
 
 def setUpModule():
     _saved["dir"] = tempfile.TemporaryDirectory()
-    _saved["env"] = {name: os.environ.get(name) for name in _TEMP_VARS}
-    for name in _TEMP_VARS:
+    _saved["env"] = {name: os.environ.get(name) for name in _VARS}
+    for name in _VARS:
         os.environ[name] = _saved["dir"].name
 
 
@@ -58,7 +57,9 @@ def git(cwd, *args):
 class InstallCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="activity-install-"))
+        tmp = tempfile.TemporaryDirectory(prefix="activity-install-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.tmp = Path(tmp.name)
         cls.clone = cls.tmp / "para-os"
         for rel in ("para-os/activity.md", "pipeline/activity.py", "pipeline/hooks.json"):
             target = cls.clone / "addons" / "activity" / rel
@@ -68,10 +69,6 @@ class InstallCase(unittest.TestCase):
         git(cls.clone, "add", "-A")
         git(cls.clone, "commit", "-q", "-m", "fixture")
         cls.shipped = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))["hooks"]
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def vault(self, claude=CLAUDE, settings=SETTINGS, readme=README, newline="\n"):
         root = Path(tempfile.mkdtemp(prefix="vault ", dir=self.tmp))

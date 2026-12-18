@@ -211,7 +211,9 @@ class KitSignal(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp())
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.tmp = Path(tmp.name)
         cls.home = cls.tmp / "paraos"
         (cls.home / "para-os").mkdir(parents=True)
         build_clone(cls.home / "para-os")
@@ -222,10 +224,6 @@ class KitSignal(unittest.TestCase):
                          ("ahead", {"marker": "2026.10.02"})):
             build_kit_vault(cls.tmp / name, **kw)
             cls.entries.append({"name": name, "path": str(cls.tmp / name)})
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def kits(self, home=None):
         report = build_report(self.entries, TODAY, str(home or self.home))

@@ -12,7 +12,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,12 +65,18 @@ def entry(run, cases, model="m", partial=False):
     return {"run": run, "model": model, "partial": partial, "cases": cases}
 
 
+def temp(case):
+    """A folder of the test's own, gone when it ends."""
+    tmp = tempfile.TemporaryDirectory(prefix="test-eval-")
+    case.addCleanup(tmp.cleanup)
+    return Path(tmp.name)
+
+
 class Repo(unittest.TestCase):
     """A throwaway repo standing in for this one, every path eval.py reads patched to it."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="test-eval-"))
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = temp(self)
         self.repo = repo = self.tmp / "repo"
         write(repo, "base/.claude/skills/para-x/SKILL.md", "after\n")
         (repo / "addons").mkdir()
@@ -258,16 +263,13 @@ class History(unittest.TestCase):
         self.assertNotIn("without", line["cases"]["b"])
 
     def test_an_unreadable_line_is_skipped(self):
-        path = Path(tempfile.mkdtemp(prefix="test-eval-")) / "history.jsonl"
-        self.addCleanup(shutil.rmtree, path.parent, ignore_errors=True)
+        path = temp(self) / "history.jsonl"
         path.write_text('{"run": "1"}\nnot json\n[1]\n{"run": "2"}\n', encoding="utf-8")
         self.assertEqual([h["run"] for h in eval_tool.read_history(path)], ["1", "2"])
         self.assertEqual(eval_tool.read_history(path.parent / "none.jsonl"), [])
 
     def test_a_run_without_a_result_has_no_line(self):
-        empty = Path(tempfile.mkdtemp(prefix="test-eval-"))
-        self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
-        self.assertEqual(eval_tool.run_record(empty, set()), (None, None))
+        self.assertEqual(eval_tool.run_record(temp(self), set()), (None, None))
 
 
 class Flags(unittest.TestCase):
@@ -312,8 +314,7 @@ class Flags(unittest.TestCase):
 
 class Summary(unittest.TestCase):
     def summary(self, runs, suite=None, cases=None, regression=None, history=(), **top):
-        out_dir = Path(tempfile.mkdtemp(prefix="test-eval-"))
-        self.addCleanup(shutil.rmtree, out_dir, ignore_errors=True)
+        out_dir = temp(self)
         cases = cases or [{"name": "a", "aggregates": {"score": 1.0}, "arms": {"with": runs}}]
         (out_dir / "aggregate-result.json").write_text(json.dumps({
             "claudeVersion": "2.1.0", "suite": {"judgeModel": "sonnet", **(suite or {})},
@@ -322,8 +323,7 @@ class Summary(unittest.TestCase):
                                           history)
 
     def test_names_the_model_a_kept_trace_ran_on(self):
-        trace = Path(tempfile.mkdtemp(prefix="test-eval-")) / "trace.jsonl"
-        self.addCleanup(shutil.rmtree, trace.parent, ignore_errors=True)
+        trace = temp(self) / "trace.jsonl"
         trace.write_text(json.dumps({"type": "system", "subtype": "hook_started"}) + "\n" +
                          json.dumps({"type": "system", "subtype": "init",
                                      "model": "claude-test-1"}) + "\n", encoding="utf-8")
@@ -336,8 +336,6 @@ class Summary(unittest.TestCase):
         self.assertIn("model ?, judge", self.summary(gone))
 
     def test_no_result_says_so(self):
-        empty = Path(tempfile.mkdtemp(prefix="test-eval-"))
-        self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
         self.assertIn("No result", eval_tool.summary_markdown(None, None))
 
     def two_sets(self, history=(), **top):
@@ -576,8 +574,7 @@ class Git(unittest.TestCase):
     """The functions that read this checkout, on a real throwaway repository."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="test-eval-"))
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tmp = temp(self)
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         p = mock.patch.object(eval_tool, "ROOT", self.repo)

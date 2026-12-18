@@ -29,8 +29,21 @@ const doc = (...content) => ({ type: "doc", content });
 const para = (...content) => ({ type: "paragraph", content });
 const text = (t, marks) => ({ type: "text", text: t, ...(marks ? { marks } : {}) });
 
+// Each case runs granola.js in a throwaway vault; without this they accumulate in the OS temp
+// directory, one tree per call, every run. Cleared on exit rather than per test so a failing
+// case can still be inspected while the process is alive.
+const TEMP = [];
+// The OS temp folder has two spellings on macOS (/var is a link to /private/var), and Node hands
+// an installed script the resolved one as __dirname. Resolving it here too means a path the
+// script reports can be compared with one built from TMP.
+const TMP = fs.realpathSync(os.tmpdir());
+process.on("exit", () => {
+  for (const d of TEMP) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
+});
+const tempDir = () => { const d = fs.mkdtempSync(path.join(TMP, "granola-")); TEMP.push(d); return d; };
+
 test("readJson: a file saved with a byte-order mark is still JSON", () => {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "granola-")), "x.json");
+  const f = path.join(tempDir(), "x.json");
   fs.writeFileSync(f, "\uFEFF" + JSON.stringify({ a: 1 }), "utf8");
   assert.deepStrictEqual(readJson(f), { a: 1 });
 });
@@ -384,19 +397,6 @@ test("the closing summary accounts for meetings routed to other vaults", () => {
 // These run granola.js inside a throwaway vault, one child process per config, because the
 // config is read once at module load and Node caches the module.
 
-
-// Each case runs granola.js in a throwaway vault; without this they accumulate in the OS temp
-// directory, one tree per call, every run. Cleared on exit rather than per test so a failing
-// case can still be inspected while the process is alive.
-const TEMP_VAULTS = [];
-// The OS temp folder has two spellings on macOS (/var is a link to /private/var), and Node hands
-// an installed script the resolved one as __dirname. Resolving it here too means a path the
-// script reports can be compared with one built from TMP.
-const TMP = fs.realpathSync(os.tmpdir());
-process.on("exit", () => {
-  for (const d of TEMP_VAULTS) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
-});
-
 // The source of a script that runs granola.js as if it were installed in `scripts`. Rather than
 // copy the file there, it compiles this folder's granola.js under its own filename, so coverage
 // is counted against it, and hands it `scripts` as __dirname: the one thing a copy would change.
@@ -417,8 +417,7 @@ function granolaRunner(scripts, { asMain = false, then = "" } = {}) {
 
 // `config` is written as JSON, or as it is when it is a string, so a malformed file can be tested.
 function inVault(config, expr, { vaultName = "myvault", siblings = [], argv = [], allowFailure = false } = {}) {
-  const parent = fs.mkdtempSync(path.join(TMP, "granola-"));
-  TEMP_VAULTS.push(parent);
+  const parent = tempDir();
   const scripts = path.join(parent, vaultName, "resources", "scripts");
   fs.mkdirSync(scripts, { recursive: true });
   if (config != null) {
@@ -629,8 +628,7 @@ globalThis.fetch = async (url, init = {}) => {
 // folder once the note's transcript is fetched, so the note can no longer be put in place.
 function syncInVault(docs, { tz = "UTC", notes = {}, ledgers = {}, responses = {}, sideEntry = null, expectStatus = 0,
                              argv = ["--write"], config = null, siblings = [], auth = null, block = null } = {}) {
-  const parent = fs.mkdtempSync(path.join(TMP, "granola-"));
-  TEMP_VAULTS.push(parent);
+  const parent = tempDir();
   const scripts = path.join(parent, "myvault", "resources", "scripts");
   const triage = path.join(parent, "myvault", "triage");
   fs.mkdirSync(scripts, { recursive: true });
