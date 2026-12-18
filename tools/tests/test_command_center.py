@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
 
@@ -627,6 +628,23 @@ class WholePage(unittest.TestCase):
         page = self.tmp / "cc.html"
         self.assertEqual(self.run_main("--today", "2026-03-10", "--offline", "--out", str(page))[0], 0)
         self.assertIn('<script id="logo" type="application/json">"data:image/svg+xml;base64,', page.read_text(encoding="utf-8"))
+
+    def test_the_page_is_a_header_and_its_views_the_two_rows_a_desktop_window_fits(self):
+        rows, open_tags = [], []
+
+        class Rows(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if open_tags and open_tags[-1] == "cc":
+                    rows.append(dict(attrs).get("class"))
+                if tag not in ("br", "hr", "img", "input", "link", "meta"):
+                    open_tags.append(dict(attrs).get("class") or tag)
+
+            def handle_endtag(self, tag):
+                open_tags.pop()
+
+        Rows().feed(cc.TEMPLATE.read_text(encoding="utf-8"))
+        self.assertEqual(open_tags, [])
+        self.assertEqual(rows, ["cc-head", "cc-view", "cc-view", "cc-view"])
 
     def test_a_local_page_needs_no_out(self):
         code, out, _ = self.run_main("--publish", "local")
