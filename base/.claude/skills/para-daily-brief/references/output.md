@@ -9,6 +9,7 @@ The terminal layout, filtered to the argument's sections.
 ```
 [P] ticketing-platform-replacement  ██████████ 14 open · 2 🔴 · 10 undated
 [P] cashless-stadium-rollout        █████░░░░░  7 open ·         5 undated
+
 [A] network (3 with open items)     ███░░░░░░░  4 open · 1 🔴 ·  2 undated
 (+N more entities · M open)
 ```
@@ -49,7 +50,7 @@ The terminal layout, filtered to the argument's sections.
 
 **A triage item the scan's `triage_preview` marks `auth` is never listed**: it is counted on the codes line, which is omitted at zero ([connectors.md](../../para-shared/connectors.md#sign-in-and-security-codes)).
 
-📊 Vault state shows the top 10 entities by open count, the rest on the `(+N more)` line, in a fenced block: bars 10 wide, the row's `bar` in `█`, padded with `░`. In `all`, append one full section per bucket, each a complete list in the Now line format, after Health flags.
+📊 Vault state shows the top 10 entities by open count, the rest on the `(+N more)` line, in a fenced block, projects first, then areas after a blank line: bars 10 wide, the row's `bar` in `█`, padded with `░`. In `all`, append one full section per bucket, each a complete list in the Now line format, after Health flags.
 
 **Line rules:** one line per task; link text `<scope>:<line>`, or `<person>:<line>` from the scan's `person` field for a contact item. **A long task text is cut, never wrapped:** link syntax and emphasis reduced to their text, then to its bold lead where it has one, else to its first clause (up to the first `;`, ` - ` or [sentence end](signals.md#step-4d-ideas-lane) outside parentheses), and to 100 characters at a word boundary with `…` if still longer. **A heading's `(N)` counts the items rendered under it.**
 
