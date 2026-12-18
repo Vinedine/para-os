@@ -137,14 +137,12 @@ def tree_bytes(root):
 class CloneCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="audit-scan-"))
+        tmp = tempfile.TemporaryDirectory(prefix="audit-scan-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.tmp = Path(tmp.name)
         cls.clone = cls.tmp / "para-os"
         cls.clone.mkdir()
         build_clone(cls.clone)
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def setUp(self):
         self.work = Path(tempfile.mkdtemp(prefix="audit-vaults-", dir=self.tmp))

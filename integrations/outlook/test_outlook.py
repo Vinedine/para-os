@@ -59,9 +59,16 @@ osync = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(osync)
 
 
+def temp(case):
+    """A folder of the test's own, gone when it ends."""
+    tmp = tempfile.TemporaryDirectory()
+    case.addCleanup(tmp.cleanup)
+    return Path(tmp.name)
+
+
 def vault(tmp, marker=True, triage=False):
     """A minimal directory that require_vault() should accept."""
-    root = Path(tmp) / "myvault"
+    root = tmp / "myvault"
     (root / "resources" / "scripts").mkdir(parents=True)
     if marker:
         (root / "CLAUDE.md").write_text("<!-- para-os-template: 2026.08.02 -->", encoding="utf-8")
@@ -84,18 +91,18 @@ class RequireVault(unittest.TestCase):
             osync.VAULT_ROOT = original
 
     def test_accepts_a_vault_with_the_template_marker(self):
-        self.assertTrue(self.run_guard(vault(tempfile.mkdtemp())))
+        self.assertTrue(self.run_guard(vault(temp(self))))
 
     def test_accepts_a_vault_that_only_has_triage(self):
-        self.assertTrue(self.run_guard(vault(tempfile.mkdtemp(), marker=False, triage=True)))
+        self.assertTrue(self.run_guard(vault(temp(self), marker=False, triage=True)))
 
     def test_rejects_a_plain_directory(self):
-        self.assertFalse(self.run_guard(Path(tempfile.mkdtemp())))
+        self.assertFalse(self.run_guard(temp(self)))
 
     def test_rejects_a_repo_whose_claude_md_carries_no_marker(self):
         # The para-os repo itself: run in place from integrations/outlook/, the two-levels-up
         # guess lands here, and an existence-only check would happily file mail into the repo.
-        root = Path(tempfile.mkdtemp())
+        root = temp(self)
         (root / "CLAUDE.md").write_text("# para-os\n\nSome other repo.", encoding="utf-8")
         self.assertFalse(self.run_guard(root))
 
@@ -108,7 +115,7 @@ class RequireVault(unittest.TestCase):
 
 class AtomicState(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = temp(self)
         self.f = self.tmp / "outlook.json"
 
     def test_writes_valid_json_and_creates_parents(self):
@@ -216,24 +223,21 @@ class LoadJson(unittest.TestCase):
     load_config() and load_vault_config() both go through this for every file they read."""
 
     def test_valid_json_round_trips(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "x.json"
-            p.write_text('{"a": 1}', encoding="utf-8")
-            self.assertEqual(osync._load_json(p), {"a": 1})
+        p = temp(self) / "x.json"
+        p.write_text('{"a": 1}', encoding="utf-8")
+        self.assertEqual(osync._load_json(p), {"a": 1})
 
     def test_a_byte_order_mark_is_still_json(self):
         # Windows PowerShell's `Set-Content -Encoding UTF8` and some editors write one.
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "x.json"
-            p.write_text('{"a": 1}', encoding="utf-8-sig")
-            self.assertEqual(osync._load_json(p), {"a": 1})
+        p = temp(self) / "x.json"
+        p.write_text('{"a": 1}', encoding="utf-8-sig")
+        self.assertEqual(osync._load_json(p), {"a": 1})
 
     def test_malformed_json_exits_cleanly_instead_of_raising(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "x.json"
-            p.write_text("{not json", encoding="utf-8")
-            with self.assertRaises(SystemExit):
-                osync._load_json(p)
+        p = temp(self) / "x.json"
+        p.write_text("{not json", encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            osync._load_json(p)
 
 
 class LoadConfigFiles(unittest.TestCase):
@@ -242,9 +246,7 @@ class LoadConfigFiles(unittest.TestCase):
     that silently reads no config looks configured and reads nothing."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
+        self.dir = temp(self)
         self.current = self.dir / "outlook.config.json"
         self.legacy = self.dir / "outlook_sync.json"
         for name, path in (("VAULT_CONFIG", self.current), ("LEGACY_VAULT_CONFIG", self.legacy)):
@@ -313,7 +315,7 @@ class CommandRouting(unittest.TestCase):
     happens in main() against sys.argv."""
 
     def run_cli(self, *args, home=None):
-        env = dict(os.environ, PARAOS_HOME=home or str(Path(tempfile.mkdtemp()) / "state"))
+        env = dict(os.environ, PARAOS_HOME=home or str(temp(self) / "state"))
         return subprocess.run([sys.executable, str(SCRIPT), *args],
                               capture_output=True, text=True, env=env, timeout=60)
 
@@ -353,7 +355,7 @@ class CommandRouting(unittest.TestCase):
     def test_a_subcommand_reads_the_secrets_file_under_paraos_home(self):
         # PARAOS_HOME is how a second machine profile, and every test, keeps its hands off
         # the real ~/.paraos. A subcommand that ignored it would read someone's live tokens.
-        home = Path(tempfile.mkdtemp()) / "state"
+        home = temp(self) / "state"
         (home / "secrets").mkdir(parents=True)
         (home / "secrets" / "outlook.json").write_text(json.dumps(
             {"client_id": "X", "accounts": {"a@h.com": {"refresh_token": "t"}}}), encoding="utf-8")
@@ -989,9 +991,7 @@ class AccessToken(unittest.TestCase):
     """
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.secrets = Path(tmp.name) / "secrets" / "outlook.json"
+        self.secrets = temp(self) / "secrets" / "outlook.json"
         self.session = mock.Mock()
         for patcher in (mock.patch.object(osync, "CONFIG_FILE", self.secrets),
                         mock.patch.object(osync, "SESSION", self.session),

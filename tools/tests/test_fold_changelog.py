@@ -100,8 +100,9 @@ def fixture_git(root, *args):
 
 class Repo(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
         self.write("CHANGELOG.md", CHANGELOG)
         self.write("RELEASES.md", RELEASES)
         self.write("changelog.d/README.md", "# Changelog fragments\n")

@@ -81,12 +81,8 @@ def marker_claude_md(marker, *extra):
     return "\n".join(lines) + "\n"
 
 
-def make_clone(base_marker="2026.09.05", root=None):
-    """A throwaway committed para-os clone, for the template-marker precondition. Not
-    cleaned up by the caller's addCleanup until it registers one; VaultCase.clone() does.
-    `root`, where given, is the folder to build it in.
-    """
-    root = Path(root) if root else Path(tempfile.mkdtemp())
+def make_clone(root, base_marker="2026.09.05"):
+    """A throwaway committed para-os clone in `root`, for the template-marker precondition."""
     write(root, "base/CLAUDE.md.template", marker_claude_md(base_marker))
     git_init(root)
     git_commit_at(root, "2026-01-01")
@@ -95,25 +91,24 @@ def make_clone(base_marker="2026.09.05", root=None):
 
 class VaultCase(unittest.TestCase):
 
-    def setUp(self):
+    def temp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         # Resolved, as the scan resolves its vault: macOS's temp folder sits behind the /var
         # symlink and Windows' behind a short RUNNER~1 name, and an absolute path the scan
         # reports would never equal the unresolved spelling.
-        self.root = Path(tmp.name).resolve()
+        return Path(tmp.name).resolve()
+
+    def setUp(self):
+        self.root = self.temp()
         # An empty para-os home, so no test finds the machine's own default clone.
-        home = tempfile.TemporaryDirectory()
-        self.addCleanup(home.cleanup)
-        self.home = Path(home.name).resolve()
+        self.home = self.temp()
         patch = mock.patch.dict(os.environ, {"PARAOS_HOME": str(self.home)})
         patch.start()
         self.addCleanup(patch.stop)
 
     def clone(self, **kwargs):
-        path = make_clone(**kwargs)
-        self.addCleanup(shutil.rmtree, path, ignore_errors=True)
-        return path
+        return make_clone(self.temp(), **kwargs)
 
     def run_scan(self, phase, today=TODAY, ref="HEAD", clone=None, templates_dirs=None,
                 dated_pattern=DEFAULT_DATED_PATTERN, headings=None, **declared):
@@ -218,13 +213,13 @@ class Preconditions(VaultCase):
         self.assertIsNone(m["master"])
 
     def test_a_clone_at_the_default_path_is_found_without_clone(self):
-        make_clone(base_marker="2026.09.05", root=self.home / "para-os")
+        make_clone(self.home / "para-os")
         write(self.root, "CLAUDE.md", marker_claude_md("2026.08.01"))
         m = self.run_scan("1", clone=None)["preconditions"]["template_marker"]
         self.assertEqual((m["verdict"], m["master"]), ("behind", "2026.09.05"))
 
     def test_an_explicit_clone_wins_over_the_default_path(self):
-        make_clone(base_marker="2026.08.01", root=self.home / "para-os")
+        make_clone(self.home / "para-os", base_marker="2026.08.01")
         clone = self.clone(base_marker="2026.09.05")
         write(self.root, "CLAUDE.md", marker_claude_md("2026.08.01"))
         m = self.run_scan("1", clone=str(clone))["preconditions"]["template_marker"]
@@ -1335,8 +1330,7 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings(), {})
 
     def test_a_skill_a_declared_add_on_ships_is_not_the_vaults_own(self):
-        clone = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, clone, ignore_errors=True)
+        clone = self.temp()
         write(clone, "addons/real-estate/.claude/skills/property-check/SKILL.md", "# x\n")
         write(clone, "addons/it/README.md", "# Module: it\n")
         git_init(clone)
@@ -1489,8 +1483,7 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings(), {"map_behind_data_flows": ["areas/it/systems-map.svg"]})
 
     def test_each_table_the_skeleton_requires_is_on_the_it_page_in_any_language(self):
-        clone = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, clone, ignore_errors=True)
+        clone = self.temp()
         skeleton = (ROOT / "addons/it/skeleton/areas/it/brief.md").read_text(encoding="utf-8")
         write(clone, "addons/it/skeleton/areas/it/brief.md", skeleton)
         git_init(clone)
@@ -1531,8 +1524,7 @@ class ModulePages(VaultCase):
         self.assertEqual(self.findings(clone=str(clone)), {})
 
     def test_a_page_the_skeleton_ships_and_the_vault_lacks_is_missing(self):
-        clone = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, clone, ignore_errors=True)
+        clone = self.temp()
         for name in ("brief.md", "connections.md", "security-rules.md"):
             write(clone, f"addons/it/skeleton/areas/it/{name}", "# Page\n")
         git_init(clone)

@@ -50,7 +50,9 @@ def call(*argv):
 
 class Executor(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
         self.home = self.tmp / "paraos"
         self.vault = self.tmp / "north"
         write(self.vault, "CLAUDE.md", "# north Vault Conventions\n")
@@ -62,9 +64,6 @@ class Executor(unittest.TestCase):
         write(self.vault, "triage/invoice.md", "Pay the host by Friday.\n")
         write(self.vault, "triage/linked.md", "Linked from a project.\n")
         write(self.vault, "projects/site/README.md", "See [it](../../triage/linked.md).\n")
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def scan(self):
         out = io.StringIO()
