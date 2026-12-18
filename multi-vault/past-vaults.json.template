@@ -5,5 +5,10 @@
     "neighbourhood": "Mine",
     "street": "Client work",
     "note": "Handed over to the client when the engagement ended. Nothing on this machine reads it any more."
+  },
+  {
+    "name": "a-friend",
+    "set_up": "last summer",
+    "note": "Set up on a friend's own laptop, who keeps it."
   }
 ]
