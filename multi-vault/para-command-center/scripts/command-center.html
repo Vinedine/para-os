@@ -178,16 +178,15 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-vside{display:grid;gap:var(--gap-md);min-width:0}
 .cc-ent{border-bottom:1px solid var(--color-border-line)}
 .cc-ent:last-child{border-bottom:0}
-.cc-ent summary{display:grid;grid-template-columns:minmax(0,15rem) minmax(3rem,1fr) auto;gap:var(--gap-sm);align-items:center;padding:6px 0;cursor:pointer;list-style:none}
+.cc-ent summary{display:grid;grid-template-columns:minmax(0,15rem) minmax(3rem,1fr) 7rem;gap:var(--gap-sm);align-items:center;padding:6px 0;cursor:pointer;list-style:none}
 .cc-ent summary::-webkit-details-marker{display:none}
 .cc-ent summary:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
 .cc-ent .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--font-size-body)}
 .cc-ent .nm::before{content:"\25B8";display:inline-block;width:.9rem;color:var(--color-fg-muted);transition:transform .15s}
 .cc-ent[open] .nm::before{transform:rotate(90deg)}
-.cc-ent .nm .cc-chip{margin:0 var(--gap-xs) 0 0}
 .cc-bar{display:flex;height:10px;border-radius:3px;overflow:hidden}
 .cc-bar i{display:block;height:100%}
-.cc-vn{font-size:var(--font-size-caption);color:var(--color-fg-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cc-vn{text-align:right;font-size:var(--font-size-caption);color:var(--color-fg-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .cc-vtasks{list-style:none;margin:0 0 8px .9rem;padding:0 0 0 .7rem;border-left:2px solid var(--color-border-line);display:grid}
 .cc-vtasks.cc-flat{margin:0;padding:0;border-left:0}
 .cc-vtask{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:5px 0;border-bottom:1px solid var(--color-border-line);font-size:var(--font-size-body)}
@@ -196,6 +195,7 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-vmeta{font-size:var(--font-size-caption);color:var(--color-fg-muted)}
 .cc-vmeta.cc-late{color:var(--color-bad)}
 @media (max-width:899px){.cc-vaults{grid-template-columns:1fr}.cc-vlist{grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))}.cc-vcols{grid-template-columns:1fr}}
+@media (max-width:599px){.cc-ent summary{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.cc-ent summary>div{order:1;grid-column:1/-1}}
 /* a desktop window shows one view at a time, fitted to it: the page never scrolls, a view that overflows scrolls inside, and the map scales to the room it has */
 @media (min-width:900px) and (min-height:560px){
 html,body{height:100%}
@@ -516,14 +516,13 @@ dash.draw('vaults', (box) => {
     tiles.append(tile);
   }
   detail.append(tiles);
-  // projects and areas, each opening on its own actions; one with something late or due within a week opens by itself
-  const ents = make('div');
-  const rows = v.entities.map((e) => ({e, mine: v.tasks.filter((t) => t.entity_key === e.key && !t.waiting).sort(byDue)})).filter((r) => r.mine.length);
+  // projects, then areas, then whatever is kept outside both, every bar on one scale; each opens on its own actions, and by itself with something late or due within a week
+  const cols = make('div', 'cc-vcols'), work = make('div', 'cc-vside'), side = make('div', 'cc-vside');
+  const rows = v.entities.map((e) => ({e, mine: v.tasks.filter((t) => t.entity_key === e.key && !t.waiting).sort(byDue)})).filter((r) => r.mine.length).sort((a, b) => b.mine.length - a.mine.length);
   const peak = Math.max(1, ...rows.map((r) => r.mine.length));
-  for (const {e, mine} of rows) {
-    const det = make('details', 'cc-ent'), sum = make('summary'), nm = make('span', 'nm');
+  const entity = ({e, mine}) => {
+    const det = make('details', 'cc-ent'), sum = make('summary');
     const late = mine.filter((t) => t.due && t.due < META.today).length, up = mine.filter((t) => t.due && t.due >= META.today).length;
-    nm.append(make('span', 'cc-chip', e.bucket), document.createTextNode(e.label));
     const track = make('div'), bar = make('div', 'cc-bar');
     bar.style.width = (100 * mine.length / peak).toFixed(1) + '%';
     for (const [k, c] of [[late, 'var(--color-bad)'], [up, 'var(--series-0)'], [mine.length - late - up, 'var(--chart-muted)']]) {
@@ -531,17 +530,21 @@ dash.draw('vaults', (box) => {
       const i = make('i'); i.style.width = (100 * k / mine.length).toFixed(2) + '%'; i.style.background = c; bar.append(i);
     }
     track.append(bar);
-    sum.append(nm, track, make('span', 'cc-vn', mine.length + ' open' + (late ? ' · ' + late + ' late' : '')));
+    sum.append(make('span', 'nm', e.label), track, make('span', 'cc-vn', mine.length + ' open' + (late ? ' · ' + late + ' late' : '')));
     const ul = make('ul', 'cc-vtasks');
     for (const t of mine) ul.append(vaultTask(t));
     det.append(sum, ul);
     det.dataset.key = e.key;
     det.open = opened.get(v.vault + ' ' + e.key) ?? mine.some((t) => t.due && dayDiff(t.due, META.today) <= 7);
-    ents.append(det);
+    return det;
+  };
+  for (const [title, bucket] of [['Projects', 'P'], ['Areas', 'A'], ['Elsewhere']]) {
+    const ents = make('div');
+    ents.append(...rows.filter(({e}) => (bucket ? e.bucket === bucket : !['P', 'A'].includes(e.bucket))).map(entity));
+    if (ents.children.length) work.append(vaultCard(title, ents));
   }
-  if (!rows.length) ents.append(make('p', 'cc-note', 'No open actions.'));
-  const cols = make('div', 'cc-vcols'), side = make('div', 'cc-vside');
-  cols.append(vaultCard('Projects and areas', ents), side);
+  if (!rows.length) work.append(vaultCard('Projects and areas', make('p', 'cc-note', 'No open actions.')));
+  cols.append(work, side);
   // chase or drop: every wait on someone else, the oldest first
   const waits = v.tasks.filter((t) => t.waiting).sort((a, b) => (a.waiting.since || '9999').localeCompare(b.waiting.since || '9999'));
   const wl = make('ul', 'cc-vtasks cc-flat');
