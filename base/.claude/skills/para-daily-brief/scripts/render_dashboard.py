@@ -82,6 +82,7 @@ PAGE = "daily-brief"
 LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 BOLD_LEAD_RE = re.compile(r"^\*\*(.+?)\*\*")
 CLAUSE_END_RE = re.compile(r";| - |" + SENTENCE_END_RE.pattern)
+NOTE_END_RE = re.compile(";")  # a note holds initials, titles and file names
 TIME_RE = re.compile(r"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])")
 DESCRIPTION = ("Daily vault-state dashboard: today, the next 14 days, who owes what, the "
                "pipeline and open actions per project and area.")
@@ -103,7 +104,7 @@ def plain(text):
     return LINK_RE.sub(r"\1", text or "").replace("**", "").replace("`", "").strip()
 
 
-def cut(text):
+def cut(text, end_re=CLAUSE_END_RE):
     """A task cut, never wrapped: its bold lead where it has one, else its first clause,
     then to TEXT_CAP characters at a word boundary (output.md's line rules)."""
     text = EMPHASIS_RE.sub(r"\2", LINK_RE.sub(r"\1", text)).strip()
@@ -111,7 +112,7 @@ def cut(text):
     if lead:
         text = lead.group(1).rstrip(".:")
     else:
-        text = text[:first_end(text, CLAUSE_END_RE) or None]
+        text = text[:first_end(text, end_re) or None]
     text = text.replace("**", "").replace("`", "").strip()
     if len(text) > TEXT_CAP:
         text = text[:TEXT_CAP].rsplit(" ", 1)[0].rstrip(",;:") + "…"
@@ -352,7 +353,8 @@ def page_data(scan, judgment, mechanical, local, name=None):
     names = {p["person"]: p["name"] for p in scan.get("people") or []}
     tri, codes = triage(scan)
     items = [dict(i, contact_name=names.get(i["contact"]) or i["contact_text"] or None,
-                  last_touch_note=cut(i["last_touch_note"]), next_step=plain(i["next_step"]))
+                  last_touch_note=cut(plain(i["last_touch_note"]), NOTE_END_RE),
+                  next_step=plain(i["next_step"]))
              for i in scan.get("pipeline_items") or []]
     name = name or display_name(scan["vault"])
     return {"vault": scan["vault"], "name": name, "today": scan["today"],

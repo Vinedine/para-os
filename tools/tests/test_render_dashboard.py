@@ -195,6 +195,17 @@ class Tasks(DashboardCase):
         self.assertEqual((acme["last_touch"], acme["last_touch_note"], acme["next_step"]),
                          ("2026-09-14", "An mailed quote.pdf", "Send prices.xlsx to An; she asked twice"))
 
+    def test_a_last_touch_keeps_a_name_a_file_and_a_bold_opening_whole(self):
+        report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
+        for note, shown in (("call with Mr. Peeters (terms; price), agreed; before it, a mail",
+                             "call with Mr. Peeters (terms; price), agreed"),
+                            ('mail to A. Smet with "Plan - final.pdf"', 'mail to A. Smet with "Plan - final.pdf"'),
+                            ("**Won** at the table, terms by mail", "Won at the table, terms by mail"),
+                            ("", "")):
+            with self.subTest(note):
+                report["pipeline_items"][0]["last_touch_note"] = note
+                self.assertEqual(data(render(report)[1])["pipeline_items"][0]["last_touch_note"], shown)
+
 
 class Drilldowns(DashboardCase):
 
