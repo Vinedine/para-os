@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__PARAOS_TITLE__</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <style>
 :root{--color-fg:#1f1e1d;--color-fg-muted:#6f6e68;--color-bg:#faf9f5;--color-panel:#ffffff;--color-border-line:#e0ded4;--color-ok:#2e7d32;--color-warn:#b26a00;--color-bad:#c62828;--chart-muted:#b9b7ad;
 --series-0:#2f6fd0;--series-1:#c8643a;--series-2:#2f9a74;--series-3:#b08a12;--series-4:#7d55c7;--series-5:#c44f8a;--series-6:#2f8fb5;--series-7:#7a7d74;
@@ -30,6 +31,8 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--radius);padding:var(--pad-lg);min-width:0;display:grid;gap:var(--gap-sm);align-content:start}
 .cc-card h2{margin:0;font-size:var(--font-size-heading);font-weight:var(--font-weight-medium)}
 .cc-note{margin:0;color:var(--color-fg-muted);font-size:var(--font-size-caption)}
+.cc-live{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap-xs) var(--gap-sm)}
+.cc-live[hidden]{display:none}
 .cc-chip{display:inline-block;font-size:var(--font-size-caption);color:var(--color-fg-muted);border:1px solid var(--color-border-line);border-radius:var(--radius);padding:0 var(--pad-xs);margin-left:var(--gap-xs);white-space:nowrap}
 .cc-list{list-style:none;margin:0;padding:0;display:grid;min-height:2rem}
 .cc-list li{display:grid;grid-template-columns:5rem minmax(0,1fr) auto;gap:var(--gap-sm);padding:var(--pad-xs) 0;border-bottom:1px solid var(--color-border-line);font-size:var(--font-size-body)}
@@ -224,6 +227,7 @@ body{box-sizing:border-box;overflow:hidden}
     </div>
     <p class="cc-take"><b class="dash-skeleton" data-draw="n-late" data-source="summary" data-field="n" data-where="key=late">·</b> late, <b class="dash-skeleton" data-draw="n-today" data-source="summary" data-field="n" data-where="key=today">·</b> due today, <b class="dash-skeleton" data-draw="n-held" data-source="summary" data-field="n" data-where="key=held">·</b> triage items held for your decision, and <b class="dash-skeleton" data-draw="n-repos" data-source="summary" data-field="n" data-where="key=repos">·</b> repos with something to look at.</p>
     <p class="cc-note" data-draw="built"></p>
+    <p class="cc-note cc-live" id="cc-live" role="status" hidden><span></span><button type="button" class="cc-btn" hidden></button></p>
   </header>
 
   <div class="cc-view" id="view-today" role="tabpanel" aria-labelledby="tab-today">
@@ -290,37 +294,48 @@ body{box-sizing:border-box;overflow:hidden}
 </div>
 
 <script id="data" type="application/json">__PARAOS_DATA__</script>
+<script id="live" type="application/json">__PARAOS_LIVE__</script>
 <script>
-// The page's data, embedded by command_center.py, and the small runner its drawings register with.
-const DATA = JSON.parse(document.getElementById('data').textContent);
-const META = DATA.meta || {}, HUB_ID = META.hub || null;
+// The page's data and the small runner its drawings register with. A page kept local holds its data, and the last
+// script shows it; a published page holds none, and that script reads it while the page is open.
+let DATA = {}, META = {}, HUB_ID = null;
 const dash = (() => {
   const draws = [];
-  const runOne = (d) => {
-    for (const el of document.querySelectorAll('[data-draw="' + d.name + '"]')) {
-      if (typeof d.fn === 'function') d.fn(el);
-      else { if (!el.__made) { el.replaceChildren(); el.__made = d.fn.mount(el) || {}; } d.fn.update(el, el.__made); }
-    }
+  const drawIn = (d, el) => {
+    if (typeof d.fn === 'function') d.fn(el);
+    else { if (!el.__made) { el.replaceChildren(); el.__made = d.fn.mount(el) || {}; } d.fn.update(el, el.__made); }
   };
-  const run = () => draws.forEach(runOne);
-  let width = 0;
-  window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; run(); } });
-  window.addEventListener('DOMContentLoaded', () => { width = window.innerWidth; run(); });
+  const each = (d, test) => { for (const el of document.querySelectorAll('[data-draw="' + d.name + '"]')) if (!test || test(el)) drawIn(d, el); };
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; draws.forEach((d) => each(d)); } });
   return {colors: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => 'var(--series-' + i + ')'),
-    data: (id) => ({status: 'ok', data: DATA[id] || []}),
-    draw: (name, fn) => { if (fn) draws.push({name, fn}); else draws.filter((d) => d.name === name).forEach(runOne); }};
+    data: (id) => ({status: DATA.meta ? 'ok' : 'loading', data: DATA[id] || []}),
+    draw: (name, fn) => { if (fn) draws.push({name, fn}); else draws.filter((d) => d.name === name).forEach((d) => each(d)); },
+    // newer data: only a drawing whose data moved is drawn again, and what was scrolled stays where it was
+    show: (data) => {
+      const was = DATA, day = !was.meta || was.meta.today !== data.meta.today;
+      DATA = data; META = data.meta; HUB_ID = META.hub || null;
+      DATA.summary = summary(DATA);
+      const moved = (id) => JSON.stringify(was[id]) !== JSON.stringify(DATA[id]);
+      const scrolled = () => document.querySelectorAll('.cc-view, .cc-vlist, .cc-vdetail, .cc-day, .cc-panel');
+      const tops = [...scrolled()].map((el) => el.scrollTop), y = window.scrollY;
+      for (const d of draws) each(d, (el) => day || !el.dataset.source || el.dataset.source.split(' ').some(moved));
+      [...scrolled()].forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
+      if (y) window.scrollTo(0, y);
+    }};
 })();
 </script>
 <script>
-DATA.summary = [
-  {key: 'late', n: DATA.tasks.filter((t) => t.band === 'late').length},
-  {key: 'today', n: DATA.tasks.filter((t) => t.band === 'today').length},
-  {key: 'held', n: DATA.vaults.reduce((s, v) => s + Number(v.held || 0), 0)},
-  {key: 'repos', n: DATA.repos.filter((r) => r.signal !== 'clean' && r.signal !== 'quiet').length},
+const summary = (data) => [
+  {key: 'late', n: data.tasks.filter((t) => t.band === 'late').length},
+  {key: 'today', n: data.tasks.filter((t) => t.band === 'today').length},
+  {key: 'held', n: data.vaults.reduce((s, v) => s + Number(v.held || 0), 0)},
+  {key: 'repos', n: data.repos.filter((r) => r.signal !== 'clean' && r.signal !== 'quiet').length},
 ];
 
 const SEV = {ci: 'bad', diverged: 'bad', unpushed: 'warn', dirty: 'warn', behind: 'warn', quiet: 'mute', missing: 'mute'};
 const sev = (s) => SEV[s] || 'ok';
+const stamp = (ms) => { const d = new Date(ms); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' '); };
 const dayFmt = (d) => d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'});
 const asDay = (s) => new Date(s + 'T00:00:00Z');
 const make = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -355,10 +370,10 @@ for (const key of ['late', 'today', 'held', 'repos']) {
 }
 
 dash.draw('built', (el) => {
-  const now = new Date(), here = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const here = stamp(Date.now()).slice(0, 10);
   const old = Boolean(META.today) && META.today < here;
   el.classList.toggle('cc-late', old);
-  el.textContent = 'Built ' + String(META.generated_at || '').slice(0, 16).replace('T', ' ') + '.' + (old ? ' "Today" on this page is ' + dayFmt(asDay(META.today)) + '.' : '') + (META.notes && META.notes.length ? ' ' + META.notes.join(' ') : '');
+  el.textContent = 'Built ' + String(META.generated_at || '').slice(0, 16).replace('T', ' ') + (META.here ? ', read from this computer' : '') + '.' + (old ? ' "Today" on this page is ' + dayFmt(asDay(META.today)) + '.' : '') + (META.notes && META.notes.length ? ' ' + META.notes.join(' ') : '');
 });
 dash.draw('today-events', (ul) => {
   const d = dash.data('agenda');
@@ -453,8 +468,10 @@ const vaultTask = (t) => {
 const vaultCard = (title, body) => { const c = make('section', 'cc-card'); c.append(make('h3', null, title), body); return c; };
 dash.draw('vaults', (box) => {
   const d = dash.data('details');
+  const opened = new Map([...box.querySelectorAll('details')].map((e) => [box.dataset.vault + ' ' + e.dataset.key, e.open]));
   box.replaceChildren();
-  if (d.status !== 'ok' || !d.data.length) { box.append(make('p', 'cc-note', 'No vault you keep was read.')); return; }
+  if (d.status !== 'ok') return;
+  if (!d.data.length) { box.append(make('p', 'cc-note', 'No vault you keep was read.')); return; }
   if (!d.data.some((v) => v.vault === vaultPick)) vaultPick = d.data[0].vault;
   const list = make('nav', 'cc-vlist'), detail = make('div', 'cc-vdetail');
   list.setAttribute('aria-label', 'Your vaults');
@@ -469,7 +486,10 @@ dash.draw('vaults', (box) => {
   }
   box.append(list, detail);
   const v = d.data.find((x) => x.vault === vaultPick), n = vaultCounts(v), na = v.next_action || {};
-  detail.append(make('h2', null, v.vault));
+  box.dataset.vault = v.vault;
+  const name = make('h2', null, v.vault);
+  if (v.as_of) name.append(make('span', 'cc-chip', 'as of ' + stamp(v.as_of)));
+  detail.append(name);
   const nx = make('div', 'cc-vnext');
   nx.append(make('strong', null, 'Next action'), make('span', null, na.text || 'Nothing is overdue or due this week.'));
   if (na.where) nx.append(make('span', 'cc-vmeta', na.where));
@@ -501,7 +521,8 @@ dash.draw('vaults', (box) => {
     const ul = make('ul', 'cc-vtasks');
     for (const t of mine) ul.append(vaultTask(t));
     det.append(sum, ul);
-    det.open = mine.some((t) => t.due && dayDiff(t.due, META.today) <= 7);
+    det.dataset.key = e.key;
+    det.open = opened.get(v.vault + ' ' + e.key) ?? mine.some((t) => t.due && dayDiff(t.due, META.today) <= 7);
     ents.append(det);
   }
   if (!rows.length) ents.append(make('p', 'cc-note', 'No open actions.'));
@@ -615,7 +636,7 @@ function renderPanel(panel, n, ctx) {
     panel.append(kv([['For', s.what], ['Serves', s.serves], ['Steered by', s.vault], ['Built from', s.repo]]));
     const a = make('a', null, 'Open ' + s.site); a.href = 'https://' + s.site; a.target = '_blank'; a.rel = 'noopener'; panel.append(a);
   } else if (n.kind === 'page') {
-    if (d.url) { const a = make('a', null, 'Open the page'); a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; panel.append(a); }
+    if (/^https:\/\//.test(d.url)) { const a = make('a', null, 'Open the page'); a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; panel.append(a); }
   } else if (n.kind === 'source' && ctx.edges.some((e) => e.source === n.id)) {
     panel.append(make('h4', null, 'Reached through'));
     const u = make('ul');
@@ -775,6 +796,7 @@ function buildPortfolio(el, made, data, under, fit) {
     sel = els || [];
     for (const x of sel) x.classList.add('sel');
     const n = A.byId.get(id);
+    made.pick = n ? id : null;
     let on = hl || new Set();
     if (!hl && n) {
       if (n.kind === 'mailbox') on = new Set(flows.filter((f) => String(f.address).toLowerCase() === n.ref && f.kind === 'vault').map((f) => f.dest));
@@ -792,7 +814,7 @@ function buildPortfolio(el, made, data, under, fit) {
     }
     renderPanel(panel, n, ctx);
   }
-  ctx.select = (id) => select(id, null, null);
+  ctx.select = made.select = (id) => select(id, null, null);
   const clickable = (els, id, hl) => {
     for (const g of els) {
       g.classList.add('ck');
@@ -1310,16 +1332,20 @@ dash.draw('cmap', {
     const data = {}; MAP_SOURCES.forEach((id, i) => { data[id] = ds[i].data; });
     const view = cmap.view === 'wiring' ? 'wiring' : 'portfolio';
     const fitted = window.matchMedia('(min-width:900px) and (min-height:560px)').matches;
-    const sig = JSON.stringify([view, Math.round(el.clientWidth / 40), fitted ? Math.round(el.clientHeight / 40) : 0, data.nodes.map((n) => [n.id, n.status, n.sub]), data.edges.map((e) => [e.id, e.count]), data.flows.length]);
+    const size = JSON.stringify([view, Math.round(el.clientWidth / 40), fitted ? Math.round(el.clientHeight / 40) : 0]), sig = size + JSON.stringify(data);
     if (sig === made.sig && el.firstChild) return;
-    made.sig = sig;
+    const replay = size !== made.size || !el.firstChild, pick = made.pick;
+    Object.assign(made, {sig, size});
+    stopMap(made);
     buildPortfolio(el, made, data, view === 'wiring');
     // fitted to the window, a drawing taller than its room is drawn again wider, so that scaled to the height it still spans the width
     const wrap = el.querySelector('.cc-mapwrap'), svg = wrap && wrap.querySelector('svg'), vb = svg && svg.viewBox.baseVal;
     const s = fitted && vb && vb.height ? wrap.clientHeight / vb.height : 1;
     if (s < 1 && s >= 2 / 3) buildPortfolio(el, made, data, view === 'wiring', {w: Math.round(wrap.clientWidth / s), gs: made.gs});
     cmap.replay = () => startMap(made);
-    startMap(made);
+    if (replay) startMap(made);
+    if (pick) made.select(pick);
+    fitMap();
   },
   unmount: (el, made) => { stopMap(made); cmap.replay = null; cmap.clear = null; },
 });
@@ -1370,6 +1396,99 @@ for (const t of document.querySelectorAll('.cc-tab')) t.addEventListener('click'
 });
 window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
 showView(location.hash.slice(1));
+</script>
+<script>
+// A published page shows the copy the last run wrote to the artifact's database. Installed as an app on the computer
+// that holds the vaults, it follows the files there instead: it reads those files only, and writes nothing.
+const LIVE = JSON.parse(document.getElementById('live').textContent);
+const EVERY = 5000;
+const builtAt = (data) => Date.parse(data.meta.generated_at) || 0;
+let shown = 0;
+const show = (data) => { shown = builtAt(data); dash.show(data); };
+// one line for both sources, each clearing only its own words: the files' come first
+const said = {files: [], copy: []};
+const say = (from, ...words) => {
+  said[from] = words;
+  const [text, label, act] = said.files[0] ? said.files : said.copy;
+  const line = document.getElementById('cc-live'), b = line.querySelector('button');
+  line.hidden = !text; line.querySelector('span').textContent = text || '';
+  b.hidden = !label; b.textContent = label || ''; b.onclick = act || null;
+};
+
+const unpack = async (gz) => {
+  const bytes = new Blob([Uint8Array.from(atob(gz), (c) => c.charCodeAt(0))]);
+  return JSON.parse(await new Response(bytes.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+};
+async function followCopy() {
+  const db = await window.claude.use('db');
+  if (!db) { if (!shown) say('copy', 'The data could not be reached. Sign in to claude.ai to see it.'); return; }
+  const slow = setTimeout(() => { if (!shown) say('copy', 'The data has not arrived yet. Still trying.'); }, 10000);
+  const failed = (e) => { clearTimeout(slow); if (!shown) say('copy', 'The data could not be read: ' + e.message); };
+  db.doc('page/data').onSnapshot((snap) => {
+    if (!snap.exists) { if (!snap.metadata.fromCache && !shown) { clearTimeout(slow); say('copy', 'No data yet: the next run of /para-command-center brings it.'); } return; }
+    unpack(snap.data().gz).then((data) => {
+      clearTimeout(slow);
+      if (!shown) say('copy');
+      if (builtAt(data) > shown) show(data);
+    }).catch(failed);
+  }, failed);
+}
+
+// a vault's own dashboard page is written at the end of a turn, long before the whole Command Center is built again:
+// where it is the newer of the two, the Vaults tab shows that vault from it
+async function newerVaults(fs, base, pages) {
+  let moved = false;
+  for (const v of base.details || []) {
+    const file = LIVE.vaults + v.page, at = await fs.stat(file).then((s) => s.mtimeMs, () => 0);
+    if (at <= builtAt(base)) { moved = pages.delete(v.page) || moved; continue; }
+    if (pages.has(v.page) && pages.get(v.page).at === at) continue;
+    try {
+      const own = JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(await fs.readFile(file, 'utf8'))[1]);
+      pages.set(v.page, {at, own}); moved = true;
+    } catch (e) { /* caught half written: the next round reads it whole */ }
+  }
+  return moved;
+}
+const withNewer = (base, pages) => ({...base, meta: {...base.meta, here: true}, details: (base.details || []).map((v) => {
+  const p = pages.get(v.page);
+  if (!p) return v;
+  const row = {...v, as_of: p.at};
+  for (const k of Object.keys(v)) if (k !== 'vault' && k in p.own) row[k] = p.own[k];
+  return row;
+})});
+async function followFiles(fs) {
+  const pages = new Map();
+  let read = 0, base = null;
+  for (;;) {
+    try {
+      const at = (await fs.stat(LIVE.data)).mtimeMs;
+      let moved = at !== read;
+      if (moved) { base = JSON.parse(await fs.readFile(LIVE.data, 'utf8')); read = at; }
+      moved = await newerVaults(fs, base, pages) || moved;
+      if (moved && builtAt(base) >= shown) show(withNewer(base, pages));
+      say('files');
+    } catch (e) {
+      const why = String(e && e.message || e);
+      if (why.startsWith('EPERM')) return connect();
+      if (why.startsWith('ENOENT')) say('files', 'This computer holds no Command Center data, so this is the last run\'s copy.');
+    }
+    await new Promise((r) => setTimeout(r, EVERY));
+  }
+}
+async function connect() {
+  const desktop = await window.claude.use('desktop');
+  if (!desktop || !desktop.fs) return;
+  const access = desktop.permissions, state = await access.state('full-access');
+  if (state === 'granted') return followFiles(desktop.fs);
+  if (state === 'prompt') return say('files', 'This is the last run\'s copy. To follow the files on this computer, the app needs full access: there is no read-only choice. It only reads its own data files.',
+    'Follow this computer', () => access.request(['full-access']).then(connect, connect));
+  if (state === 'denied') return say('files', 'This is the last run\'s copy: file access is turned off for this app.', 'Change permissions', () => access.manage().then(connect, connect));
+  setTimeout(connect, 3000);
+}
+
+if (!LIVE) show(JSON.parse(document.getElementById('data').textContent));
+else if (!window.claude) say('copy', 'This page shows its data on claude.ai and in its installed app.');
+else { followCopy().catch((e) => say('copy', 'The data could not be read: ' + e.message)); connect().catch(() => {}); }
 </script>
 </body>
 </html>

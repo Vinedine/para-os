@@ -49,11 +49,11 @@ Then call `list_scheduled_tasks`, and `list_task_runs` with `limit` 1 for each t
 python3 "<this skill's base directory>/scripts/command_center.py" --events <scratch folder>/events.json --app-tasks <scratch folder>/app-tasks.json --model <your own model id> --out <scratch folder>/command-center.html [--offline] [--paraos-home <folder>]
 ```
 
-Leave `--events` or `--app-tasks` out where Step 2 wrote no such file. What the page holds, and the file each part comes from, is in the script's docstring. It prints one line of JSON: `out`, `page`, `publish`, `title`, `description`, `key` and `url`.
+Leave `--events` or `--app-tasks` out where Step 2 wrote no such file. What the page holds, and the file each part comes from, is in the script's docstring. It prints one line of JSON, which Step 4 publishes from.
 
 ## Step 4: Publish and report
 
-Publish per [para-shared/pages.md](../para-shared/pages.md), the printed `key` standing in for the vault root. Then report in chat, briefly: the page's link on one line, and each line of `meta.notes` in the data file as written, since those say what was missing or left out. The page is the report: restate none of it.
+Publish per [para-shared/pages.md](../para-shared/pages.md), as a live page, the printed `key` standing in for the vault root. Then report in chat, briefly: the page's link on one line, and each line of `meta.notes` in the data file as written, since those say what was missing or left out. The page is the report: restate none of it.
 
 ## Where a vault stands on the page
 

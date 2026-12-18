@@ -9,14 +9,23 @@ that move it and what it produces. Built from files on disk; no model judgment g
     py -3 command_center.py --calendars [--today YYYY-MM-DD] [--paraos-home DIR]
     py -3 command_center.py --publish claude|local [--paraos-home DIR]
 
-The page is `command-center.html` beside this script with the data embedded; it loads nothing
-from the network. Where it goes, and the artifact it was last published to, is para-shared's
-`paraos_pages.py` under the page name `command-center`, keyed by the para-os home, which
-stands in for a vault since the page belongs to none. A run writes the page, writes the same
-data to `<para-os home>/cache/command-center/data.json` through a temporary file, and prints
-one JSON line: `out`, `page`, `publish`, the page's `title` and `description`, `key` (the
-para-os home, the `--vault` that paraos_pages.py's `remember` takes) and `url`, the artifact
-last published to, or null.
+The page is `command-center.html` beside this script; it loads nothing from the network. Where
+it goes, and the artifact it was last published to, is para-shared's `paraos_pages.py` under
+the page name `command-center`, keyed by the para-os home, which stands in for a vault since
+the page belongs to none. A run writes the page, writes its data to
+`<para-os home>/cache/command-center/data.json` through a temporary file, and prints one JSON
+line: `out`, `page`, `publish`, the page's `title` and `description`, `key` (the para-os home,
+the `--vault` that paraos_pages.py's `remember` takes) and `url`, the artifact last published
+to, or null.
+
+A local page has the data embedded. A page for claude.ai holds none, so it is the same file at
+every run until the template changes, and its line also carries what pages.md publishes a live
+page with: `data`, the document the run writes to the artifact's database, saved beside `out`
+(`built`, and `gz`, the data as gzipped JSON in base64: one document holds 256 KiB);
+`capabilities`, what the page declares; `shell`, the page's fingerprint; and `publish_page`,
+whether that differs from the one last remembered. Installed as a desktop app with file access,
+the page reads `data.json` itself every five seconds, and each vault's local dashboard page
+(`cache/daily-brief/`) where that is newer.
 
 `--app-tasks` names the app's scheduled tasks with each one's newest run, in para-shared's
 `paraos_runs.py` shape. It is kept in `<para-os home>/cache/command-center/app-tasks.json` and
@@ -71,8 +80,9 @@ What the data holds, and where each part comes from:
   skill is `para-ingest`.
 - `details`: the Vaults tab, one entry per vault the operator keeps (`full` or `summary`): the
   `next_action`, `tasks`, `entities`, `ideas`, `triage`, `triage_codes` and `people` its own
-  dashboard holds, by `vault_details()`. A `summary` vault shows in full here; the setting
-  keeps its actions off the Today lists only.
+  dashboard holds, by `vault_details()`, and `page`, the file name of its local dashboard
+  page. A `summary` vault shows in full here; the setting keeps its actions off the Today
+  lists only.
 - `meta`: `today`, `generated_at`, `days`, `hub` and `notes`, what was missing or left out.
 
 Exit codes: 0 answered; 2 the libraries are missing or an argument is wrong; 3 no registry, or
@@ -80,6 +90,9 @@ one listing no entry.
 """
 
 import argparse
+import base64
+import gzip
+import hashlib
 import html
 import json
 import os
@@ -100,7 +113,7 @@ try:
     from global_scan import build_report, calendars_only  # noqa: E402
     from paraos_connections import gather as connections_gather, key as connection_key  # noqa: E402
     from paraos_pages import (  # noqa: E402
-        PUBLISH, load_index, local_page, publish_choice, remembered_url, store, vault_key)
+        PUBLISH, cached, load_index, local_page, publish_choice, store, vault_key)
     from paraos_repos import list_repos  # noqa: E402
     from paraos_runs import app_runs, app_tasks, parse_time, status as runs_status  # noqa: E402
     from paraos_vault import (  # noqa: E402
@@ -118,6 +131,8 @@ PAGE = "command-center"
 TITLE = "Command Center"
 DESCRIPTION = ("Every vault on one map: what came in this week and where it went, how each "
                "vault stands, the scheduled runs, and what the vaults produce.")
+# only the owner and editors write the data, and reading a file needs the desktop app's full access
+CAPABILITIES = {"db": {"rules": [{"path": "", "write": "admin"}]}, "desktop": {}}
 DAYS = 7
 QUIET_DAYS = 90
 GRACE = timedelta(minutes=20)
@@ -807,14 +822,35 @@ def vault_details(scans):
     """Per vault the operator keeps, what its own dashboard holds, built by the dashboard's own
     `page_data()` from the same brief scan, so the two cannot disagree; with no judgment file,
     the brief's own sort picks the next action, as its end-of-turn refresh does."""
-    return [{"vault": name, **{k: data[k] for k in DETAIL_KEYS}}
+    return [{"vault": name, "page": local_page(scans[name]["vault"], "daily-brief").name,
+             **{k: data[k] for k in DETAIL_KEYS}}
             for name, data in ((n, page_data(s, {"flags": []}, True, False, name=n)) for n, s in scans.items())]
 
 
-def page(data):
-    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
-    template = TEMPLATE.read_text(encoding="utf-8")
-    return template.replace("__PARAOS_TITLE__", html.escape(TITLE)).replace("__PARAOS_DATA__", blob)
+def page(data, live=None):
+    """The page with `data` in it, or with none and the `live` files its installed app follows."""
+    text = TEMPLATE.read_text(encoding="utf-8").replace("__PARAOS_TITLE__", html.escape(TITLE))
+    for mark, value in (("__PARAOS_LIVE__", live), ("__PARAOS_DATA__", data)):
+        text = text.replace(mark, json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
+    return text
+
+
+def live_files(paraos_home=None):
+    """What an installed app reads, from `~/` where the para-os home is under it, so the page
+    names no user folder."""
+    cache = paraos_home_dir(paraos_home).resolve() / "cache"
+    try:
+        root = "~/" + cache.relative_to(Path.home().resolve()).as_posix()
+    except ValueError:
+        root = cache.as_posix()
+    return {"data": f"{root}/{PAGE}/data.json", "vaults": f"{root}/daily-brief/"}
+
+
+def data_document(data):
+    """The run's data as the one database document a published page reads."""
+    raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    return {"built": data["meta"]["generated_at"],
+            "gz": base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode("ascii")}
 
 
 def write_data(data, paraos_home=None):
@@ -930,11 +966,21 @@ def main(argv=None):
                  args.days, args.code_root or [str(Path.home() / "Code")], online=not args.offline,
                  model=args.model, runs=runs, runs_at=runs_at, runs_note=runs_note)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(data), encoding="utf-8")
+    last = cached(key, PAGE, args.paraos_home)
+    line = {"out": out.as_posix(), "page": PAGE, "publish": publish, "title": TITLE,
+            "description": DESCRIPTION, "key": key.as_posix(), "url": last.get("url")}
+    if publish == "local":
+        text = page(data)
+    else:
+        text = page(None, live_files(args.paraos_home))
+        document = out.with_name(f"{out.stem}.data.json")
+        document.write_text(json.dumps(data_document(data)), encoding="utf-8")
+        shell = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+        line.update(data=document.as_posix(), capabilities=CAPABILITIES, shell=shell,
+                    publish_page=not last.get("url") or last.get("shell") != shell)
+    out.write_text(text, encoding="utf-8")
     write_data(data, args.paraos_home)
-    print(json.dumps({"out": out.as_posix(), "page": PAGE, "publish": publish, "title": TITLE,
-                      "description": DESCRIPTION, "key": key.as_posix(),
-                      "url": remembered_url(key, PAGE, args.paraos_home)}, ensure_ascii=False))
+    print(json.dumps(line, ensure_ascii=False))
     return 0
 
 

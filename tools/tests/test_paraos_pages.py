@@ -25,8 +25,8 @@ SCRIPTS = ROOT / "base" / ".claude" / "skills" / "para-shared" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from paraos_pages import (  # noqa: E402
-    KIT_PAGES, declared_pages, index_file, load_index, local_page, main, match, publish_choice,
-    refresh, remember, remembered_url, retire, run, store, vault_key,
+    KIT_PAGES, cached, declared_pages, index_file, load_index, local_page, main, match,
+    publish_choice, refresh, remember, remembered_url, retire, run, store, vault_key,
 )
 
 PAGES = """# Example Vault Conventions
@@ -106,6 +106,11 @@ class Index(PagesCase):
     def entry(self, page, key=None):
         key = key or vault_key(self.root)
         return next(e for e in load_index() if e["key"] == key and e["page"] == page)
+
+    def test_a_live_pages_fingerprint_is_kept_until_the_next_one(self):
+        remember(self.root, "board", "https://example.invalid/a", "Example Board", shell="abc")
+        remember(self.root, "board", "https://example.invalid/a", "Example Board")
+        self.assertEqual(cached(self.root, "board")["shell"], "abc")
 
     def test_remember_keeps_one_entry_per_vault_and_page_with_its_producer(self):
         remember(self.root, "daily-brief", "https://example.invalid/a", "Example Dashboard")

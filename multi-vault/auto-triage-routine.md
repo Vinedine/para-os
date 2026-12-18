@@ -12,7 +12,7 @@ A scheduled run has nobody to ask: the app skips a call it would ask about, the 
 - `python3 <skills>/para-triage/scripts/auto_execute.py run *` and `auto_execute.py status *`
 - Write `${PARAOS_HOME:-~/.paraos}/cache/triage/*-decisions.json`, the file a run hands the executor
 - Read, Glob and Grep inside the registered vaults
-- `python3 <skills>/para-command-center/scripts/command_center.py *` (`py -3` on Windows) and the Artifact publish of the page it writes, with `python3 <skills>/para-shared/scripts/paraos_pages.py remember *` and `match *`
+- `python3 <skills>/para-command-center/scripts/command_center.py *` (`py -3` on Windows) and the Artifact publish and database write of what it writes, with `python3 <skills>/para-shared/scripts/paraos_pages.py remember *` and `match *`
 ## The prompt
 
 > For each vault in `${PARAOS_HOME:-~/.paraos}/vaults.json` with no `machine`: run `auto_execute.py status --vault-name <name> --vault <path>`, and skip the vault where `on` is empty or `kill_switch` or `nothing_new` is true. For every other vault, start one reader, scoped to that vault, that loads its own `CLAUDE.md` and runs `/para-triage auto` there. Then print each vault's report, failures first, and rebuild and publish the Command Center's page as `/para-ingest`'s last step does.
