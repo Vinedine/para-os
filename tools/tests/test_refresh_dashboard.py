@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -141,6 +142,14 @@ class TheHook(RefreshCase):
         with mock.patch.object(refresh_dashboard.subprocess, "Popen") as popen:
             self.assertEqual(main(["--vault", str(self.root)]), 0)
         popen.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "a console window is a Windows matter")
+    def test_on_windows_the_render_has_a_hidden_console_that_its_git_calls_share(self):
+        with mock.patch.object(refresh_dashboard.subprocess, "Popen") as popen:
+            self.assertEqual(main(["--vault", str(self.root)]), 0)
+        flags = popen.call_args.kwargs["creationflags"]
+        self.assertTrue(flags & subprocess.CREATE_NO_WINDOW)
+        self.assertFalse(flags & subprocess.DETACHED_PROCESS)  # Windows then ignores the flag above
 
     def test_the_vault_comes_from_the_project_dir_or_the_working_directory(self):
         with mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(self.root / "areas")}), \

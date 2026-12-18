@@ -122,15 +122,14 @@ def render_now(vault, paraos_home=None, today=None):
 
 
 def spawn_render(vault, paraos_home=None):
-    """The render in a process of its own, detached from the hook that started it, with
-    its stderr in the cache's log so a failure can be read after the fact."""
+    """The render in a process of its own, its stderr in the cache's log. On Windows its console
+    is hidden, not absent: with none, every `git` it calls would open a window."""
     _, _, log = cache_paths(vault, paraos_home)
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, str(HERE / "refresh_dashboard.py"), "--render", "--vault", str(vault)]
     kwargs = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
-        kwargs["creationflags"] = (getattr(subprocess, "DETACHED_PROCESS", 0)
-                                   | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kwargs["start_new_session"] = True
     with open(log, "w", encoding="utf-8") as err:
