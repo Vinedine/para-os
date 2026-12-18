@@ -38,8 +38,8 @@ try:
         DATE_RE, DORMANT_ENTITY_DAYS, FALSELY_OVERDUE_DAYS, OPEN_ITEM_CAP, STALE_FILE_DAYS,
         WAITING_FLAG_DAYS, action_files, cadence_days, cap_count, contact_names, date_arg, emit,
         entity_candidates, entity_doc, extract_links, field_ci, file_dates, header_fields, headline,
-        is_under, iso, lifecycles, link_spans, live_lines, misplaced_checkboxes, never_folders,
-        open_tasks, over_grown_briefs, parse_date, read_lines, register_rows, resolve_entity,
+        is_under, iso, lifecycles, link_labels, link_spans, live_lines, misplaced_checkboxes,
+        never_folders, open_tasks, over_grown_briefs, parse_date, read_lines, register_rows, resolve_entity,
         resolve_link, scope_of, stage_line, stage_of, stage_parts, stray_checkboxes, triage_items,
         unticked_tasks, utf8_stdout, waiting_on,
     )
@@ -213,10 +213,7 @@ def short_stage(text):
     shared `stage_line`, which other skills read uncut."""
     if not text:
         return text
-    for start, end, bracket in reversed(link_spans(text)):
-        if bracket is not None:
-            text = text[:bracket] + text[bracket + 1:start - 2] + text[end + 1:]
-    text = EMPHASIS_RE.sub(r"\2", text)
+    text = EMPHASIS_RE.sub(r"\2", link_labels(text))
     return text[:first_end(text, SENTENCE_END_RE)].strip()
 
 

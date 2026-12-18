@@ -932,6 +932,19 @@ class EndOfWork(VaultCase):
         self.assertEqual(waiting_on("**Waiting on** Jan: the export")["since"], None)
         self.assertIsNone(waiting_on("Chase Jan about the export"))
 
+    def test_a_link_anywhere_in_a_wait_reads_as_its_label(self):
+        for line, person, what in (
+                ("[Jan](../network/jan.md): the answer, [Ann Smet](../network/ann (hr).md) asked",
+                 "Jan", "the answer, Ann Smet asked"),
+                ("Jan (via [Ann Smet](../network/ann-smet.md)): the export",
+                 "Jan (via Ann Smet)", "the export"),
+                ("Jan (see [the page](https://site.test/a)): the export",
+                 "Jan (see the page)", "the export"),
+                ("[Jan](../network/jan.md) (Acme): the plan [signed]", "Jan", "the plan [signed]")):
+            with self.subTest(line):
+                self.assertEqual(waiting_on(f"Waiting on {line} (since 2026-09-01)"),
+                                 {"person": person, "what": what, "since": "2026-09-01"})
+
     def test_a_wait_does_not_count_toward_the_cap(self):
         tasks = [{"text": "Send the deck"},
                  {"text": "Waiting on Jan: the export (since 2026-09-01)"}]

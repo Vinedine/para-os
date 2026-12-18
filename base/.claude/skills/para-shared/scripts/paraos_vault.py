@@ -1721,13 +1721,14 @@ WAITING_ON_RE = re.compile(r"^\**\s*waiting on\b\**\s*(.+)$", re.IGNORECASE)
 def waiting_on(text):
     """`{person, what, since}` for an item owed by someone else, written `Waiting on
     <person>: <what> (since YYYY-MM-DD)`, else None. The person is a link's label where the
-    line links a card; `since` is None where the line names no date."""
+    line links a card, and every other link reads as its label too; `since` is None where the
+    line names no date."""
     m = WAITING_ON_RE.match(text.strip())
     if not m:
         return None
     rest = m.group(1)
-    who, _, what = rest.partition(":")
-    label = re.match(r"^\s*\[([^\]]+)\]", who)
+    label = re.match(r"^\s*\[([^\]]+)\]", rest)
+    who, _, what = link_labels(rest).partition(":")
     since = SINCE_RE.search(rest)
     what = re.sub(r"\(\s*since\s+\d{4}-\d{2}-\d{2}\s*\)", "", what).strip(" .")
     return {"person": (label.group(1) if label else who).strip(" *"), "what": what or None,
@@ -1985,6 +1986,15 @@ def link_spans(text):
         if not depth:
             out.append((start, j - 1, opening_bracket(text, m.start())))
     return out
+
+
+def link_labels(text):
+    """`text` with each `[label](target)` reduced to its label."""
+    drop = set()
+    for start, end, bracket in link_spans(text):
+        if bracket is not None:
+            drop.update((bracket, *range(start - 2, end + 1)))
+    return "".join(ch for i, ch in enumerate(text) if i not in drop)
 
 
 def opening_bracket(text, close_at):
