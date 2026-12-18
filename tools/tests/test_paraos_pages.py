@@ -291,6 +291,17 @@ class Logo(PagesCase):
         self.assertEqual(self.kept(self.root / "resources/brand"), ["logo.svg"])
         self.assertTrue(page_logo(self.root).startswith("data:image/svg+xml;base64,"))
 
+    def test_an_svg_may_open_with_what_a_drawing_program_writes(self):
+        opening = (b'\xef\xbb\xbf<?xml version="1.0"?>\n<!-- ' + b"made > here " * 500 + b'-->\n<!DOCTYPE svg PUBLIC '
+                   b'"-//W3C//DTD SVG 1.1//EN" "svg11.dtd" [\n<!ENTITY ns "http://example.com/">\n]>\n<svg/>')
+        self.assertEqual(self.save("a.svg", opening)[0], 0)
+
+    def test_a_vault_that_is_no_folder_is_refused_and_none_is_made(self):
+        nowhere = Path(self.tmp.name) / "nowhere"
+        code, printed = self.save("a.png", self.PNG, nowhere)
+        self.assertEqual((code, printed["logo"]), (1, None))
+        self.assertFalse(nowhere.exists())
+
     def test_the_artwork_a_logo_was_made_from_is_neither_read_nor_replaced(self):
         write(self.root, "resources/brand/logo.ai", "%PDF-1.5")
         with contextlib.redirect_stderr(io.StringIO()) as said:
@@ -309,6 +320,7 @@ class Logo(PagesCase):
     def test_a_file_a_page_cannot_show_is_refused_and_the_logo_in_place_stays(self):
         self.save("a.png", self.PNG)
         for name, raw, why in (("a.pdf", b"%PDF-1.7", "svg, png, jpg or webp"),
+                               ("page.svg", b"<!DOCTYPE html><html><body><svg></svg>Sign in", "svg, png, jpg or webp"),
                                ("b.png", self.PNG + b"0" * LOGO_MAX, "KB")):
             code, printed = self.save(name, raw)
             self.assertEqual((code, printed["logo"]), (1, None))

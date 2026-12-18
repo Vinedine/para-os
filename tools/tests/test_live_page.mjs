@@ -171,7 +171,7 @@ test('Not now hides the offer for two weeks', async () => {
   assert.equal((await offer({ later: Date.now() - 15 * 864e5 })).box.hidden, false);
 });
 
-async function brand(src, { app = true, broken = false } = {}) {
+async function brand(src, { app = true, broken = false, size = [400, 100] } = {}) {
   const page = { style: {}, icon: null, failed: false };
   const root = { style: { setProperty: (k, v) => { page.style[k] = v; } }, dataset: {} };
   // a drawing far wider than it is high, every other pixel of it clear
@@ -180,10 +180,10 @@ async function brand(src, { app = true, broken = false } = {}) {
     for (let y = h / 4; y < h * 3 / 4; y++) for (let x = 2 + y % 2; x < w - 2; x += 2) px.set([20, 20, 20, 255], (y * w + x) * 4);
     return px;
   };
-  const context = { getImageData: (x, y, w, h) => ({ data: pixels(w, h) }) };
+  const context = { getImageData: (x, y, w, h) => { if (!(w > 0 && h > 0)) throw new Error("empty"); return { data: pixels(w, h) }; } };
   for (const f of ['drawImage', 'beginPath', 'roundRect', 'clip', 'fillRect']) context[f] = () => {};
   const document = { documentElement: root, createElement: () => ({ getContext: () => context, toDataURL() { return `${this.width}x${this.height}`; } }) };
-  class Image { naturalWidth = 400; naturalHeight = 100; async decode() { if (broken) throw new Error('not a picture'); } }
+  class Image { naturalWidth = size[0]; naturalHeight = size[1]; async decode() { if (broken) throw new Error('not a picture'); } }
   const window = { claude: { use: async () => (app ? { app: { dock: { setIcon: async (u) => { page.icon = u; } } } } : { install: {} }) } };
   await new Function('window', 'document', 'Image', SOURCE + '\nreturn showLogo;')(window, document, Image)(src).catch(() => { page.failed = true; });
   return { ...page, shown: 'logo' in root.dataset };
@@ -197,4 +197,9 @@ test('outside the app no icon is set, and with no logo or one that cannot be dra
   assert.equal((await brand('data:x', { app: false })).icon, null);
   assert.deepEqual(await brand(null), { style: {}, icon: null, failed: false, shown: false });
   assert.deepEqual(await brand('data:x', { broken: true }), { style: {}, icon: null, failed: true, shown: false });
+});
+
+test('an svg that a browser gives no size of its own is drawn all the same', async () => {
+  const p = await brand('data:x', { size: [0, 0] });
+  assert.equal(p.failed, false); assert.equal(p.shown, true); assert.equal(p.icon, '256x256');
 });

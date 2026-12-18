@@ -84,6 +84,9 @@ RUN_TIMEOUT = 300
 LIVE_SCRIPT = Path(__file__).with_name("live-page.js")
 LOGO_TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 LOGO_FILE_RE = re.compile(r"logo\.(svg|png|jpe?g|webp)", re.I)
+# an svg by its root element, past what may stand before it: a web page holds svgs too
+SVG_RE = re.compile(rb"(?:\xef\xbb\xbf)?\s*(?:(?:<\?[^>]*>|<!--(?:(?!-->).)*-->"
+                    rb"|<!DOCTYPE\s+svg[^>\[]*(?:\[[^\]]*\]\s*)?>)\s*)*<svg[\s/>]", re.I | re.S)
 LOGO_MAX = 512 * 1024  # the page carries it whole
 # only the owner and editors write the data, and reading a file needs the desktop app's full access
 CAPABILITIES = {"db": {"rules": [{"path": "", "write": "admin"}]}, "desktop": {}}
@@ -212,7 +215,7 @@ def logo_kind(raw):
     show it."""
     kind = ("png" if raw.startswith(b"\x89PNG\r\n\x1a\n") else "jpg" if raw.startswith(b"\xff\xd8\xff")
             else "webp" if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
-            else "svg" if b"<svg" in raw[:4096].lower() else None)
+            else "svg" if SVG_RE.match(raw) else None)
     if not kind:
         raise ValueError("it is no svg, png, jpg or webp picture")
     if len(raw) > LOGO_MAX:
@@ -236,6 +239,8 @@ def page_logo(vault, paraos_home=None):
 def save_logo(vault, picture, paraos_home=None):
     raw = Path(picture).read_bytes()
     folder = brand_dir(vault, paraos_home)
+    if folder.parent.name == "resources" and not Path(vault).is_dir():
+        raise ValueError(f"there is no vault at {vault}")
     path = folder / f"logo.{logo_kind(raw)}"
     folder.mkdir(parents=True, exist_ok=True)
     path.write_bytes(raw)

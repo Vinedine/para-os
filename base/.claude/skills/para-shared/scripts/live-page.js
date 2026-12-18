@@ -112,8 +112,9 @@ const logoBox = (px, w, h) => {
 // the logo on a tile with rounded corners, as wide as the logo up to `widest` times its height
 const logoTile = (image, widest) => {
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return [c, c.getContext('2d')]; };
-  const k = 512 / Math.max(image.naturalWidth, image.naturalHeight);
-  const [from, read] = canvas(image.naturalWidth * k, image.naturalHeight * k);
+  // an svg may come with no size of its own: it is then drawn in a square, and trimmed like any other
+  const wide = image.naturalWidth || 1, high = image.naturalHeight || 1, k = 512 / Math.max(wide, high);
+  const [from, read] = canvas(wide * k, high * k);
   read.drawImage(image, 0, 0, from.width, from.height);
   const box = logoBox(read.getImageData(0, 0, from.width, from.height).data, from.width, from.height);
   const SIZE = 256, pad = box.pad ? 28 : 0;
