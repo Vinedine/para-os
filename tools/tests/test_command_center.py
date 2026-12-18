@@ -10,7 +10,9 @@ Standard library only. Every vault, registry and repo here is synthetic, built i
 folder; no command is run but the ones the test fakes.
 """
 
+import base64
 import contextlib
+import gzip
 import io
 import json
 import shutil
@@ -543,6 +545,7 @@ class WholePage(unittest.TestCase):
         self.assertTrue(all(t["prompt"].startswith("Work on this action in the alpha vault at ") for t in alpha["tasks"]))
         self.assertEqual(alpha["next_action"]["text"], "Send the launch note")
         self.assertEqual((len(alpha["triage"]), alpha["chase_days"]), (1, 14))
+        self.assertEqual(alpha["page"], "alpha.html")
 
     def test_a_summary_vault_shows_in_full_on_its_own_panel_only(self):
         self.entries[1]["brief"] = "summary"
@@ -560,6 +563,17 @@ class WholePage(unittest.TestCase):
         self.assertIn('a \\u003cb> note', text)
         self.assertNotIn("__PARAOS_", text)
         self.assertNotIn("src=\"http", text)
+
+    def test_a_published_page_names_its_files_and_holds_no_data(self):
+        self.assertEqual(cc.live_files(Path.home() / "kept"),
+                         {"data": "~/kept/cache/command-center/data.json", "vaults": "~/kept/cache/daily-brief/"})
+        with mock.patch.object(cc.Path, "home", return_value=self.tmp / "someone"):
+            self.assertEqual(cc.live_files(self.home)["vaults"], f"{self.home.resolve().as_posix()}/cache/daily-brief/")
+        text = cc.page(None, cc.live_files(self.home))
+        self.assertIn('<script id="data" type="application/json">null</script>', text)
+        self.assertIn("/cache/command-center/data.json", text)
+        self.assertNotIn("__PARAOS_", text)
+        self.assertIn('<script id="live" type="application/json">null</script>', cc.page({"meta": {}}))
 
     def run_main(self, *args):
         out, err = io.StringIO(), io.StringIO()
@@ -584,18 +598,38 @@ class WholePage(unittest.TestCase):
         line = json.loads(out)
         self.assertEqual((line["page"], line["publish"], line["title"], line["url"]), ("command-center", "claude", "Command Center", None))
         self.assertEqual(Path(line["out"]), page.resolve())
-        self.assertIn("Demo", page.read_text(encoding="utf-8"))
+        self.assertNotIn("Demo", page.read_text(encoding="utf-8"))
         saved = json.loads((self.home / "cache" / "command-center" / "data.json").read_text(encoding="utf-8"))
+        document = json.loads(Path(line["data"]).read_text(encoding="utf-8"))
+        self.assertEqual(Path(line["data"]), page.resolve().with_name("cc.data.json"))
+        self.assertEqual(json.loads(gzip.decompress(base64.b64decode(document["gz"]))), saved)
+        self.assertEqual(document["built"], saved["meta"]["generated_at"])
+        self.assertIn("Demo", json.dumps(saved))
         self.assertEqual(saved["meta"]["today"], "2026-03-10")
         self.assertTrue((self.home / "cache" / "command-center" / "events.json").is_file())
+
+    def test_the_page_is_published_again_only_when_it_changed(self):
+        def build(day):
+            code, out, _ = self.run_main("--today", day, "--offline", "--out", str(self.tmp / "cc.html"))
+            self.assertEqual(code, 0)
+            return json.loads(out)
+        first = build("2026-03-10")
+        self.assertTrue(first["publish_page"])
+        self.assertEqual(sorted(first["capabilities"]), ["db", "desktop"])
+        cc.store(first["key"], first["page"], str(self.home), url="https://pages.test/cc", title=first["title"], shell=first["shell"])
+        again = build("2026-03-11")
+        self.assertEqual((again["publish_page"], again["shell"], again["url"]), (False, first["shell"], "https://pages.test/cc"))
+        with mock.patch.object(cc, "TITLE", "Another page"):
+            self.assertTrue(build("2026-03-11")["publish_page"])
 
     def test_a_local_page_needs_no_out(self):
         code, out, _ = self.run_main("--publish", "local")
         self.assertEqual((code, json.loads(out)["publish"]), (0, "local"))
         code, out, _ = self.run_main("--today", "2026-03-10")
         self.assertEqual(code, 0)
-        self.assertTrue(Path(json.loads(out)["out"]).is_file())
+        self.assertIn("Renew the domain", Path(json.loads(out)["out"]).read_text(encoding="utf-8"))
         self.assertEqual(json.loads(out)["publish"], "local")
+        self.assertNotIn("data", json.loads(out))
 
     def test_the_cli_lists_the_calendars_and_refuses_what_it_cannot_use(self):
         code, out, _ = self.run_main("--calendars", "--today", "2026-03-10")

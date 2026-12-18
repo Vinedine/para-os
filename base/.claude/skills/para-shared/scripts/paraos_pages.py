@@ -2,7 +2,7 @@
 """Where a skill's page goes, for every skill that ends on one (para-shared/pages.md).
 
     py -3 paraos_pages.py publish claude|local --page <name> --vault <path>
-    py -3 paraos_pages.py remember <url> --page <name> --title <title> [--producer <name>] --vault <path>
+    py -3 paraos_pages.py remember <url> --page <name> --title <title> [--shell <shell>] [--producer <name>] --vault <path>
     py -3 paraos_pages.py retire --page <name> --replaced-by <name>
     py -3 paraos_pages.py run --skill <skill> --scan <scan.json> --out-dir <folder> --vault <path>
     py -3 paraos_pages.py refresh --page <name> [--out-dir <folder>] --vault <path>
@@ -12,7 +12,8 @@ A page has a name: a skill's own page is named for the skill (`daily-brief`), a 
 declares for its script's stem (`vendor-board`). One index, `$PARAOS_HOME/cache/pages.json`,
 lists each page once per vault: `key` (the vault's path, lowercased; a page of no vault passes
 the para-os home as its vault), `page`, `url` and `title` (the artifact it was last published
-under, null before), `producer`, and once recorded `publish` and `replaced_by`. `publish` is
+under, null before), `producer`, and once recorded `publish`, `shell` (the fingerprint of the
+live page last published, as its script printed it) and `replaced_by`. `publish` is
 where the page goes, `claude` (the default, a claude.ai artifact) or `local` (the file
 `$PARAOS_HOME/cache/<page>/<vault folder>.html`, which never leaves the machine). `producer` is
 the skill a kit page belongs to (`KIT_PAGES`), the vault's key for a page its `## Pages` table
@@ -158,8 +159,9 @@ def store(vault, page, paraos_home=None, producer=None, **fields):
     return _write(entries, paraos_home)
 
 
-def remember(vault, page, url, title, paraos_home=None, producer=None):
-    return store(vault, page, paraos_home, producer, url=url, title=title)
+def remember(vault, page, url, title, paraos_home=None, producer=None, shell=None):
+    more = {"shell": shell} if shell else {}
+    return store(vault, page, paraos_home, producer, url=url, title=title, **more)
 
 
 def retire(page, replaced_by, paraos_home=None):
@@ -307,6 +309,7 @@ def main(argv=None):
     r.add_argument("url")
     r.add_argument("--page", required=True)
     r.add_argument("--title", required=True)
+    r.add_argument("--shell", help="a live page's fingerprint, as its script printed it")
     r.add_argument("--producer", help="default: the kit skill or the declaring vault")
     r.add_argument("--vault", required=True)
     t = sub.add_parser("retire", help="mark a page superseded by another")
@@ -331,7 +334,8 @@ def main(argv=None):
         path = store(args.vault, args.page, publish=args.choice)
         print(json.dumps({"publish": args.choice, "cache": path.as_posix()}))
     elif args.cmd == "remember":
-        path = remember(args.vault, args.page, args.url, args.title, producer=args.producer)
+        path = remember(args.vault, args.page, args.url, args.title, producer=args.producer,
+                        shell=args.shell)
         print(json.dumps({"remembered": args.url, "cache": path.as_posix()}))
     elif args.cmd == "retire":
         retired = retire(args.page, args.replaced_by)
