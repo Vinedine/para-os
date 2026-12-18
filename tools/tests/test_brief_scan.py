@@ -1145,12 +1145,12 @@ class Health(VaultCase):
 
     def test_the_template_counts_the_revisions_the_vault_has_not_had(self):
         clone = self.home / "para-os"
-        git = lambda *a: subprocess.run(["git", "-C", str(clone), *a], check=True,
-                                         capture_output=True)
-        clone.mkdir(parents=True)
-        git("init", "-q")
+        git = lambda *a: subprocess.run(   # no detached run writes into .git during cleanup
+            ["git", "-C", str(clone), "-c", "gc.auto=0", "-c", "maintenance.auto=false", *a],
+            check=True, capture_output=True)
         write(clone, "CHANGELOG.md", "".join(f"## 2026.10.0{n}\n\nEntry.\n\n" for n in (3, 2, 1)))
         write(clone, "base/CLAUDE.md.template", "# V\n\n<!-- para-os-template: 2026.10.03 -->\n")
+        git("init", "-q")
         git("add", "-A")
         git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x")
         git("update-ref", "refs/remotes/origin/stable", "HEAD")
