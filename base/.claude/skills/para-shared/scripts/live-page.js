@@ -77,5 +77,10 @@ const followPage = ({line, skill, built, reader, show}) => {
   followCopy().catch((e) => say('copy', 'The data could not be read: ' + e.message));
   connect().catch(() => {});
 };
-// the data a vault's local page carries, from that page's text
-const pageData = (text) => JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(text)[1]);
+// the data in the local page of the vault `name`, from that page's text. The file is named for the vault's folder, so it
+// may be that of another vault whose folder has the same name: that one counts as no file
+const pageData = (text, name) => {
+  const data = JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(text)[1]);
+  if (data.name !== name) throw new Error('ENOENT: the page is of another vault');
+  return data;
+};

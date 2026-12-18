@@ -488,7 +488,7 @@ class Cli(DashboardCase):
     def test_a_claude_page_holds_no_data_and_names_the_local_page_its_app_follows(self):
         printed, page = self.claude()
         self.assertIsNone(data(page))
-        self.assertIn('{"data": "%s"}' % home_path(local_page(self.root, PAGE)), page)
+        self.assertIn('{"data": "%s", "name": "BelFoot"}' % home_path(local_page(self.root, PAGE)), page)
         self.assertNotIn("__PARAOS_", page)
         document = json.loads(Path(printed["data"]).read_text(encoding="utf-8"))
         held = json.loads(gzip.decompress(base64.b64decode(document["gz"])))

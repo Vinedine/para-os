@@ -1413,8 +1413,8 @@ async function newerVaults(fs, base, pages) {
     if (at <= builtAt(base)) { moved = pages.delete(v.page) || moved; continue; }
     if (pages.has(v.page) && pages.get(v.page).at === at) continue;
     try {
-      pages.set(v.page, {at, own: pageData(await fs.readFile(file, 'utf8'))}); moved = true;
-    } catch (e) { /* caught half written: the next round reads it whole */ }
+      pages.set(v.page, {at, own: pageData(await fs.readFile(file, 'utf8'), v.vault)}); moved = true;
+    } catch (e) { /* caught half written, or another vault's: the next round looks again */ }
   }
   return moved;
 }

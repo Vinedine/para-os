@@ -15,6 +15,8 @@ const packed = async (data) => {
   return Buffer.from(bytes).toString('base64');
 };
 
+const pageData = new Function(SOURCE + '\nreturn pageData;')();
+
 async function open({ access = 'granted', db = true, app = true, claude = true, file = null } = {}) {
   const timers = [], span = { textContent: '' }, button = {};
   const line = { hidden: true, querySelector: (q) => (q === 'span' ? span : button) };
@@ -90,6 +92,12 @@ test('files that are gone bring the copy back, and files that return are read ag
   assert.deepEqual(p.shown, { built: 8, here: false, copy: 8 });
   assert.match(p.text(), /so this is the last run's copy/);
   p.file = file; await p.wait(5000); assert.equal(p.shown.built, 10); assert.equal(p.text(), '');
+});
+
+test('a local page is read for the vault it was asked for, and another vault\'s file is no file', () => {
+  const page = '<script id="data" type="application/json">{"name": "Home \\u003cb>", "tasks": []}</script>';
+  assert.deepEqual(pageData(page, 'Home <b>'), { name: 'Home <b>', tasks: [] });
+  assert.throws(() => pageData(page, 'Work'), /^Error: ENOENT/);
 });
 
 test('access taken away asks again, and access refused offers the permissions', async () => {

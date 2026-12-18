@@ -522,7 +522,8 @@ def write_claude(out, scan, judgment=None, embed=False):
         if cached(scan["vault"], PAGE).get("shell"):
             store(scan["vault"], PAGE, shell=None)  # so that a later live run publishes its page again
         return title, {}
-    text = fill_page(TEMPLATE, title, None, {"data": home_path(local_page(scan["vault"], PAGE))})
+    text = fill_page(TEMPLATE, title, None, {"data": home_path(local_page(scan["vault"], PAGE)),
+                                             "name": data["name"]})
     out.write_text(text, encoding="utf-8")
     return title, live_page(scan["vault"], PAGE, out, text, data, data["built"])
 

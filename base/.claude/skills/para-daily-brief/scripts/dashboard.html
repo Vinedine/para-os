@@ -493,7 +493,7 @@ const reader = (fs) => {
   return async () => {
     const at = (await fs.stat(LIVE.data)).mtimeMs;
     if (at === read) return null;
-    const data = pageData(await fs.readFile(LIVE.data, "utf8"));
+    const data = pageData(await fs.readFile(LIVE.data, "utf8"), LIVE.name);
     read = at;
     return data;
   };
