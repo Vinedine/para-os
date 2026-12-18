@@ -195,6 +195,7 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-vmeta{font-size:var(--font-size-caption);color:var(--color-fg-muted)}
 .cc-vmeta.cc-late{color:var(--color-bad)}
 @media (max-width:899px){.cc-vaults{grid-template-columns:1fr}.cc-vlist{grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))}.cc-vcols{grid-template-columns:1fr}}
+@media (max-width:599px){.cc-ent summary{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.cc-ent summary>div{order:1;grid-column:1/-1}}
 /* a desktop window shows one view at a time, fitted to it: the page never scrolls, a view that overflows scrolls inside, and the map scales to the room it has */
 @media (min-width:900px) and (min-height:560px){
 html,body{height:100%}
