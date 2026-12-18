@@ -12,7 +12,7 @@ The sorting test: **committed and dated → project. Maintained, no end date →
 - **triage/** - the inbox `/para-triage` empties; nothing lives here, not even a `README.md`.
 - **projects/** - time-bound work with a committed deliverable and deadline. One folder each, holding a `brief.md`, an `actions.md` and, where needed, `sources/`. A rolling backlog with no deadline is an area.
 - **areas/** - ongoing responsibilities. One folder per maintained asset, with its own `brief.md` + `actions.md`; assets that gate each other form **one** area.
-- **resources/** - reusable reference. `prompts/` = reusable specs and drafts. `ideas/` = one folder per idea: a `brief.md` of open questions with at most one "revisit when X" trigger, and a `sources/` where documents back it. `scripts/` = persistent tools. No loose file at its root beyond its `README.md` index.
+- **resources/** - reusable reference. `prompts/` = reusable specs and drafts. `ideas/` = one folder per idea: a `brief.md` of open questions with at most one "revisit when X" trigger, and a `sources/` where documents back it. `scripts/` = persistent tools. `brand/` = the logo its pages show. No loose file at its root beyond its `README.md` index.
 - **archive/** - inactive artifacts, always in a subfolder. `projects/` and `ideas/` = finished projects and retired ideas.
 
 Root `README.md` is the single source of truth for identity, operating model and track record. Its first four `##` headings are exactly `Identity`, `Operating model`, `Track record`, `Vision`, and it holds no work state (a checkbox, a due date, a status list).

@@ -109,7 +109,7 @@ try:
     from global_scan import build_report, calendars_only  # noqa: E402
     from paraos_connections import gather as connections_gather, key as connection_key  # noqa: E402
     from paraos_pages import (  # noqa: E402
-        PUBLISH, fill_page, home_path, live_page, load_index, local_page, page_dir, publish_choice,
+        PUBLISH, fill_page, home_path, live_page, load_index, local_page, page_dir, page_logo, publish_choice,
         remembered_url, store, vault_key)
     from paraos_repos import list_repos  # noqa: E402
     from paraos_runs import app_runs, app_tasks, parse_time, status as runs_status  # noqa: E402
@@ -822,8 +822,8 @@ def vault_details(scans):
             for name, data in ((n, page_data(s, {"flags": []}, True, False, name=n)) for n, s in scans.items())]
 
 
-def page(data, live=None):
-    return fill_page(TEMPLATE, TITLE, data, live)
+def page(data, live=None, logo=None):
+    return fill_page(TEMPLATE, TITLE, data, live, logo)
 
 
 def live_files(paraos_home=None):
@@ -948,10 +948,11 @@ def main(argv=None):
     line = {"out": out.as_posix(), "page": PAGE, "publish": publish, "title": TITLE,
             "description": DESCRIPTION, "key": key.as_posix(),
             "url": remembered_url(key, PAGE, args.paraos_home)}
+    logo = page_logo(key, args.paraos_home)
     if publish == "local":
-        text = page(data)
+        text = page(data, logo=logo)
     else:
-        text = page(None, live_files(args.paraos_home))
+        text = page(None, live_files(args.paraos_home), logo)
         line.update(live_page(key, PAGE, out, text, data, data["meta"]["generated_at"], args.paraos_home))
     out.write_text(text, encoding="utf-8")
     write_data(data, args.paraos_home)

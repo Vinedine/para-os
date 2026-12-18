@@ -29,7 +29,7 @@ SCRIPTS = ROOT / "base" / ".claude" / "skills" / "para-daily-brief" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from brief_scan import scan
-from render_dashboard import PAGE, TEMPLATE, JudgmentError, brief, cut, main, mechanical_now
+from render_dashboard import PAGE, TEMPLATE, JudgmentError, brief, cut, main, mechanical_now, write_local
 from paraos_pages import cached, fill_page, home_path, local_page, publish_choice, remember, remembered_url
 from test_brief_scan import build_people_vault, build_vault, write
 
@@ -499,6 +499,18 @@ class Cli(DashboardCase):
         self.assertTrue(first["publish_page"])
         remember(self.root, PAGE, "https://example.invalid/b", first["title"], shell=first["shell"])
         self.assertFalse(self.claude()[0]["publish_page"])
+
+    def test_a_logo_is_part_of_every_page_and_publishes_a_claude_one_again(self):
+        first, page = self.claude()
+        self.assertIn('<script id="logo" type="application/json">null</script>', page)
+        remember(self.root, PAGE, "https://example.invalid/b", first["title"], shell=first["shell"])
+        write(self.root, "resources/brand/logo.svg", '<svg xmlns="http://www.w3.org/2000/svg"/>')
+        printed, page = self.claude()
+        self.assertTrue(printed["publish_page"])
+        local = self.home / "page.html"
+        write_local(local, self.report())
+        for text in (page, self.claude("--embed")[1], local.read_text(encoding="utf-8")):
+            self.assertIn('<script id="logo" type="application/json">"data:image/svg+xml;base64,', text)
 
     def test_an_embedded_page_holds_its_data_and_the_next_live_run_publishes_again(self):
         remember(self.root, PAGE, "https://example.invalid/b", "BelFoot Dashboard", shell=self.claude()[0]["shell"])

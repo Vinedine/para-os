@@ -84,3 +84,78 @@ const pageData = (text, name) => {
   if (data.name !== name) throw new Error('ENOENT: the page is of another vault');
   return data;
 };
+
+// ---- the business's logo, beside the title and as the installed app's icon
+
+// where a logo's drawing stands in its picture, and the ground its tile takes: the picture's own where its four corners
+// hold one colour, white where they are clear, dark under a logo that is itself near white, none under a badge, which
+// fills the tile. A picture with no ground (a photo) is left whole
+const logoBox = (px, w, h) => {
+  const last = (w * h - 1) * 4, gap = (i, j, k) => Math.abs(px[i + k] - px[j + k]);
+  // a step under 24 is a smoothed edge or a JPEG's noise
+  const like = (i, j) => (px[i + 3] < 16 && px[j + 3] < 16) || Math.max(gap(i, j, 0), gap(i, j, 1), gap(i, j, 2), gap(i, j, 3)) < 24;
+  const whole = {x: 0, y: 0, w, h, ground: '#fff', pad: false};
+  if (![(w - 1) * 4, last - (w - 1) * 4, last].every((c) => like(c, 0))) return whole;
+  let left = w, right = -1, top = h, bottom = -1, drawn = 0, light = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (like(i, 0)) continue;
+    drawn++; light += Math.min(px[i], px[i + 1], px[i + 2]);
+    if (x < left) left = x; if (x > right) right = x;
+    if (y < top) top = y; if (y > bottom) bottom = y;
+  }
+  if (!drawn) return whole;
+  const box = {x: left, y: top, w: right - left + 1, h: bottom - top + 1}, clear = px[3] < 16;
+  const badge = drawn > box.w * box.h * 0.9;
+  return {...box, pad: !badge, ground: !clear ? `rgb(${px[0]},${px[1]},${px[2]})` : badge ? null : light / drawn > 230 ? '#20242b' : '#fff'};
+};
+// the logo on a tile with rounded corners, as wide as the logo up to `widest` times its height
+const logoTile = (image, widest) => {
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return [c, c.getContext('2d')]; };
+  // an svg may come with no size of its own: it is then drawn in a square, and trimmed like any other
+  const wide = image.naturalWidth || 1, high = image.naturalHeight || 1, k = 512 / Math.max(wide, high);
+  const [from, read] = canvas(wide * k, high * k);
+  read.drawImage(image, 0, 0, from.width, from.height);
+  const box = logoBox(read.getImageData(0, 0, from.width, from.height).data, from.width, from.height);
+  const SIZE = 256, pad = box.pad ? 28 : 0;
+  const [tile, draw] = canvas(pad * 2 + (SIZE - pad * 2) * Math.min(Math.max(box.w / box.h, 1), widest), SIZE);
+  draw.beginPath(); draw.roundRect(0, 0, tile.width, SIZE, 56); draw.clip();
+  if (box.ground) { draw.fillStyle = box.ground; draw.fillRect(0, 0, tile.width, SIZE); }
+  const s = Math.min((tile.width - pad * 2) / box.w, (SIZE - pad * 2) / box.h), w = box.w * s, h = box.h * s;
+  draw.drawImage(from, box.x, box.y, box.w, box.h, (tile.width - w) / 2, (SIZE - h) / 2, w, h);
+  return {url: tile.toDataURL('image/png'), ratio: tile.width / SIZE};
+};
+// the page's `.logo` elements take the tile from the root's style, which a page drawn again keeps
+const showLogo = async (src) => {
+  if (!src) return;
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const {url, ratio} = logoTile(image, 4), root = document.documentElement;
+  root.style.setProperty('--logo', `url("${url}")`); root.style.setProperty('--logo-ratio', ratio);
+  root.dataset.logo = '';
+  const desktop = window.claude && await window.claude.use('desktop');
+  if (desktop && desktop.app) await desktop.app.dock.setIcon(logoTile(image, 1).url);
+};
+
+// ---- the offer to install the page as an app: `box` holds a span, the `.do` button and the `.later` button
+const offerInstall = async (box) => {
+  const KEY = 'paraos-install-later', WAIT = 14 * 864e5;
+  const [text, act, later] = ['span', '.do', '.later'].map((q) => box.querySelector(q));
+  const say = (words, button) => { text.textContent = words; act.hidden = !button; box.hidden = false; };
+  try { if (Date.now() - Number(localStorage.getItem(KEY)) < WAIT) return; } catch (e) { /* no storage: offer it */ }
+  later.onclick = () => { box.hidden = true; try { localStorage.setItem(KEY, Date.now()); } catch (e) { /* back on the next visit */ } };
+  const desktop = window.claude && await window.claude.use('desktop');
+  const state = desktop && desktop.install && await desktop.install.state();
+  if (state === 'available') {
+    say('As an app it has its own window and icon, and follows your files where they are on this computer.', true);
+    const done = (answer) => {
+      if (answer === 'cancelled') return;
+      say(answer === 'installed' ? 'Claude is installing it. Open it from your apps and press Follow this computer there.'
+        : 'Claude could not install it from here. In the Claude desktop app, choose Install as app in this page\'s menu.', false);
+    };
+    act.onclick = () => desktop.install.request().then(done, done);
+  } else if (state === 'unavailable' && !desktop.fs && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    say('Open this page in the Claude desktop app to install it as an app, with its own window and icon, that follows the files on your computer.', false);
+  }
+};

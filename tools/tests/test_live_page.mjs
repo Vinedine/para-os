@@ -1,4 +1,4 @@
-// Tests for para-shared's live-page.js: which of its two sources a live page shows, and what its line says.
+// Tests for para-shared's live-page.js: which of its two sources a live page shows, what its line says, the logo's tile and the install offer.
 //
 //     node --test tools/tests/test_live_page.mjs
 //
@@ -15,7 +15,7 @@ const packed = async (data) => {
   return Buffer.from(bytes).toString('base64');
 };
 
-const pageData = new Function(SOURCE + '\nreturn pageData;')();
+const { pageData, logoBox } = new Function(SOURCE + '\nreturn { pageData, logoBox };')();
 
 async function open({ access = 'granted', db = true, app = true, claude = true, file = null } = {}) {
   const timers = [], span = { textContent: '' }, button = {};
@@ -104,4 +104,102 @@ test('access taken away asks again, and access refused offers the permissions', 
   const p = await open({ file: { built: 10 } });
   p.access = 'prompt'; await p.wait(5000); assert.equal(p.button.textContent, 'Follow this computer');
   assert.equal((await open({ access: 'denied' })).button.textContent, 'Change permissions');
+});
+
+// ------------------------------------------------------------------------------------------- the logo and the install
+
+// a picture from rows of letters: a space is clear, the rest is the colour under that letter
+const COLOURS = { ' ': [0, 0, 0, 0], k: [20, 20, 20, 255], w: [255, 255, 255, 255], b: [246, 243, 238, 255], g: [0, 120, 60, 255] };
+const boxOf = (...rows) => logoBox(Uint8ClampedArray.from(rows.flatMap((r) => [...r].flatMap((c) => COLOURS[c]))), rows[0].length, rows.length);
+
+test('a logo is trimmed to what it draws, and set on white or on its own ground', () => {
+  assert.deepEqual(boxOf('      ', '  k   ', '  kk  ', '      '), { x: 2, y: 1, w: 2, h: 2, ground: '#fff', pad: true });
+  assert.deepEqual(boxOf('bbbbb', 'bbkbb', 'bkbbb', 'bbbbb'), { x: 1, y: 1, w: 2, h: 2, ground: 'rgb(246,243,238)', pad: true });
+});
+
+test('a near-white logo is set on a dark ground', () => {
+  assert.equal(boxOf('    ', ' w  ', '  w ', '    ').ground, '#20242b');
+});
+
+test('a badge fills the icon to its edges, and a picture with no ground of its own is left whole', () => {
+  assert.deepEqual(boxOf('    ', ' gg ', ' gg ', '    '), { x: 1, y: 1, w: 2, h: 2, ground: null, pad: false });
+  assert.deepEqual(boxOf('kg', 'wb'), { x: 0, y: 0, w: 2, h: 2, ground: '#fff', pad: false });
+  assert.deepEqual(boxOf('  ', '  '), { x: 0, y: 0, w: 2, h: 2, ground: '#fff', pad: false });
+});
+
+async function offer({ state = 'available', answer = 'installed', app = true, fs = false, computer = true, later = null } = {}) {
+  const part = () => ({ hidden: false, textContent: '' });
+  const parts = { span: part(), '.do': part(), '.later': part() }, kept = { 'paraos-install-later': later };
+  const box = { hidden: true, querySelector: (q) => parts[q] }, page = { box, parts, kept, asked: 0 };
+  const desktop = { ...(fs && { fs: {} }), install: { state: async () => state, request: async () => { page.asked++; if (answer === 'throws') throw new Error('EPERM: no click'); return answer; } } };
+  const window = { claude: { use: async () => (app ? desktop : null) }, matchMedia: () => ({ matches: computer }) };
+  const storage = { getItem: (k) => kept[k], setItem: (k, v) => { kept[k] = v; } };
+  await new Function('window', 'localStorage', SOURCE + '\nreturn offerInstall;')(window, storage)(box);
+  return page;
+}
+
+test('the install is offered with a button where Claude can do it', async () => {
+  const p = await offer();
+  assert.equal(p.box.hidden, false); assert.equal(p.parts['.do'].hidden, false);
+  await p.parts['.do'].onclick();
+  assert.equal(p.asked, 1); assert.equal(p.parts['.do'].hidden, true); assert.match(p.parts.span.textContent, /Follow this computer/);
+});
+
+test('a no keeps the button, and an install that cannot be done from here says where', async () => {
+  const no = await offer({ answer: 'cancelled' }); await no.parts['.do'].onclick();
+  assert.equal(no.parts['.do'].hidden, false); assert.equal(no.box.hidden, false);
+  for (const answer of ['failed', 'unavailable', 'throws']) {
+    const p = await offer({ answer }); await p.parts['.do'].onclick();
+    assert.equal(p.parts['.do'].hidden, true); assert.match(p.parts.span.textContent, /in this page's menu/);
+  }
+});
+
+test('a browser on a computer says where to install it, with no button', async () => {
+  const p = await offer({ state: 'unavailable' });
+  assert.equal(p.box.hidden, false); assert.equal(p.parts['.do'].hidden, true); assert.match(p.parts.span.textContent, /Claude desktop app/);
+});
+
+test('nothing is offered once installed, in the app, on a phone, or where no app can be had', async () => {
+  for (const how of [{ state: 'installed' }, { state: 'unavailable', fs: true }, { state: 'unavailable', computer: false }, { app: false }])
+    assert.equal((await offer(how)).box.hidden, true);
+});
+
+test('Not now hides the offer for two weeks', async () => {
+  const p = await offer(); p.parts['.later'].onclick();
+  assert.equal(p.box.hidden, true);
+  assert.equal((await offer({ later: p.kept['paraos-install-later'] })).box.hidden, true);
+  assert.equal((await offer({ later: Date.now() - 15 * 864e5 })).box.hidden, false);
+});
+
+async function brand(src, { app = true, broken = false, size = [400, 100] } = {}) {
+  const page = { style: {}, icon: null, failed: false };
+  const root = { style: { setProperty: (k, v) => { page.style[k] = v; } }, dataset: {} };
+  // a drawing far wider than it is high, every other pixel of it clear
+  const pixels = (w, h) => {
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = h / 4; y < h * 3 / 4; y++) for (let x = 2 + y % 2; x < w - 2; x += 2) px.set([20, 20, 20, 255], (y * w + x) * 4);
+    return px;
+  };
+  const context = { getImageData: (x, y, w, h) => { if (!(w > 0 && h > 0)) throw new Error("empty"); return { data: pixels(w, h) }; } };
+  for (const f of ['drawImage', 'beginPath', 'roundRect', 'clip', 'fillRect']) context[f] = () => {};
+  const document = { documentElement: root, createElement: () => ({ getContext: () => context, toDataURL() { return `${this.width}x${this.height}`; } }) };
+  class Image { naturalWidth = size[0]; naturalHeight = size[1]; async decode() { if (broken) throw new Error('not a picture'); } }
+  const window = { claude: { use: async () => (app ? { app: { dock: { setIcon: async (u) => { page.icon = u; } } } } : { install: {} }) } };
+  await new Function('window', 'document', 'Image', SOURCE + '\nreturn showLogo;')(window, document, Image)(src).catch(() => { page.failed = true; });
+  return { ...page, shown: 'logo' in root.dataset };
+}
+
+test('a wide logo stands wide beside the title, and square as the app\'s icon', async () => {
+  assert.deepEqual(await brand('data:x'), { style: { '--logo': 'url("856x256")', '--logo-ratio': 856 / 256 }, icon: '256x256', failed: false, shown: true });
+});
+
+test('outside the app no icon is set, and with no logo or one that cannot be drawn the page is as it was', async () => {
+  assert.equal((await brand('data:x', { app: false })).icon, null);
+  assert.deepEqual(await brand(null), { style: {}, icon: null, failed: false, shown: false });
+  assert.deepEqual(await brand('data:x', { broken: true }), { style: {}, icon: null, failed: true, shown: false });
+});
+
+test('an svg that a browser gives no size of its own is drawn all the same', async () => {
+  const p = await brand('data:x', { size: [0, 0] });
+  assert.equal(p.failed, false); assert.equal(p.shown, true); assert.equal(p.icon, '256x256');
 });

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="BelFoot">
+  <path d="M60 6 108 22v36c0 28-20 46-48 56C32 104 12 86 12 58V22Z" fill="#14532d"/>
+  <circle cx="60" cy="56" r="26" fill="#fff"/>
+  <path d="m60 42 13 9.5-5 15.5H52l-5-15.5Z" fill="#14532d"/>
+</svg>

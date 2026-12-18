@@ -93,6 +93,17 @@ details>ul.tasks,details>.more{margin:.2rem 0 .5rem .9rem;padding-left:.7rem;bor
 .live button{font:inherit;font-weight:600;color:var(--surface);background:var(--accent);border:0;border-radius:6px;padding:.5rem .9rem;cursor:pointer}
 .live button[hidden]{display:none}.live button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:960px){.live{margin:1rem 1rem 0}}
+.name-box{display:flex;align-items:center;gap:.8rem;min-width:0}
+.logo{display:none;flex:none;height:3rem;aspect-ratio:var(--logo-ratio);background:var(--logo) center/100% 100% no-repeat;border-radius:.66rem;box-shadow:0 0 0 1px var(--line)}
+:root[data-logo] .logo{display:block}:root[data-logo] header{align-items:center}
+.install{max-width:928px;margin:1rem auto 0;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .8rem;background:var(--accent-soft);border-radius:8px;padding:.7rem 1rem;font-size:.85rem}
+.install[hidden],.install button[hidden]{display:none}
+.install .logo{height:2.4rem;border-radius:.53rem}
+.install div{display:flex;gap:.8rem}.install p{flex:1 1 18rem;margin:0}.install span{display:block;color:var(--muted)}
+.install button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-radius:6px;padding:.5rem .4rem;cursor:pointer}
+.install .do{color:var(--surface);background:var(--accent);padding:.5rem .9rem}
+.install button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:960px){.install{margin:1rem 1rem 0}}
 footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
 .health{display:grid;gap:.1rem}
 .sig summary{display:grid;grid-template-columns:.9rem minmax(0,9rem) minmax(0,1fr);gap:0 .5rem;font-size:.86rem;padding:.25rem 0}
@@ -107,8 +118,9 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
 </head>
 <body>
 <p class="live" id="live-line" role="status" hidden><span></span><button type="button" hidden></button></p>
+<aside class="install" id="install" aria-label="Install as an app" hidden><i class="logo" aria-hidden="true"></i><p><b>Keep this page on your desktop</b><span></span></p><div><button type="button" class="do">Install as app</button><button type="button" class="later">Not now</button></div></aside>
 <div class="wrap" id="wrap" hidden>
-  <header><h1 id="title"></h1><span class="date" id="asof"></span></header>
+  <header><div class="name-box"><i class="logo" aria-hidden="true"></i><h1 id="title"></h1></div><span class="date" id="asof"></span></header>
   <div class="next" id="next"></div>
   <div class="tiles" id="tiles"></div>
   <div id="panel" class="card" hidden></div>
@@ -126,6 +138,7 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
 </div>
 <script id="data" type="application/json">__PARAOS_DATA__</script>
 <script id="live" type="application/json">__PARAOS_LIVE__</script>
+<script id="logo" type="application/json">__PARAOS_LOGO__</script>
 <script>
 // draws the whole page from its data, into a page that holds nothing yet
 function draw(D) {
@@ -524,7 +537,10 @@ const watchMarker = (built) => {
   }, 10000);
 };
 
+// a logo that cannot be drawn leaves the page as it is without one
+showLogo(JSON.parse(document.getElementById("logo").textContent)).catch(() => {});
 if (LIVE) {
+  offerInstall(document.getElementById("install")).catch(() => {});
   const line = document.getElementById("live-line");
   line.hidden = false; line.querySelector("span").textContent = "Getting the data.";
   followPage({line, skill: "/para-daily-brief", built: (data) => Date.parse(data.built) || 0, reader,

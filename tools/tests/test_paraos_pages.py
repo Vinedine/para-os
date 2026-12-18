@@ -25,8 +25,8 @@ SCRIPTS = ROOT / "base" / ".claude" / "skills" / "para-shared" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from paraos_pages import (  # noqa: E402
-    KIT_PAGES, cached, declared_pages, index_file, load_index, local_page, main, match,
-    publish_choice, refresh, remember, remembered_url, retire, run, store, vault_key,
+    KIT_PAGES, LOGO_MAX, cached, declared_pages, fill_page, index_file, load_index, local_page, main,
+    match, page_logo, publish_choice, refresh, remember, remembered_url, retire, run, store, vault_key,
 )
 
 PAGES = """# Example Vault Conventions
@@ -264,6 +264,84 @@ class Refresh(PagesCase):
                                                  skills_dir=Path(self.tmp.name))["error"])
         failing = self.skills("import sys\nsys.exit('vault unreadable')\n")
         self.assertIn("vault unreadable", refresh(self.root, "board", skills_dir=failing)["error"])
+
+
+class Logo(PagesCase):
+
+    PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+    SVG = b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"/>'
+
+    def save(self, name, raw, vault=None):
+        given = Path(self.tmp.name) / name
+        given.write_bytes(raw)
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            code = main(["logo", str(given), "--vault", str(vault or self.root)])
+        return code, json.loads(printed.getvalue())
+
+    def kept(self, folder):
+        return sorted(p.name for p in folder.iterdir())
+
+    def test_a_vault_keeps_one_logo_named_for_what_the_file_is(self):
+        self.assertIsNone(page_logo(self.root))
+        code, printed = self.save("Acme mark.jpeg", self.PNG)
+        self.assertEqual((code, printed["error"]), (0, None))
+        self.assertEqual(Path(printed["logo"]), (self.root / "resources/brand/logo.png").resolve())
+        self.assertTrue(page_logo(self.root).startswith("data:image/png;base64,"))
+        self.save("new.svg", self.SVG)
+        self.assertEqual(self.kept(self.root / "resources/brand"), ["logo.svg"])
+        self.assertTrue(page_logo(self.root).startswith("data:image/svg+xml;base64,"))
+
+    def test_an_svg_may_open_with_what_a_drawing_program_writes(self):
+        opening = (b'\xef\xbb\xbf<?xml version="1.0"?>\n<!-- ' + b"made > here " * 500 + b'-->\n<!DOCTYPE svg PUBLIC '
+                   b'"-//W3C//DTD SVG 1.1//EN" "svg11.dtd" [\n<!ENTITY ns "http://example.com/">\n]>\n<svg/>')
+        self.assertEqual(self.save("a.svg", opening)[0], 0)
+
+    def test_a_vault_that_is_no_folder_is_refused_and_none_is_made(self):
+        nowhere = Path(self.tmp.name) / "nowhere"
+        code, printed = self.save("a.png", self.PNG, nowhere)
+        self.assertEqual((code, printed["logo"]), (1, None))
+        self.assertFalse(nowhere.exists())
+
+    def test_the_artwork_a_logo_was_made_from_is_neither_read_nor_replaced(self):
+        write(self.root, "resources/brand/logo.ai", "%PDF-1.5")
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertIsNone(page_logo(self.root))
+        self.assertEqual(said.getvalue(), "")
+        self.save("a.png", self.PNG)
+        self.assertEqual(self.kept(self.root / "resources/brand"), ["logo.ai", "logo.png"])
+
+    def test_the_para_os_home_keeps_the_one_of_the_page_of_no_vault(self):
+        self.home.mkdir(parents=True)
+        self.save("a.png", self.PNG, self.home)
+        self.assertEqual(self.kept(self.home / "brand"), ["logo.png"])
+        self.assertIsNotNone(page_logo(self.home))
+        self.assertIsNone(page_logo(self.root))
+
+    def test_a_file_a_page_cannot_show_is_refused_and_the_logo_in_place_stays(self):
+        self.save("a.png", self.PNG)
+        for name, raw, why in (("a.pdf", b"%PDF-1.7", "svg, png, jpg or webp"),
+                               ("page.svg", b"<!DOCTYPE html><html><body><svg></svg>Sign in", "svg, png, jpg or webp"),
+                               ("b.png", self.PNG + b"0" * LOGO_MAX, "KB")):
+            code, printed = self.save(name, raw)
+            self.assertEqual((code, printed["logo"]), (1, None))
+            self.assertIn(why, printed["error"])
+        self.assertEqual(self.kept(self.root / "resources/brand"), ["logo.png"])
+
+    def test_a_logo_put_there_by_hand_is_read_and_one_that_cannot_be_shown_is_named(self):
+        folder = self.root / "resources" / "brand"
+        folder.mkdir(parents=True)
+        (folder / "Logo.PNG").write_bytes(self.PNG)
+        self.assertIsNotNone(page_logo(self.root))
+        self.assertEqual(self.save("Logo.PNG", self.PNG)[0], 0)
+        (folder / self.kept(folder)[0]).write_bytes(b"not a picture")
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertIsNone(page_logo(self.root))
+        self.assertIn("resources/brand", said.getvalue())
+
+    def test_a_page_holds_the_logo_or_null(self):
+        template = write(self.tmp.name, "t.html", "<p>__PARAOS_LOGO__</p>__PARAOS_DATA__")
+        self.assertEqual(fill_page(template, "T", 1), "<p>null</p>1")
+        self.assertEqual(fill_page(template, "T", 1, logo="data:x"), '<p>"data:x"</p>1')
 
 
 class Example(PagesCase):

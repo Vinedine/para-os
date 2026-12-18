@@ -1,6 +1,6 @@
 # Bootstrap prompt - stand up a new para-os vault
 
-Paste the block below into a Claude Code session (or any markdown-reading agent) whose working directory is the **new vault root** - the folder you just copied `base/` into. It asks four short choice questions (a fifth for a business) and three open ones, fills the templates, creates a self-retiring `vault-setup` project that carries the rest of onboarding (a short guided brainstorm, then connecting your systems), cleans up after itself, and ends by filing a few of your own papers and your current to-do list.
+Paste the block below into a Claude Code session (or any markdown-reading agent) whose working directory is the **new vault root** - the folder you just copied `base/` into. It asks four short choice questions (a fifth for a business) and four open ones, fills the templates, creates a self-retiring `vault-setup` project that carries the rest of onboarding (a short guided brainstorm, then connecting your systems), cleans up after itself, and ends by filing a few of your own papers and your current to-do list.
 
 ---
 
@@ -12,7 +12,7 @@ Onboarding runs in three phases. **You run phase 1 now**, in this session. Phase
 
 ## Phase 1 - Setup (now)
 
-**Ask before you write anything.** Call `AskUserQuestion` now, as your first action, and write no file until my answers are in. The questions are where you learn what this vault is; the install prompt carries nothing about it. Where the session has no `AskUserQuestion`, ask all seven questions below as one short numbered message and stop there until I reply.
+**Ask before you write anything.** Call `AskUserQuestion` now, as your first action, and write no file until my answers are in. The questions are where you learn what this vault is; the install prompt carries nothing about it. Where the session has no `AskUserQuestion`, ask all eight questions below as one short numbered message and stop there until I reply.
 
 **First, one call of four short choice questions** - I'm new to this. **Other** is always where I type my own answer. The rule behind the shapes is `.claude/skills/para-shared/asking.md` (`## A question with a suggested answer`):
 
@@ -27,15 +27,17 @@ Onboarding runs in three phases. **You run phase 1 now**, in this session. Phase
 
 **Where `Purpose` is a business I run** (or my Other answer describes one), follow with one more call: `Sales`, "Do you sell to clients, and want to track prospects, demos and deals?", options yes, add the sales module `(Recommended)` · not now. Without the tool, ask it as one line after my reply.
 
-**Then three open questions as one short numbered message**:
+**Then four open questions as one short numbered message**:
 
 1. In one line, what does this vault cover?
 2. Is there a website or profile I can read to learn about it - a company site, a LinkedIn page, a listing? (Optional; "none" is fine.)
 3. Which country is it based in, and when does its financial or tax year end, if not on 31 December?
+4. Where is your logo: on that site, or a picture you can drop in `triage/`? It stands on your dashboard and becomes the icon of its app. (Optional; a square one works best.)
 
 Then fill the templates:
 
 - If I gave websites, **read them** (WebFetch) and draft the four `README.md` sections (Identity, Operating model, Track record, Vision) from what you find. Flag anything you inferred so I can correct it. If I gave none, leave them as short, obvious stubs for the brainstorm (phase 2) to fill; the four headings stay exactly as the template names them.
+- If I gave a logo, save it with `python3 .claude/skills/para-shared/scripts/paraos_pages.py logo <picture> --vault .`. Show me one taken from my site before you save it.
 - If I said yes to the sales module, run the setup in the para-os clone's `addons/sales/README.md` once the templates are filled, with the register at `areas/business/leads.md`: `**Modules:** sales` under the `**Type:**` line, its fixed file copied to `.claude/para-os/sales.md` and imported under the core's line, `.claude/rules/deal-brief.md` copied in, the register created with its `## Open` and `## Closed` headings each carrying `_None currently._`, and the weekly review under `## Recurring` in `areas/business/actions.md`, first dated the next Friday. Draft the **target profile** its Qualified stage tests against into `README.md`'s Operating model where the websites support one, flagged as inferred; otherwise add it to the vault-setup brief as an open question for phase 2. "Not now" writes nothing from the module.
 - Fill every `{{placeholder}}` in `CLAUDE.md.template` and `README.md.template`. `CLAUDE.md` keeps its import line and the paragraph above it exactly as written, and gets nothing the core already states. Use these **defaults** unless I volunteered otherwise:
   - **`{{business}}`** = `business`: `areas/business/` and `areas/network/` only; more areas emerge later.
