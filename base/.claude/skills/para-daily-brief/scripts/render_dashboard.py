@@ -5,21 +5,28 @@
     py -3 render_dashboard.py --scan <scan.json> --mechanical [--out <page.html>]
     py -3 render_dashboard.py --publish claude|local --vault <path>
 
-The page is `dashboard.html` beside this script with the data embedded: it loads nothing
-from the network, and its script works out lateness, days waited and days in stage from the
-day it is opened, so a page read two days after its data still reads right. Its header says
-when it was built, by this machine's clock.
+The page is `dashboard.html` beside this script. It loads nothing from the network, and its
+script works out lateness, days waited and days in stage from the day it is read, so a page
+read two days after its data still reads right. Its header says when it was built, by this
+machine's clock.
 
 Where it goes, and the artifact it was last published to, is para-shared's
 `paraos_pages.py`, under the page name `daily-brief`; `--publish` records the choice there.
 Every action carries a Copy prompt button, `work_prompt`'s text for a new Claude Code
-session. A local page, the one scripts/refresh_dashboard.py keeps current, also carries "Work
-on this" links that open that session in the vault, which the artifact viewer refuses;
+session. Render prints one JSON line: `out`, `page`, `publish`, the page's `title` and
+`description`, and `url`, the artifact this vault's dashboard was last published to (null
+when none is remembered).
+
+A local page, the one scripts/refresh_dashboard.py keeps current, has its data embedded, and
+"Work on this" links that open that session in the vault, which the artifact viewer refuses;
 `--out` is then not needed. Beside it, written after it, `<vault folder>.built.js` holds its
 build time: a page left open checks that file and reloads itself once it names another.
-Render prints one JSON line: `out`, `page`, `publish`, the
-page's `title` and `description`, and `url`, the artifact this vault's dashboard was last
-published to (null when none is remembered).
+
+A page for claude.ai is a live page (para-shared/pages.md): it holds no data, and its line
+also carries `data`, `capabilities`, `shell` and `publish_page`. Installed as a desktop app
+with file access, it reads this vault's local page every five seconds and shows it where that
+is the newer of the two, keeping the last run's agenda through the day it was read. `--embed`
+writes the page with its data in it instead.
 
 Everything on the page with one right answer comes from the scan: tiles, per-entity bars,
 Today, Chase or drop, the next 14 days, people, the pipeline and its drill-down, ideas,
@@ -45,7 +52,6 @@ tiebreak, every flag the scan fired is worded here, and the agenda is left out.
 """
 
 import argparse
-import html
 import json
 import re
 import sys
@@ -62,7 +68,10 @@ try:
         utf8_stdout,
     )
     from brief_scan import EMPHASIS_RE, SENTENCE_END_RE, first_end  # noqa: E402
-    from paraos_pages import PUBLISH, local_page, publish_choice, remembered_url, store  # noqa: E402
+    from paraos_pages import (  # noqa: E402
+        PUBLISH, cached, fill_page, home_path, live_page, local_page, publish_choice,
+        remembered_url, store,
+    )
 except ImportError as missing:
     print(f"render_dashboard: {missing}. install para-shared beside this skill", file=sys.stderr)
     sys.exit(2)
@@ -84,12 +93,10 @@ class JudgmentError(ValueError):
 
 # ------------------------------------------------------------------------ text helpers
 
-def inline(text):
-    """Escape, then the three markdown forms a judgment string may carry."""
-    text = LINK_RE.sub(r"\1", text or "")
-    out = html.escape(text, quote=False)
-    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
-    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+def rich(text):
+    """A judgment string as the page takes it: a link as its label, bold and code as written,
+    which the page's script turns into elements."""
+    return LINK_RE.sub(r"\1", text or "")
 
 
 def plain(text):
@@ -218,10 +225,10 @@ def flag_rows(scan, items):
     out = []
     for f in items or []:
         if isinstance(f, str):
-            out.append({"html": inline(f), "tasks": [], "rows": []})
+            out.append({"rich": rich(f), "tasks": [], "rows": []})
         else:
             tasks, rows = flag_drill(scan, f)
-            out.append({"html": inline(f.get("text")), "tasks": tasks, "rows": rows})
+            out.append({"rich": rich(f.get("text")), "tasks": tasks, "rows": rows})
     return out
 
 
@@ -229,10 +236,10 @@ def next_action(scan, judgment, mechanical, name):
     if mechanical:
         picks = mechanical_now(scan)
         if not picks:
-            return {"html": "Nothing is overdue or due this week.", "text": "", "where": None,
+            return {"rich": "Nothing is overdue or due this week.", "text": "", "where": None,
                     "prompt": None, "note": None}
         t = find_task(scan, picks[0], "now")
-        return {"html": html.escape(cut(t["text"])), "text": cut(t["text"]),
+        return {"rich": cut(t["text"]), "text": cut(t["text"]),
                 "where": task_label(t),
                 "prompt": work_prompt(scan["vault"], name, cut(t["text"]), t["file"], t["line"]),
                 "note": "Picked by the brief's own sort; the next "
@@ -241,7 +248,7 @@ def next_action(scan, judgment, mechanical, name):
     if not na or not na.get("text"):
         raise JudgmentError("next_action.text is required")
     where = task_label(find_task(scan, na, "next_action")) if na.get("file") else None
-    return {"html": inline(na["text"]), "text": plain(na["text"]), "where": where,
+    return {"rich": rich(na["text"]), "text": plain(na["text"]), "where": where,
             "prompt": work_prompt(scan["vault"], name, plain(na["text"]), na.get("file"),
                                   na.get("line")),
             "note": None}
@@ -251,8 +258,7 @@ def agenda(judgment):
     out = []
     for s in judgment.get("agenda") or []:
         events = [{"when": e.get("when", ""),
-                   "html": inline(e.get("title", "")) + (f" · {inline(e['sub'])}"
-                                                         if e.get("sub") else "")}
+                   "rich": rich(e.get("title", "")) + (f" · {rich(e['sub'])}" if e.get("sub") else "")}
                   for e in s.get("events") or []]
         if events:
             out.append({"label": s.get("label", ""), "events": events})
@@ -357,7 +363,7 @@ def page_data(scan, judgment, mechanical, local, name=None):
             "flags": flag_rows(scan, judgment.get("flags")),
             "agenda": [] if mechanical else agenda(judgment),
             "agenda_note": None if mechanical or not judgment.get("agenda_note")
-            else inline(judgment["agenda_note"]),
+            else rich(judgment["agenda_note"]),
             "ideas": ideas(scan), "triage": tri, "triage_codes": codes,
             "people": scan.get("people") or [], "pipeline": scan.get("lifecycles") or [],
             "pipeline_items": items, "health": health_card(scan)}
@@ -480,37 +486,45 @@ def mechanical_flags(scan):
 
 # --------------------------------------------------------------------------- the page
 
-def render(scan, judgment=None, local=False, built=None):
-    """The page: from the model's judgment file, or, with none, from the scan alone. `built`
-    is the time its header gives, now when none is passed."""
+def brief(scan, judgment=None, local=False, built=None):
+    """The page's title and data: from the model's judgment file, or, with none, from the scan
+    alone. `built` is the time its header gives, now when none is passed."""
     if scan.get("scope") != "vault":
         raise JudgmentError("the dashboard is a vault-wide page; an entity scope has none")
     mechanical = judgment is None
     if mechanical:
         judgment = {"flags": mechanical_flags(scan)}
     data = dict(page_data(scan, judgment, mechanical, local), built=built or build_time())
-    title = f"{data['name']} Dashboard"
-    template = TEMPLATE.read_text(encoding="utf-8")
-    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")  # no tag closes the block
-    page = template.replace("__PARAOS_TITLE__", html.escape(title)).replace("__PARAOS_DATA__", blob)
-    return title, page
+    return f"{data['name']} Dashboard", data
 
 
 def build_time():
-    return datetime.now().isoformat(timespec="seconds")
+    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def write_page(out, scan, judgment=None, local=False):
-    """Render to `out` and return the title. A local page's marker goes last, so a page that
-    reloads on it always finds the new one whole."""
-    built = build_time()
-    title, page = render(scan, judgment, local, built)
+def write_local(out, scan, judgment=None):
+    """The local page at `out`; returns its title. Its marker goes last, so a page that reloads
+    on it always finds the new one whole."""
+    title, data = brief(scan, judgment, local=True)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page, encoding="utf-8")
-    if local:
-        out.with_suffix(".built.js").write_text(f'window.PARAOS_BUILT = "{built}";\n',
-                                                encoding="utf-8")
+    out.write_text(fill_page(TEMPLATE, title, data), encoding="utf-8")
+    out.with_suffix(".built.js").write_text(f'window.PARAOS_BUILT = "{data["built"]}";\n',
+                                            encoding="utf-8")
     return title
+
+
+def write_claude(out, scan, judgment=None, embed=False):
+    """The page for claude.ai at `out`; returns its title and what its printed line adds."""
+    title, data = brief(scan, judgment)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if embed:
+        out.write_text(fill_page(TEMPLATE, title, data), encoding="utf-8")
+        if cached(scan["vault"], PAGE).get("shell"):
+            store(scan["vault"], PAGE, shell=None)  # so that a later live run publishes its page again
+        return title, {}
+    text = fill_page(TEMPLATE, title, None, {"data": home_path(local_page(scan["vault"], PAGE))})
+    out.write_text(text, encoding="utf-8")
+    return title, live_page(scan["vault"], PAGE, out, text, data, data["built"])
 
 
 def main(argv=None):
@@ -520,6 +534,8 @@ def main(argv=None):
     ap.add_argument("--mechanical", action="store_true",
                     help="render from the scan alone, with no judgment file")
     ap.add_argument("--out", help="where to write a page for claude.ai (never inside the vault)")
+    ap.add_argument("--embed", action="store_true",
+                    help="a claude.ai page with its data in it, where no tool writes its database")
     ap.add_argument("--publish", choices=PUBLISH, help="where this vault's dashboard goes")
     ap.add_argument("--vault", help="vault root, with --publish")
     args = ap.parse_args(argv)
@@ -551,12 +567,13 @@ def main(argv=None):
               file=sys.stderr)
         return 2
     try:
-        title = write_page(out, scan, judgment, local=publish == "local")
+        title, live = (write_local(out, scan, judgment), {}) if publish == "local" else \
+            write_claude(out, scan, judgment, args.embed)
     except JudgmentError as wrong:
         print(f"render_dashboard: {wrong}", file=sys.stderr)
         return 2
     print(json.dumps({"out": out.as_posix(), "page": PAGE, "publish": publish, "title": title,
-                      "description": DESCRIPTION, "url": remembered_url(scan["vault"], PAGE)},
+                      "description": DESCRIPTION, "url": remembered_url(scan["vault"], PAGE), **live},
                      ensure_ascii=False))
     return 0
 

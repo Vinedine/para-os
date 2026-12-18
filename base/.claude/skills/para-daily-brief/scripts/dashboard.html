@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__PARAOS_TITLE__</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <style>
 :root{--bg:#F7F7F4;--surface:#FFFFFF;--ink:#20242B;--muted:#6B7280;--line:#E3E4DF;
 --accent:#1F6E68;--accent-soft:#E4EFED;--alert:#B4423A;--amber:#A86A12;--upcoming:#3E6C93;--undated:#C9CCC3;--chip:#EEEFEA}
@@ -85,6 +86,13 @@ details>ul.tasks,details>.more{margin:.2rem 0 .5rem .9rem;padding-left:.7rem;bor
 .ev{display:grid;grid-template-columns:7rem 1fr;gap:.6rem;font-size:.88rem;padding:.25rem 0;border-bottom:1px solid var(--line)}
 .ev time{font-size:.78rem;color:var(--accent)}
 .lbl{font-size:.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:.5rem 0 .15rem}
+.live{max-width:928px;margin:1rem auto 0;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;font-size:.85rem;color:var(--muted)}
+.live[hidden]{display:none}
+.live:has(button:not([hidden])){color:var(--ink);background:var(--surface);border:1px solid var(--amber);border-radius:6px;padding:.6rem 1rem}
+.live span{flex:1 1 20rem}
+.live button{font:inherit;font-weight:600;color:var(--surface);background:var(--accent);border:0;border-radius:6px;padding:.5rem .9rem;cursor:pointer}
+.live button[hidden]{display:none}.live button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:960px){.live{margin:1rem 1rem 0}}
 footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
 .health{display:grid;gap:.1rem}
 .sig summary{display:grid;grid-template-columns:.9rem minmax(0,9rem) minmax(0,1fr);gap:0 .5rem;font-size:.86rem;padding:.25rem 0}
@@ -98,7 +106,8 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
 </style>
 </head>
 <body>
-<div class="wrap">
+<p class="live" id="live-line" role="status" hidden><span></span><button type="button" hidden></button></p>
+<div class="wrap" id="wrap" hidden>
   <header><h1 id="title"></h1><span class="date" id="asof"></span></header>
   <div class="next" id="next"></div>
   <div class="tiles" id="tiles"></div>
@@ -116,10 +125,11 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
   <footer id="foot"></footer>
 </div>
 <script id="data" type="application/json">__PARAOS_DATA__</script>
+<script id="live" type="application/json">__PARAOS_LIVE__</script>
 <script>
-(function () {
+// draws the whole page from its data, into a page that holds nothing yet
+function draw(D) {
   "use strict";
-  var D = JSON.parse(document.getElementById("data").textContent);
   var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   function $(id) { return document.getElementById(id); }
@@ -128,6 +138,15 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
     if (cls) e.className = cls;
     if (text !== undefined && text !== null) e.textContent = text;
     return e;
+  }
+  // **bold** and `code` as elements: the data is text, never markup
+  function rich(text, tag) {
+    var box = el(tag || "span");
+    (text || "").split(/(\*\*.+?\*\*|`[^`]+`)/).forEach(function (part, i) {
+      if (i % 2 === 0) box.append(part);
+      else box.append(part[0] === "`" ? el("code", null, part.slice(1, -1)) : rich(part.slice(2, -2), "b"));
+    });
+    return box;
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -200,11 +219,11 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
   // header and next action
   $("title").innerHTML = "";
   $("title").append(document.createTextNode(D.name + " "), el("small", null, "· Daily Brief"));
-  $("asof").textContent = "Built " + short(D.built.slice(0, 10)) + " " + D.built.slice(11, 16);
+  $("asof").textContent = "Built " + short(D.built.slice(0, 10)) + " " + D.built.slice(11, 16) + (D.here ? ", read from this computer" : "");
   if (diff(TODAY, D.today) > 0) $("asof").append(el("span", "stale", " · " + diff(TODAY, D.today) + "d old, dates below count from today"));
   var nx = $("next");
   nx.append(el("strong", null, "Next action"));
-  var txt = el("span"); txt.innerHTML = D.next_action.html; nx.append(txt);
+  nx.append(rich(D.next_action.rich));
   if (D.next_action.where) nx.append(document.createTextNode(" "), el("span", "meta", D.next_action.where));
   if (D.next_action.prompt) nx.append(document.createTextNode(" "), work(D.next_action.prompt));
   if (D.next_action.note) nx.append(el("div", "meta", D.next_action.note));
@@ -319,11 +338,12 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
     D.agenda.forEach(function (s) {
       $("agenda").append(el("div", "lbl", s.label));
       s.events.forEach(function (e) {
-        var row = el("div", "ev"), what = el("span"); what.innerHTML = e.html;
-        row.append(el("time", null, e.when || ""), what); $("agenda").append(row);
+        var row = el("div", "ev");
+        row.append(el("time", null, e.when || ""), rich(e.rich)); $("agenda").append(row);
       });
     });
-    if (D.agenda_note) { var n = el("p", "meta"); n.innerHTML = D.agenda_note; $("agenda").append(n); }
+    if (D.agenda_note) { var n = rich(D.agenda_note, "p"); n.className = "meta"; $("agenda").append(n); }
+    if (D.agenda_at) $("agenda").append(el("p", "meta", "Calendar read " + short(D.agenda_at.slice(0, 10)) + " " + D.agenda_at.slice(11, 16) + "."));
   }
 
   // next 14 days, one cell per day
@@ -408,7 +428,7 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
     D.flags.forEach(function (f) {
       var li = el("li");
       if (f.tasks.length || f.rows.length) {
-        var d = el("details"), s = el("summary", "x"); s.innerHTML = f.html; d.append(s);
+        var d = el("details"), s = rich(f.rich, "summary"); s.className = "x"; d.append(s);
         if (f.tasks.length) d.append(list(f.tasks.map(function (id) { return byId[id]; }).filter(Boolean), ""));
         if (f.rows.length) {
           var ul = el("ul", "tasks");
@@ -416,7 +436,7 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
           d.append(ul);
         }
         li.append(d);
-      } else { li.innerHTML = f.html; }
+      } else li.append(rich(f.rich));
       $("flags").append(li);
     });
   }
@@ -436,35 +456,84 @@ footer{margin-top:1.4rem;font-size:.72rem;color:var(--muted)}
 
   $("foot").textContent = "Generated " + D.generated_by + " · read-only: repairs via /para-deep-clean" +
     (D.local ? " · a local page: nothing on it leaves this machine." : "");
+}
+</script>
+<script>
+__PARAOS_LIVE_SCRIPT__
+const LIVE = JSON.parse(document.getElementById("live").textContent);
+const wrap = document.getElementById("wrap"), SHELL = wrap.innerHTML;
+const day = () => new Date().toDateString();
+let drawn = null;
 
-  // a local page left open reloads once a newer one is in place, the open tile and rows kept.
-  // The marker is a script because a file:// page may load one but not fetch a file.
-  if (D.local) {
-    var KEY = "paraos-view", view = {};
-    var rowName = function (d) { var s = d.querySelector("summary"); return (s.querySelector(".name") || s).textContent; };
-    var rows = function () { return Array.prototype.slice.call(document.querySelectorAll("details")); };
-    try { view = JSON.parse(sessionStorage.getItem(KEY)) || {}; sessionStorage.removeItem(KEY); } catch (e) { /* no storage: nothing to restore */ }
-    TILES.forEach(function (row, i) { if (row[0] === view.tile) $("tiles").children[i].click(); });
-    rows().forEach(function (d) { d.open = (view.rows || []).indexOf(rowName(d)) >= 0; });
-    var seen = view.marker;  // reloaded for this one already: never twice, whatever the page holds
-    setInterval(function () {
-      var s = el("script");
-      s.src = location.href.replace(/\.html([?#].*)?$/, "") + ".built.js?" + Date.now();
-      s.onerror = function () { s.remove(); };
-      s.onload = function () {
-        s.remove();
-        var marker = window.PARAOS_BUILT;
-        if (marker === D.built || marker === seen) return;
-        try {
-          sessionStorage.setItem(KEY, JSON.stringify({marker: marker, tile: current,
-            rows: rows().filter(function (d) { return d.open; }).map(rowName)}));
-        } catch (e) { return; }
-        location.reload();
-      };
-      document.head.append(s);
-    }, 10000);
-  }
-})();
+// what is open survives a newer page
+const rowName = (d) => { const s = d.querySelector("summary"); return (s.querySelector(".name") || s).textContent; };
+const rows = () => [...wrap.querySelectorAll("details")], buttons = () => [...wrap.querySelectorAll("[aria-pressed]")];
+const view = () => ({pressed: buttons().flatMap((b, i) => b.getAttribute("aria-pressed") === "true" ? [i] : []),
+  rows: rows().filter((d) => d.open).map(rowName), y: window.scrollY});
+const restore = (v) => {
+  const all = buttons();
+  for (const i of v.pressed) if (all[i]) all[i].click();
+  for (const d of rows()) d.open = v.rows.includes(rowName(d));
+  window.scrollTo(0, v.y);
+};
+const show = (data) => {
+  const was = drawn && view();
+  wrap.innerHTML = SHELL; draw(data); wrap.hidden = false;
+  if (was) restore(was);
+  drawn = {data, day: day()};
+};
+// the dates count from the day the page is read, so a page left open past midnight is drawn again
+setInterval(() => { if (drawn && drawn.day !== day()) show(drawn.data); }, 60000);
+
+// the files hold no agenda: the last run's stands while it is of the same day. An app refuses the links of a local page
+const fromFiles = (data, copy) => ({...data, local: false, here: true,
+  ...(copy && copy.today === data.today && {agenda: copy.agenda, agenda_note: copy.agenda_note, agenda_at: copy.built})});
+const reader = (fs) => {
+  let read = 0;
+  return async () => {
+    const at = (await fs.stat(LIVE.data)).mtimeMs;
+    if (at === read) return null;
+    const data = pageData(await fs.readFile(LIVE.data, "utf8"));
+    read = at;
+    return data;
+  };
+};
+
+// a local page left open reloads once a newer one is in place. The marker is a script because a file:// page may
+// load one but not fetch a file.
+const watchMarker = (built) => {
+  const KEY = "paraos-view";
+  let seen = null;  // reloaded for this one already: never twice, whatever the page holds
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY));
+    sessionStorage.removeItem(KEY);
+    if (kept) { seen = kept.marker; restore(kept); }
+  } catch (e) { /* no storage: nothing to restore */ }
+  setInterval(() => {
+    const s = document.createElement("script");
+    s.src = location.href.replace(/\.html([?#].*)?$/, "") + ".built.js?" + Date.now();
+    s.onerror = () => s.remove();
+    s.onload = () => {
+      s.remove();
+      const marker = window.PARAOS_BUILT;
+      if (marker === built || marker === seen) return;
+      try { sessionStorage.setItem(KEY, JSON.stringify({marker, ...view()})); } catch (e) { return; }
+      location.reload();
+    };
+    document.head.append(s);
+  }, 10000);
+};
+
+if (LIVE) {
+  const line = document.getElementById("live-line");
+  line.hidden = false; line.querySelector("span").textContent = "Getting the data.";
+  followPage({line, skill: "/para-daily-brief", built: (data) => Date.parse(data.built) || 0, reader,
+    show: (data, here, copy) => show(here ? fromFiles(data, copy) : data)});
+} else {
+  const data = JSON.parse(document.getElementById("data").textContent);
+  show(data);
+  if (data.local) watchMarker(data.built);
+}
 </script>
 </body>
 </html>

@@ -46,9 +46,17 @@ A page no row builds, a skill with no single scan, or a scan that fails is its `
 `<title>` once both are lowercased, `-` and `_` read as spaces, runs of whitespace collapsed,
 and a `vault` just before `dashboard` dropped. It prints `{"match": <that title>}`, null when
 no listed title is the same page.
+
+A live page (pages.md) is imported, not run from here: `fill_page` puts its data, or the files
+it follows, into a template beside `live-page.js`, the code every live page shares, and
+`live_page` writes its database document and returns what its printed line adds.
 """
 
 import argparse
+import base64
+import gzip
+import hashlib
+import html
 import json
 import re
 import subprocess
@@ -66,6 +74,9 @@ PUBLISH = ("claude", "local")
 KIT_PAGES = {"daily-brief": "para-daily-brief", "command-center": "para-command-center"}
 PAGES_HEADING = "pages"
 RUN_TIMEOUT = 300
+LIVE_SCRIPT = Path(__file__).with_name("live-page.js")
+# only the owner and editors write the data, and reading a file needs the desktop app's full access
+CAPABILITIES = {"db": {"rules": [{"path": "", "write": "admin"}]}, "desktop": {}}
 
 
 # ------------------------------------------------------- where a page goes, remembered
@@ -172,6 +183,41 @@ def retire(page, replaced_by, paraos_home=None):
     if retired:
         _write(entries, paraos_home)
     return retired
+
+
+# ----------------------------------------------------------------------- a live page
+
+def home_path(path):
+    """`path` from `~/` where it is under the home folder, so a page names no user folder."""
+    path = Path(path).resolve()
+    try:
+        return "~/" + path.relative_to(Path.home().resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def fill_page(template, title, data, live=None):
+    """The page with `data` in it, or with none and the `live` files its installed app follows.
+    The data goes in last, so nothing it holds is taken for a mark."""
+    text = Path(template).read_text(encoding="utf-8").replace("__PARAOS_TITLE__", html.escape(title))
+    text = text.replace("__PARAOS_LIVE_SCRIPT__", LIVE_SCRIPT.read_text(encoding="utf-8").rstrip())
+    for mark, value in (("__PARAOS_LIVE__", live), ("__PARAOS_DATA__", data)):
+        blob = json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")  # no tag closes the block
+        text = text.replace(mark, blob)
+    return text
+
+
+def live_page(vault, page, out, text, data, built, paraos_home=None):
+    """Write the database document of the live page `text` beside `out`, and return the fields
+    pages.md publishes it with."""
+    raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    packed = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode("ascii")
+    document = out.with_name(f"{out.stem}.data.json")
+    document.write_text(json.dumps({"built": built, "gz": packed}), encoding="utf-8")
+    shell = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+    last = cached(vault, page, paraos_home)
+    return {"data": document.as_posix(), "capabilities": CAPABILITIES, "shell": shell,
+            "publish_page": not last.get("url") or last.get("shell") != shell}
 
 
 # ------------------------------------------------------------ an existing page, by title

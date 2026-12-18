@@ -1401,42 +1401,9 @@ window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
 showView(location.hash.slice(1));
 </script>
 <script>
-// A published page shows the copy the last run wrote to the artifact's database. Installed as an app on the computer
-// that holds the vaults, it follows the files there instead: it reads those files only, and writes nothing.
+__PARAOS_LIVE_SCRIPT__
 const LIVE = JSON.parse(document.getElementById('live').textContent);
-const EVERY = 5000;
 const builtAt = (data) => Date.parse(data.meta.generated_at) || 0;
-let shown = 0;
-// one line for both sources, each clearing only its own words: the files' come first
-const said = {files: [], copy: []};
-const say = (from, ...words) => {
-  said[from] = words;
-  const [text, label, act] = said.files[0] ? said.files : said.copy;
-  const line = document.getElementById('cc-live'), b = line.querySelector('button');
-  line.hidden = !text; line.querySelector('span').textContent = text || '';
-  b.hidden = !label; b.textContent = label || ''; b.onclick = act || null;
-};
-// whichever source drew the data, the copy has nothing left to report
-const show = (data) => { shown = builtAt(data); say('copy'); dash.show(data); };
-
-const unpack = async (gz) => {
-  const bytes = new Blob([Uint8Array.from(atob(gz), (c) => c.charCodeAt(0))]);
-  return JSON.parse(await new Response(bytes.stream().pipeThrough(new DecompressionStream('gzip'))).text());
-};
-async function followCopy() {
-  const db = await window.claude.use('db');
-  if (!db) { if (!shown) say('copy', 'The data could not be reached. Sign in to claude.ai to see it.'); return; }
-  const slow = setTimeout(() => { if (!shown) say('copy', 'The data has not arrived yet. Still trying.'); }, 10000);
-  const failed = (e) => { clearTimeout(slow); if (!shown) say('copy', 'The data could not be read: ' + e.message); };
-  db.doc('page/data').onSnapshot((snap) => {
-    if (!snap.exists) { if (!snap.metadata.fromCache && !shown) { clearTimeout(slow); say('copy', 'No data yet: the next run of /para-command-center brings it.'); } return; }
-    unpack(snap.data().gz).then((data) => {
-      clearTimeout(slow);
-      if (builtAt(data) > shown) show(data);
-    }).catch(failed);
-  }, failed);
-}
-
 // a vault's own dashboard page is written at the end of a turn, long before the whole Command Center is built again:
 // where it is the newer of the two, the Vaults tab shows that vault from it
 async function newerVaults(fs, base, pages) {
@@ -1446,8 +1413,7 @@ async function newerVaults(fs, base, pages) {
     if (at <= builtAt(base)) { moved = pages.delete(v.page) || moved; continue; }
     if (pages.has(v.page) && pages.get(v.page).at === at) continue;
     try {
-      const own = JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(await fs.readFile(file, 'utf8'))[1]);
-      pages.set(v.page, {at, own}); moved = true;
+      pages.set(v.page, {at, own: pageData(await fs.readFile(file, 'utf8'))}); moved = true;
     } catch (e) { /* caught half written: the next round reads it whole */ }
   }
   return moved;
@@ -1459,39 +1425,18 @@ const withNewer = (base, pages) => ({...base, meta: {...base.meta, here: true}, 
   for (const k of Object.keys(v)) if (k !== 'vault' && k in p.own) row[k] = p.own[k];
   return row;
 })});
-async function followFiles(fs) {
+const reader = (fs) => {
   const pages = new Map();
   let read = 0, base = null;
-  for (;;) {
-    try {
-      const at = (await fs.stat(LIVE.data)).mtimeMs;
-      let moved = at !== read;
-      if (moved) { base = JSON.parse(await fs.readFile(LIVE.data, 'utf8')); read = at; }
-      moved = await newerVaults(fs, base, pages) || moved;
-      if (moved && builtAt(base) >= shown) show(withNewer(base, pages));
-      say('files');
-    } catch (e) {
-      const why = String(e && e.message || e);
-      if (why.startsWith('EPERM')) return connect();
-      if (why.startsWith('ENOENT')) say('files', 'This computer holds no Command Center data, so this is the last run\'s copy.');
-    }
-    await new Promise((r) => setTimeout(r, EVERY));
-  }
-}
-async function connect() {
-  const desktop = await window.claude.use('desktop');
-  if (!desktop || !desktop.fs) return;
-  const access = desktop.permissions, state = await access.state('full-access');
-  if (state === 'granted') return followFiles(desktop.fs);
-  if (state === 'prompt') return say('files', 'You are looking at the last run\'s copy, not at the files on this computer. To follow them, the app needs full access: there is no read-only choice, and it only reads its own data files.',
-    'Follow this computer', () => access.request(['full-access']).then(connect, connect));
-  if (state === 'denied') return say('files', 'You are looking at the last run\'s copy: file access is turned off for this app.', 'Change permissions', () => access.manage().then(connect, connect));
-  setTimeout(connect, 3000);
-}
+  return async () => {
+    const at = (await fs.stat(LIVE.data)).mtimeMs, moved = at !== read;
+    if (moved) { base = JSON.parse(await fs.readFile(LIVE.data, 'utf8')); read = at; }
+    return await newerVaults(fs, base, pages) || moved ? withNewer(base, pages) : null;
+  };
+};
 
-if (!LIVE) show(JSON.parse(document.getElementById('data').textContent));
-else if (!window.claude) say('copy', 'This page shows its data on claude.ai and in its installed app.');
-else { followCopy().catch((e) => say('copy', 'The data could not be read: ' + e.message)); connect().catch(() => {}); }
+if (!LIVE) dash.show(JSON.parse(document.getElementById('data').textContent));
+else followPage({line: document.getElementById('cc-live'), skill: '/para-command-center', built: builtAt, reader, show: dash.show});
 </script>
 </body>
 </html>

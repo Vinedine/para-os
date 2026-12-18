@@ -90,10 +90,6 @@ one listing no entry.
 """
 
 import argparse
-import base64
-import gzip
-import hashlib
-import html
 import json
 import os
 import re
@@ -113,7 +109,8 @@ try:
     from global_scan import build_report, calendars_only  # noqa: E402
     from paraos_connections import gather as connections_gather, key as connection_key  # noqa: E402
     from paraos_pages import (  # noqa: E402
-        PUBLISH, cached, load_index, local_page, publish_choice, store, vault_key)
+        PUBLISH, fill_page, home_path, live_page, load_index, local_page, page_dir, publish_choice,
+        remembered_url, store, vault_key)
     from paraos_repos import list_repos  # noqa: E402
     from paraos_runs import app_runs, app_tasks, parse_time, status as runs_status  # noqa: E402
     from paraos_vault import (  # noqa: E402
@@ -131,8 +128,6 @@ PAGE = "command-center"
 TITLE = "Command Center"
 DESCRIPTION = ("Every vault on one map: what came in this week and where it went, how each "
                "vault stands, the scheduled runs, and what the vaults produce.")
-# only the owner and editors write the data, and reading a file needs the desktop app's full access
-CAPABILITIES = {"db": {"rules": [{"path": "", "write": "admin"}]}, "desktop": {}}
 DAYS = 7
 QUIET_DAYS = 90
 GRACE = timedelta(minutes=20)
@@ -828,29 +823,13 @@ def vault_details(scans):
 
 
 def page(data, live=None):
-    """The page with `data` in it, or with none and the `live` files its installed app follows."""
-    text = TEMPLATE.read_text(encoding="utf-8").replace("__PARAOS_TITLE__", html.escape(TITLE))
-    for mark, value in (("__PARAOS_LIVE__", live), ("__PARAOS_DATA__", data)):
-        text = text.replace(mark, json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
-    return text
+    return fill_page(TEMPLATE, TITLE, data, live)
 
 
 def live_files(paraos_home=None):
-    """What an installed app reads, from `~/` where the para-os home is under it, so the page
-    names no user folder."""
-    cache = paraos_home_dir(paraos_home).resolve() / "cache"
-    try:
-        root = "~/" + cache.relative_to(Path.home().resolve()).as_posix()
-    except ValueError:
-        root = cache.as_posix()
-    return {"data": f"{root}/{PAGE}/data.json", "vaults": f"{root}/daily-brief/"}
-
-
-def data_document(data):
-    """The run's data as the one database document a published page reads."""
-    raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
-    return {"built": data["meta"]["generated_at"],
-            "gz": base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode("ascii")}
+    """What the installed app reads."""
+    return {"data": f"{home_path(page_dir(PAGE, paraos_home))}/data.json",
+            "vaults": f"{home_path(page_dir('daily-brief', paraos_home))}/"}
 
 
 def write_data(data, paraos_home=None):
@@ -966,18 +945,14 @@ def main(argv=None):
                  args.days, args.code_root or [str(Path.home() / "Code")], online=not args.offline,
                  model=args.model, runs=runs, runs_at=runs_at, runs_note=runs_note)
     out.parent.mkdir(parents=True, exist_ok=True)
-    last = cached(key, PAGE, args.paraos_home)
     line = {"out": out.as_posix(), "page": PAGE, "publish": publish, "title": TITLE,
-            "description": DESCRIPTION, "key": key.as_posix(), "url": last.get("url")}
+            "description": DESCRIPTION, "key": key.as_posix(),
+            "url": remembered_url(key, PAGE, args.paraos_home)}
     if publish == "local":
         text = page(data)
     else:
         text = page(None, live_files(args.paraos_home))
-        document = out.with_name(f"{out.stem}.data.json")
-        document.write_text(json.dumps(data_document(data)), encoding="utf-8")
-        shell = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
-        line.update(data=document.as_posix(), capabilities=CAPABILITIES, shell=shell,
-                    publish_page=not last.get("url") or last.get("shell") != shell)
+        line.update(live_page(key, PAGE, out, text, data, data["meta"]["generated_at"], args.paraos_home))
     out.write_text(text, encoding="utf-8")
     write_data(data, args.paraos_home)
     print(json.dumps(line, ensure_ascii=False))
