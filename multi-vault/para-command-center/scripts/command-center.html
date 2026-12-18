@@ -135,7 +135,7 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-name{display:flex;align-items:center;gap:var(--gap-md);min-width:0}
 .cc .logo{display:none;flex:none;height:48px;aspect-ratio:var(--logo-ratio);background:var(--logo) center/100% 100% no-repeat;border-radius:10.5px;box-shadow:0 0 0 1px var(--color-border-line)}
 :root[data-logo] .cc .logo{display:block}
-.cc-install{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap-sm) var(--gap-md);background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--radius);padding:var(--pad-md) var(--pad-lg)}
+.cc-install{margin-bottom:var(--gap-sm);display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap-sm) var(--gap-md);background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--radius);padding:var(--pad-md) var(--pad-lg)}
 .cc-install[hidden],.cc-install button[hidden]{display:none}
 .cc .cc-install .logo{height:38px;border-radius:8.3px}
 .cc-install div{display:flex;gap:var(--gap-sm)}.cc-install p{flex:1 1 18rem;margin:0}.cc-install p b{font-weight:var(--font-weight-medium)}.cc-install span{display:block;color:var(--color-fg-muted)}
@@ -228,8 +228,8 @@ body{box-sizing:border-box;overflow:hidden}
 </style>
 
 <div class="cc">
-  <aside class="cc-install" id="cc-install" aria-label="Install as an app" hidden><i class="logo" aria-hidden="true"></i><p><b>Keep this page on your desktop</b><span></span></p><div><button type="button" class="cc-btn do">Install as app</button><button type="button" class="cc-btn later">Not now</button></div></aside>
   <header class="cc-head">
+    <aside class="cc-install" id="cc-install" aria-label="Install as an app" hidden><i class="logo" aria-hidden="true"></i><p><b>Keep this page on your desktop</b><span></span></p><div><button type="button" class="cc-btn do">Install as app</button><button type="button" class="cc-btn later">Not now</button></div></aside>
     <div class="cc-headrow">
       <div class="cc-name"><i class="logo" aria-hidden="true"></i><h1 class="cc-title">Command center</h1></div>
       <nav class="cc-tabs" role="tablist" aria-label="Views">
