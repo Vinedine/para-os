@@ -181,7 +181,7 @@ class Tasks(DashboardCase):
         self.assertEqual(owed["person_name"], "Piet Peeters")
         self.assertEqual([c["stage"] for c in got["pipeline"][0]["counts"]], ["Lead", "Proposal", "Won"])
 
-    def test_the_pipeline_cuts_a_last_touch_and_a_next_step_to_one_clause_without_marks(self):
+    def test_the_pipeline_cuts_a_last_touch_to_its_latest_and_takes_the_marks_off_both(self):
         root = build_people_vault(Path(self.tmp.name) / "people")
         write(root, "resources/ideas/acme/brief.md",
               "# acme\n\n**Stage:** Proposal (since 2026-09-01)\n"
@@ -193,12 +193,11 @@ class Tasks(DashboardCase):
         got = data(render(json.loads(json.dumps(scan(root, date(2026, 9, 21)))))[1])
         acme = next(i for i in got["pipeline_items"] if i["name"] == "acme")
         self.assertEqual((acme["last_touch"], acme["last_touch_note"], acme["next_step"]),
-                         ("2026-09-14", "An mailed quote.pdf", "Send prices.xlsx to An"))
+                         ("2026-09-14", "An mailed quote.pdf", "Send prices.xlsx to An; she asked twice"))
 
     def test_a_last_touch_and_a_next_step_keep_a_name_a_file_and_a_bold_opening_whole(self):
         report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
-        for note, shown in (("call with Mr. Peeters (terms; price), agreed; before it, a mail",
-                             "call with Mr. Peeters (terms; price), agreed"),
+        for note, shown in (("call with Mr. Peeters (terms; price), agreed", "call with Mr. Peeters (terms; price), agreed"),
                             ('mail to A. Smet with "Plan - final.pdf"', 'mail to A. Smet with "Plan - final.pdf"'),
                             ("**Won** at the table, terms by mail", "Won at the table, terms by mail"),
                             ("", "")):
@@ -207,12 +206,13 @@ class Tasks(DashboardCase):
                 item = data(render(report)[1])["pipeline_items"][0]
                 self.assertEqual((item["last_touch_note"], item["next_step"]), (shown, shown))
 
-    def test_a_long_next_step_ends_at_a_word_and_a_missing_one_stays_empty(self):
+    def test_a_next_step_is_cut_only_at_the_cap_with_an_ellipsis(self):
         report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
-        report["pipeline_items"][0]["next_step"], report["pipeline_items"][1]["next_step"] = "word " * 40, None
-        long, missing = (i["next_step"] for i in data(render(report)[1])["pipeline_items"][:2])
-        self.assertTrue(long.endswith("word…") and len(long) <= 101, long)
-        self.assertFalse(missing)
+        for step, shown in (("None dated; call Ann about the offer", "None dated; call Ann about the offer"),
+                            ("None dated; " + "word " * 40, "None dated; " + "word " * 16 + "word…"), (None, "")):
+            with self.subTest(step):
+                report["pipeline_items"][0]["next_step"] = step
+                self.assertEqual(data(render(report)[1])["pipeline_items"][0]["next_step"], shown)
 
 
 class Drilldowns(DashboardCase):
