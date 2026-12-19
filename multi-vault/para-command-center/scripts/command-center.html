@@ -115,6 +115,7 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-legend .lg-shed{background:#3F9E5A}
 .cc-legend .lg-lit{background:#F5D58A}
 .cc-legend .lg-tile{border:1px dashed var(--color-fg-muted);background:transparent}
+.cc-legend .lg-hut{background:#B5603F;clip-path:polygon(50% 0,100% 45%,100% 100%,0 100%,0 45%)}
 .cc-panel .fs{display:grid;gap:3px}
 .cc-panel .fs-top{display:flex;justify-content:space-between;gap:var(--gap-sm)}
 .cc .cc-panel .fs-top b{font-weight:var(--font-weight-medium);font-variant-numeric:tabular-nums}
@@ -293,6 +294,7 @@ body{box-sizing:border-box;overflow:hidden}
       <span><i class="lg-sign"></i>Roof sign: it has a website</span>
       <span><i class="lg-lit"></i>Lit windows: edited in the last two days</span>
       <span><i class="lg-tile"></i>Dashed lot: not pulled on this machine</span>
+      <span><i class="lg-hut"></i>Cottage: a vault you set up for someone else, who keeps it</span>
     </div>
     <div class="cc-legend cc-leg-w" hidden>
       <span><i class="lg-line lg-mail"></i>Mail, from the sorting centre, thicker for more threads</span>
@@ -721,7 +723,7 @@ function epcOf(vault, health) {
   const i = s === 0 ? 0 : s === 1 ? 1 : s === 2 ? 2 : s <= 4 ? 3 : s <= 6 ? 4 : 5;
   return {letter: EPC[i][0], fill: EPC[i][1], ink: EPC[i][2], score: s};
 }
-const CRATE = '#C9A06A', HELD = '#F0A82A', LIT = '#F5D58A', HUB = '#4C5F8A', FLAG = '#E03A2E', SHED = {ok: '#3F9E5A', warn: '#E0A030', bad: '#E03A2E'};
+const CRATE = '#C9A06A', WALL = '#3F9F88', ROOF = '#B5603F', HELD = '#F0A82A', LIT = '#F5D58A', HUB = '#4C5F8A', FLAG = '#E03A2E', SHED = {ok: '#3F9E5A', warn: '#E0A030', bad: '#E03A2E'};
 const ptsOf = (a) => a.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 const lin = (a, b) => [a[0], a[1], a[0], a[1], b[0], b[1], b[0], b[1]];
 // a shade is a wash of light or dark over a face: a strength, or one of the scene's gradients
@@ -777,7 +779,7 @@ function buildPortfolio(el, made, data, under, fit) {
   grad('cc-sheen', 1, 0, [[0, '#fff', 0], [0.5, '#fff', 0.07], [1, '#fff', 0]]);
   const blur = (id, sd) => { const f = svgEl('filter', {id, x: '-50%', y: '-50%', width: '200%', height: '200%'}, defs); svgEl('feGaussianBlur', {stdDeviation: sd}, f); };
   blur('cc-soft', 4); blur('cc-glow', 2);
-  const gGround = svgEl('g', {}, root), gShade = svgEl('g', {filter: 'url(#cc-soft)', opacity: under ? 0.12 : 0.34}, root), gLight = svgEl('g', {filter: 'url(#cc-soft)', opacity: under ? 0.1 : 0.55}, root), gLane = svgEl('g', {}, root), gPipe = svgEl('g', {}, root), gP = svgEl('g', {}, root), gObj = svgEl('g', {}, root), gTag = svgEl('g', {}, root), gCard = svgEl('g', {}, root);
+  const gGround = svgEl('g', {}, root), gShade = svgEl('g', {filter: 'url(#cc-soft)', opacity: under ? 0.12 : 0.34}, root), gLight = svgEl('g', {filter: 'url(#cc-soft)', opacity: under ? 0.1 : 0.55}, root), gLane = svgEl('g', {}, root), gPipe = svgEl('g', {}, root), gP = svgEl('g', {}, root), gObj = svgEl('g', {}, root), gName = svgEl('g', {}, root), gTag = svgEl('g', {}, root), gCard = svgEl('g', {}, root);
   // a building's shadow on the ground, its footprint swept away from the light; a lit window's light spilled on the street in front of it
   const castShadow = (pr, x, y, a, b, h) => {
     const d = h * 0.3, P = [[x, y], [x + a, y], [x + a, y + b], [x, y + b]];
@@ -989,10 +991,10 @@ function buildPortfolio(el, made, data, under, fit) {
   }
 
   // ---- the vaults ----
-  const shown = vaults;
+  const shown = vaults.filter((v) => !v.set_up), huts = vaults.filter((v) => v.set_up);
   const vOrder = (v) => Number((A.byId.get('vault:' + v.vault) || {}).order || 0);
   const HOOD_FILL = [dash.colors[0], dash.colors[1], dash.colors[5]], fillOf = new Map();
-  const hoods = [];
+  let hoods = [];
   for (const v of shown.slice().sort((a, b) => vOrder(a) - vOrder(b))) {
     const label = v.neighbourhood || 'Vaults';
     const rank = Number(v.neighbourhood_rank || 0);
@@ -1012,6 +1014,10 @@ function buildPortfolio(el, made, data, under, fit) {
       return Array.from({length: n}, (_, i) => ({name: i ? '' : st.name, lots: st.lots.slice(i * per, (i + 1) * per)}));
     });
   }
+  // a neighbourhood of nothing but vaults handed over stands apart, on grey ground
+  const off = hoods.filter((h) => h.streets.every((st) => st.lots.every((v) => v.state)));
+  hoods = hoods.filter((h) => !off.includes(h));
+  for (const h of off) h.fill = 'var(--chart-muted)';
   const streetName = (box, name) => T(gTag, {x: box[0] + 1, y: box[1] - 9 * ts, 'font-size': FS2 * ts, 'font-weight': 500}, name).classList.add('sn');
   // a vault's label: its grade, its name and what waits in it. Built once, at the page's text sizes, and placed when its building is drawn
   const HT = 34, tags = new Map();
@@ -1022,7 +1028,7 @@ function buildPortfolio(el, made, data, under, fit) {
     if (Number(v.triage_items)) parts.push([v.triage_items + ' in triage', Number(v.triage_oldest_days) > 14 ? 'var(--color-bad)' : null]);
     if (!away && Number(v.held)) parts.push([v.held + ' held', null]);
     if (Number(v.overdue)) parts.push([v.overdue + ' late', 'var(--color-bad)']);
-    if (gone) parts.splice(0, parts.length, [v.state || 'handed over', null]);
+    if (gone) parts.splice(0, parts.length, [v.state.replace('handed over, ', ''), null]);
     if (!parts.length) parts.push(['all clear', null]);
     const tg = svgEl('g', {class: 'tg'}, gTag), box = svgEl('g', {}, tg), tb = svgEl('rect', {class: 'tb', rx: 6, height: HT}, box);
     if (!gone) {
@@ -1038,8 +1044,15 @@ function buildPortfolio(el, made, data, under, fit) {
     tags.set(v.vault, {tg, box, w});
     return tags.get(v.vault);
   }
+  // a vault set up for someone else: a cottage with one line of label, its name and when
+  const hutTags = huts.map((v) => {
+    const tg = svgEl('g', {class: 'tg', 'aria-label': v.vault + ', ' + v.state}, gTag), tb = svgEl('rect', {class: 'tb', rx: 5, height: 20}, tg);
+    const name = T(tg, {x: 7, y: 10.5}, v.vault), when = TM(tg, {x: 13 + name.getComputedTextLength(), y: 10.5}, v.state), w = 20 + name.getComputedTextLength() + when.getComputedTextLength();
+    tb.setAttribute('width', w.toFixed(1));
+    return {tg, w};
+  });
   // the street plan at full size: the first two neighbourhoods are each a band along a main road, with a side street per theme;
-  // further ones are streets going up from the first main road
+  // further ones are streets going up from the first main road. Beside the bands, joined to no road, stand the vaults handed over, and under them the hamlet of cottages
   const L = 78, G = 20, STEP = L + 14, Y0 = 30, SX = 210, HA = 108, HB = 90, hx = -G - HA, hy = -G - HB, EA = 92, EB = 80, ex = 4, ey = -G - EB, colW = 224;
   let yNext = 0;
   const bands = hoods.slice(0, 2).map((h, k) => {
@@ -1057,20 +1070,27 @@ function buildPortfolio(el, made, data, under, fit) {
     }
   }
   for (const band of bands) band.h.streets.forEach((st, i) => st.lots.forEach((v, j) => lots.push({v, lx: band.x0 + i * SX, ly: band.y0 + Y0 + j * STEP, band, sign: j ? '' : st.name})));
+  // under a street going up they start lower, and further right, clear of the name under the first band
+  const right = Math.max(0, ...bands.map((b) => b.xEnd)), low = ups.some((u) => u.X + L + G > right + 32), offX = right + (low ? 200 : 62), offY = low ? Y0 : Y0 - 125;
+  const aside = off.flatMap((h) => h.streets.map((st) => ({h, st}))).map((a, i) => ({...a, X: offX + i * SX, end: offY + a.st.lots.length * STEP}));
+  for (const a of aside) a.st.lots.forEach((v, j) => lots.push({v, lx: a.X, ly: offY + j * STEP, sign: j ? '' : [a.h.label, a.st.name].filter(Boolean).join(' · ')}));
+  const HUT = 44, HSTEP = 72, hamX = offX + 30, hamY = aside.length ? Math.max(...aside.map((a) => a.end)) + 45 : last ? Math.max(50, last.y0 - 80) : 0, hamEnd = hamX + (huts.length - 1) * HSTEP + HUT;
   // only the plan is scaled, to the room the cards leave it; a label keeps its size until it would touch the next one, then shrinks a little
   const flatX = (x, y) => (x - y) * 0.866, roofY = (p) => (p.lx + p.ly + 63) * 0.5 - 40;
-  const ends = [flatX(hx, hy + HB), ...bands.flatMap((b) => [flatX(b.x0 - 14, b.y0 + b.depth + 6), flatX(b.xEnd + 8, b.y0 + 6)]), ...ups.map((u) => flatX(u.X + L + G + 2, u.top + 2))];
+  const ends = [flatX(hx, hy + HB), ...bands.flatMap((b) => [flatX(b.x0 - 14, b.y0 + b.depth + 6), flatX(b.xEnd + 8, b.y0 + 6)]), ...ups.map((u) => flatX(u.X + L + G + 2, u.top + 2)), ...aside.map((a) => flatX(a.X + L + G + 2, offY - 14))];
   const planL = Math.min(...ends), planR = Math.max(...ends);
   const tagScale = (s) => Math.max(0.8, Math.min(1, s / 0.8)), tagEdge = (s) => Math.min(28, 37 * s - 8);
   const startX = (s) => Math.max(colW + 30 - planL * s, ...lots.map((p) => colW + 12 - flatX(p.lx + 24, p.ly + 39) * s - tagEdge(s) + tagOf(p.v).w * tagScale(s)));
+  // the plan's right edge: its last road, or the label of a cottage, which hangs to the right
+  const endX = (s) => Math.max(planR * s, ...huts.map((v, i) => flatX(hamX + i * HSTEP + 20, hamY + 20) * s - 10 + hutTags[i].w * tagScale(s)));
   let gs = fit ? fit.gs : 1.25;
-  while (gs >= 0.6 && startX(gs) + planR * gs + 6 > cw) gs -= 0.02;
+  while (gs >= 0.6 && startX(gs) + endX(gs) + 6 > cw) gs -= 0.02;
   const wide = bands.length > 0 && gs >= 0.6;
   if (!wide) gs = 1;
   made.gs = gs;
   const ts = wide ? tagScale(gs) : 1;
   // the drawing spans its whole width: the cards against the left edge, the scheduled runs against the right, and the room the plan does not need split on both sides of it
-  const DW = Math.max(300, Math.round(cw)), slack = wide ? Math.max(0, DW - (startX(gs) + planR * gs + 6)) : 0;
+  const DW = Math.max(300, Math.round(cw)), slack = wide ? Math.max(0, DW - (startX(gs) + endX(gs) + 6)) : 0;
   root.style.maxWidth = DW + 'px';
   function drawLot(pr, lx, ly, v, tagRight) {
     const away = !!v.machine && !v.state, gone = !!v.state;
@@ -1119,6 +1139,23 @@ function buildPortfolio(el, made, data, under, fit) {
     tag.box.setAttribute('transform', `translate(${x0.toFixed(1)} ${y0})`);
     svgEl('line', {x1: 0, y1: -13, x2: 0, y2: -2}, tg).style.stroke = 'var(--color-border-line)';
     return [cx + x0 * ts, cy + y0 * ts];
+  }
+  // a cottage's label shrinks to the room `roomAt` gives it, from its left edge and its top
+  function drawHut(pr, lx, ly, v, i, roomAt) {
+    const tile = svgEl('polygon', {class: 'gl', points: ptsOf([pr(lx, ly), pr(lx + HUT, ly), pr(lx + HUT, ly + HUT), pr(lx, ly + HUT)]), 'stroke-dasharray': '5 4'}, gGround);
+    tiles.set(v.vault, tile);
+    const g = svgEl('g', {'aria-label': v.vault}, gObj), {tg, w} = hutTags[i];
+    clickable([tg, g, tile], 'vault:' + v.vault);
+    const x = lx + 9, y = ly + 7, a = 23, b = 28, h = 14, top = h + 10, m = x + a / 2, e = 2;
+    castShadow(pr, x, y, a, b, h);
+    isoFace(g, [pr(x - e, y - e, h - 2), pr(x - e, y + b + e, h - 2), pr(m, y + b + e, top), pr(m, y - e, top)], ROOF, 'url(#cc-top)');
+    isoFace(g, [pr(x, y + b), pr(x + a, y + b), pr(x + a, y + b, h), pr(m, y + b, top), pr(x, y + b, h)], WALL, 'url(#cc-left)');
+    isoFace(g, [pr(x + a, y), pr(x + a, y + b), pr(x + a, y + b, h), pr(x + a, y, h)], WALL, 'url(#cc-right)');
+    const door = svgEl('polygon', {points: ptsOf([pr(x + a + 0.3, y + 10), pr(x + a + 0.3, y + 17), pr(x + a + 0.3, y + 17, 9), pr(x + a + 0.3, y + 10, 9)])}, g); door.style.fill = '#1c1c1a'; door.style.fillOpacity = 0.55;
+    isoFace(g, [pr(x + a + e, y - e, h - 2), pr(x + a + e, y + b + e, h - 2), pr(m, y + b + e, top), pr(m, y - e, top)], ROOF, 'url(#cc-right)');
+    const [cx, cy] = pr(m, y + b / 2, top), k = Math.min(ts, roomAt(cx - 10, cy - 28 * ts) / w);
+    tg.setAttribute('transform', `translate(${(cx - 10).toFixed(1)} ${(cy - 28 * k).toFixed(1)}) scale(${k})`);
+    svgEl('line', {x1: 10, y1: 20, x2: 10, y2: 27}, tg).style.stroke = 'var(--color-border-line)';
   }
   function drawHub(pr, hx, hy, HA, HB) {
     svgEl('polygon', {class: 'gl', points: ptsOf([pr(hx, hy), pr(hx + HA, hy), pr(hx + HA, hy + HB), pr(hx, hy + HB)])}, gGround);
@@ -1209,6 +1246,12 @@ function buildPortfolio(el, made, data, under, fit) {
       const pl = svgEl('polygon', {class: 'nb', points: ptsOf([pr(band.x0 - 14, band.y0 + 6), pr(band.xEnd + 8, band.y0 + 6), pr(band.xEnd + 8, band.y0 + band.depth + 6), pr(band.x0 - 14, band.y0 + band.depth + 6)])}, gGround);
       pl.style.fill = band.h.fill;
     }
+    for (const a of aside) {
+      const pl = svgEl('polygon', {class: 'nb', points: ptsOf([pr(a.X - 14, offY - 14), pr(a.X + L + G + 2, offY - 14), pr(a.X + L + G + 2, a.end), pr(a.X - 14, a.end)])}, gGround);
+      pl.style.fill = a.h.fill;
+      road([pr(a.X + L, offY - 14), pr(a.X + L + G, offY - 14), pr(a.X + L + G, a.end), pr(a.X + L, a.end)]);
+      dashes(pr(a.X + L + G / 2, offY - 8), pr(a.X + L + G / 2, a.end - 6));
+    }
     for (const u of ups) {
       road([pr(u.X + L, u.top), pr(u.X + L + G, u.top), pr(u.X + L + G, -G), pr(u.X + L, -G)]);
       dashes(pr(u.X + L + G / 2, u.top + 6), pr(u.X + L + G / 2, -G - 4));
@@ -1224,17 +1267,27 @@ function buildPortfolio(el, made, data, under, fit) {
       });
       dashes(pr(xa + 6, band.y0 - G / 2), pr(band.xEnd - 6, band.y0 - G / 2));
       const F = pr(band.xEnd + 8, band.y0 + band.depth + 6);
-      TM(gGround, {x: F[0], y: F[1] + 14, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 500}, band.h.label);
+      TM(gName, {x: F[0], y: F[1] + 14, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 500}, band.h.label).classList.add('sn');
+    }
+    if (huts.length) {
+      const pl = svgEl('polygon', {class: 'nb', points: ptsOf([pr(hamX - 10, hamY - 10), pr(hamEnd + 10, hamY - 10), pr(hamEnd + 10, hamY + HUT + 10), pr(hamX - 10, hamY + HUT + 10)])}, gGround);
+      pl.style.fill = WALL;
+      const F = pr(hamEnd + 10, hamY + HUT + 10);
+      TM(gGround, {x: F[0], y: F[1] + 14, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 500}, huts[0].neighbourhood);
     }
     if (bands.length > 1) dashes(pr(-G / 2, 2), pr(-G / 2, last.y0 - G - 4));
     const roof = drawHub(pr, hx, hy, HA, HB);
     if (systems.length || watchers.length) drawExchange(pr, ex, ey, EA, EB);
-    const spot = new Map();
+    const spot = new Map(), asideTags = [];
     for (const p of lots) {
       const box = drawLot(pr, p.lx, p.ly, p.v, true);
-      spot.set(p.v.vault, {band: p.band, X: p.lx, ly: p.ly});
+      if (p.band) spot.set(p.v.vault, {band: p.band, X: p.lx, ly: p.ly});
+      else asideTags.push([box[0], box[1] - (p.sign ? 18 * ts : 0), box[1] + HT * ts]);
       if (p.sign) streetName(box, p.sign);
     }
+    // up to the first label of a vault handed over that stands beside it
+    const beside = (x, y) => Math.min(Infinity, ...asideTags.filter(([l, t, b]) => l > x && t < y + 20 * ts && b > y).map(([l]) => l - x - 6));
+    huts.forEach((v, i) => drawHut(pr, hamX + i * HSTEP, hamY, v, i, beside));
     let y = 0;
     const eH = emailCard(0, y, colW), eY = y + 15; y += eH + 10;
     const rH = recCard(0, y, colW), rY = y + 15; y += rH + 10;
@@ -1246,7 +1299,7 @@ function buildPortfolio(el, made, data, under, fit) {
     const hubH = hubCard(hcx, 0, 204);
     const lead = svgEl('line', {x1: Math.max(hcx + 10, Math.min(hcx + 194, roof[0])), y1: hubH, x2: roof[0], y2: roof[1] - 3, 'stroke-dasharray': '2 3'}, gTag); lead.style.stroke = 'var(--color-fg-muted)';
     runsCard(DW - 212, 0, 212, runsPitch);
-    H = Math.max(y, pr(last.xEnd + 8, last.y0 + last.depth + 6)[1] + 26) + 4;
+    H = Math.max(y, pr(last.xEnd + 8, last.y0 + last.depth + 6)[1] + 26, ...aside.map((a) => pr(a.X + L + G + 2, a.end)[1]), huts.length ? pr(hamEnd + 10, hamY + HUT + 10)[1] + 26 : 0) + 4;
     // lanes from the cards into the back of the sorting centre
     const back = pr(hx, hy + HB * 0.55);
     const lane = (yFrom, yT, c, dx, to = back, layer = gLane) => {
@@ -1317,7 +1370,7 @@ function buildPortfolio(el, made, data, under, fit) {
     if (half) { const rH = recCard(half + 10, y, half); y += Math.max(emailCard(0, y, half), rH + 10 + watchCard(half + 10, y + rH + 10, half)) + 10; }
     else { y += emailCard(0, y, w) + 10; y += recCard(0, y, w) + 10; y += watchCard(0, y, w) + 10; }
     y += hubCard(0, y, w) + 14;
-    for (const h of hoods) {
+    for (const h of [...hoods, ...off]) {
       T(gCard, {x: 2, y: y + 9, 'font-weight': 500}, h.label); y += 26;
       for (const st of h.streets) {
         if (st.name) { TM(gCard, {x: 2, y: y + 6, 'font-weight': 500}, st.name); y += 14; }
@@ -1329,6 +1382,15 @@ function buildPortfolio(el, made, data, under, fit) {
         y += Math.ceil(st.lots.length / cols) * rowH + 6;
       }
       y += 8;
+    }
+    if (huts.length) {
+      T(gCard, {x: 2, y: y + 9, 'font-weight': 500}, huts[0].neighbourhood); y += 26;
+      const per = Math.max(1, Math.floor(w / (Math.max(...hutTags.map((t) => t.w)) + 60)));
+      huts.forEach((v, i) => {
+        const ox = (i % per) * (w / per) + 44, oy = y + Math.floor(i / per) * 84 + 30;
+        drawHut((p, q, z = 0) => [ox + (p - q) * 0.866, oy + (p + q) * 0.5 - z], 0, 0, v, i, () => w / per - 50);
+      });
+      y += Math.ceil(huts.length / per) * 84 + 8;
     }
     if (half) y += Math.max(runsCard(0, y, half), systemsCard(half + 10, y, half));
     else { y += runsCard(0, y, w) + 10; y += systemsCard(0, y, w); }

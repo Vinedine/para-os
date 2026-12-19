@@ -66,7 +66,7 @@ The page draws each vault as a building in a neighbourhood, on a street. Both co
 
 An entry with neither stands in "Your vaults" where the operator keeps the vault, else in "Vaults you look after". Change either only when the operator asks, by editing `vaults.json`.
 
-A vault that is no longer read, such as one handed over to a client, is not in the registry. To keep it on the page, list it in `${PARAOS_HOME:-~/.paraos}/past-vaults.json`, a list of `{"name", "ended", "neighbourhood", "street", "note"}`: it shows as handed over, with no grade and no counts.
+A vault that is no longer read, such as one handed over to a client, is not in the registry. To keep it on the page, list it in `${PARAOS_HOME:-~/.paraos}/past-vaults.json`, a list of `{"name", "ended", "neighbourhood", "street", "note"}`: it shows as handed over, with no grade and no counts, in "Handed over" unless it names a neighbourhood. One set up for someone else and never kept has `set_up`, when that was, in place of `ended`: it shows as a cottage in "Set up for others".
 
 ## On a schedule
 

@@ -115,8 +115,18 @@ class Pieces(unittest.TestCase):
                            r["neighbourhood_rank"], r["street"]) for r in rows],
                          [("a", "unknown", 2, 2, "", cc.OWN, 0, ""),
                           ("old", "", 0, 0, "handed over, ended last spring", "Clients", 1, "Sold"),
-                          ("older", "", 0, 0, "handed over", cc.KEPT, 2, "")])
+                          ("older", "", 0, 0, "handed over", cc.HANDED_OVER, 2, "")])
         self.assertEqual([r["note"] for r in rows[1:]], ["Gone.", "Handed over: no longer read on this machine."])
+
+    def test_a_vault_set_up_for_someone_else_stands_apart_from_the_handed_over_ones(self):
+        past = [{"name": "theirs", "set_up": " in spring ", "neighbourhood": "Clients", "street": "Sold"},
+                {"name": "kept", "set_up": "in spring", "ended": "last fall"}, {"name": "blank", "set_up": ""}]
+        rows, _ = cc.vault_rows({"vaults": []}, [], {"held": {}, "routed": {}, "acted": {}}, [], TODAY, past)
+        self.assertEqual([(r["vault"], r["state"], r["set_up"], r["neighbourhood"], r["street"]) for r in rows],
+                         [("theirs", "set up in spring", "in spring", cc.SET_UP, ""),
+                          ("kept", "handed over, ended last fall", "", cc.HANDED_OVER, ""),
+                          ("blank", "handed over", "", cc.HANDED_OVER, "")])
+        self.assertEqual(rows[0]["note"], "Set up for someone else, who keeps it: never read on this machine.")
 
     def test_a_cron_line_gives_its_times_and_its_words(self):
         self.assertEqual(cc.schedule("0 6,16 * * *"), ("06:00 16:00", "06:00 and 16:00 every day"))

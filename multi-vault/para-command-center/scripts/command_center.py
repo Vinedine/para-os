@@ -58,7 +58,10 @@ What the data holds, and where each part comes from:
   its registry entry. An entry with neither stands in "Your vaults" where the operator keeps
   it, else in "Vaults you look after". `<para-os home>/past-vaults.json`, a list of `name`,
   `ended`, `neighbourhood`, `street` and `note`, adds vaults no longer read, shown as handed
-  over with no counts: the registry itself lists only vaults that are read.
+  over with no counts: the registry itself lists only vaults that are read. One with no
+  neighbourhood stands in "Handed over". An entry with `set_up` in place of `ended` is a vault
+  set up for someone else and never kept: a cottage in "Set up for others", whatever its
+  neighbourhood.
 - `funnel` and `flows`: para-ingest's `funnel_page.gather()` over `--days` days (default 7)
   and the ingest ledger, a thread counted once per vault it was routed to. An item a
   scheduled run held for the operator is counted once, however many proposals list it, and
@@ -133,6 +136,7 @@ QUIET_DAYS = 90
 GRACE = timedelta(minutes=20)
 LATE = timedelta(hours=1)
 OWN, KEPT = "Your vaults", "Vaults you look after"
+HANDED_OVER, SET_UP = "Handed over", "Set up for others"
 DAY_NAMES = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 KIT_SIGNAL = ("kit", "Kit", "Kit files that differ from the para-os clone at stable.",
               "Run /para-upgrade for what it applies; the rest is yours to decide.")
@@ -262,8 +266,8 @@ def places(entries, scan_vaults):
 
 
 def vault_rows(scan, entries, inbound, repos, today, past):
-    """`(rows, health)`: one row per vault the scan read, then the vaults handed over, and
-    every health signal of every card."""
+    """`(rows, health)`: one row per vault the scan read, then the vaults handed over or set
+    up for others, and every health signal of every card."""
     where, order = places(entries, scan["vaults"])
     rows, health = [], []
     for v in scan["vaults"]:
@@ -275,7 +279,7 @@ def vault_rows(scan, entries, inbound, repos, today, past):
         hood, rank, street = where[name]
         rows.append({
             "vault": name, "role": v["role"] or "", "treatment": v["treatment"],
-            "machine": v["machine"] or "", "state": "", "note": "",
+            "machine": v["machine"] or "", "state": "", "set_up": "", "note": "",
             "level": card["level"], "word": card["word"], "open": v["open"],
             "overdue": v["overdue"], "triage_items": v["triage"],
             "triage_oldest_days": int(oldest.group(1)) if oldest else 0,
@@ -290,18 +294,23 @@ def vault_rows(scan, entries, inbound, repos, today, past):
     for p in past:
         if not isinstance(p, dict) or not p.get("name") or p["name"] in listed:
             continue
-        hood = str(p.get("neighbourhood") or "").strip() or KEPT
+        ended, set_up = (str(p.get(k) or "").strip() for k in ("ended", "set_up"))
+        if ended:
+            set_up = ""
+        hood = SET_UP if set_up else str(p.get("neighbourhood") or "").strip() or HANDED_OVER
         if hood not in order:
             order.append(hood)
-        ended = str(p.get("ended") or "").strip()
         rows.append({
             "vault": p["name"], "role": "", "treatment": "none", "machine": "",
-            "state": "handed over" + (f", ended {ended}" if ended else ""),
-            "note": str(p.get("note") or "").strip() or "Handed over: no longer read on this machine.",
+            "state": f"set up {set_up}" if set_up else "handed over" + (f", ended {ended}" if ended else ""),
+            "set_up": set_up,
+            "note": str(p.get("note") or "").strip() or (
+                "Set up for someone else, who keeps it: never read on this machine." if set_up
+                else "Handed over: no longer read on this machine."),
             "level": "", "word": "", "open": 0, "overdue": 0, "triage_items": 0,
             "triage_oldest_days": 0, "held": 0, "routed": 0, "acted": 0, "last_edit": "",
             "neighbourhood": hood, "neighbourhood_rank": order.index(hood),
-            "street": str(p.get("street") or "").strip(), "repos": 0})
+            "street": "" if set_up else str(p.get("street") or "").strip(), "repos": 0})
     return rows, health
 
 
