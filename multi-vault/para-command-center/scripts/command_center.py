@@ -488,16 +488,17 @@ def here(entry):
     return path if path.is_dir() else None
 
 
-SITE_LINK_RE = re.compile(r"\[[^\]]*\]\((\S+?)\)")
+SITE_LINK_RE = re.compile(r"\[[^\]]*\]\((\S+?)(?:\s+\"[^\"]*\")?\)")
 
 
 def site_address(cell):
     """A Site cell as the address its link opens: a markdown link's target or the cell's first
-    word, with no scheme, no code marks, no note after it and no closing slash."""
+    word holding a dot, without `https://`, markup, a note or a closing slash."""
     link = SITE_LINK_RE.search(cell)
-    words = (link.group(1) if link else cell.replace("`", "")).split()
-    first = words[0].rstrip(",;").strip("<>") if words else ""
-    return re.sub(r"(?i)^[a-z][a-z0-9+.-]*://", "", first).rstrip("/")
+    text = link.group(1) if link else re.sub(r"[`*]", "", cell)
+    words = [w.rstrip(",;").strip("<>") for w in text.split()]
+    first = next((w for w in words if "." in w), "")
+    return re.sub(r"(?i)^https://", "", first).rstrip("/")
 
 
 def repo_rows(entries, paraos_home, roots, today, run=run_command, online=True):

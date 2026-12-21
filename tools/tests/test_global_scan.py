@@ -12,7 +12,6 @@ Standard library only. Every vault and registry here is synthetic, built in a te
 import contextlib
 import io
 import json
-import os
 import shutil
 import sys
 import tempfile
@@ -231,26 +230,21 @@ class KitSignal(unittest.TestCase):
         return {v["name"]: v["kit"] for v in report["vaults"]}
 
     def test_a_vault_is_listed_once_however_many_scans_read_it(self):
-        # A bulk archive folder was listed by every scan in turn, four times per build.
+        # A bulk archive folder was walked by every scan in turn, five times per vault.
         vault = self.tmp / "bulk"
         build_kit_vault(vault)
-        for i in range(3):
-            write(vault, f"archive/export/part/{i}.pdf", "x")
-        bulk = os.path.normcase(str(vault / "archive" / "export" / "part"))
-        listed, real = [], os.scandir
+        write(vault, "archive/export/part/0.pdf", "x")
+        bulk, walks, real = vault / "archive" / "export" / "part", [], Path.rglob
 
-        def scandir(path="."):
-            if os.path.normcase(os.path.abspath(os.fspath(path))) == bulk:
-                listed.append(path)
-            return real(path)
+        def rglob(path, pattern, *args, **kwargs):
+            if path == bulk or path in bulk.parents:
+                walks.append(path)
+            return real(path, pattern, *args, **kwargs)
 
-        with mock.patch("os.scandir", side_effect=scandir):
-            sorted(vault.rglob("*"))
-            once = len(listed)
-            del listed[:]
+        with mock.patch.object(Path, "rglob", rglob):
             report = build_report([{"name": "bulk", "path": str(vault)}], TODAY, str(self.home))
         self.assertNotEqual(report["vaults"][0]["kit"]["level"], "unknown")
-        self.assertEqual(len(listed), once)
+        self.assertEqual(walks, [vault])
 
     def test_every_vault_is_audited_inside_one_clone_session(self):
         sessions = []

@@ -468,10 +468,12 @@ class WholePage(unittest.TestCase):
 
     def test_a_site_opens_as_one_address_whatever_its_cell_holds(self):
         # A cell holding a scheme and a note became https://https://... (note), which opens nothing.
-        for cell in ("https://alpha.test/ (staging)", "`http://alpha.test`", "[Alpha](https://alpha.test)",
-                     "<https://alpha.test>, also beta.test"):
+        for cell, site in (("https://alpha.test/ (staging)", "alpha.test"), ("`https://alpha.test`", "alpha.test"),
+                           ('[Alpha](https://alpha.test "home")', "alpha.test"), ("**alpha.test**", "alpha.test"),
+                           ("<https://alpha.test>, also beta.test", "alpha.test"), ("staging: alpha.test", "alpha.test"),
+                           ("http://alpha.test:8080", "http://alpha.test:8080")):
             write(self.tmp / "alpha", ".claude/rules/code-repos.md", REPOS.replace("| alpha.test |", f"| {cell} |"))
-            self.assertEqual([s["site"] for s in self.build()["sites"]], ["alpha.test"], cell)
+            self.assertEqual([s["site"] for s in self.build()["sites"]], [site], cell)
 
     def test_the_page_names_itself_for_search(self):
         page = (ROOT / "multi-vault" / "para-command-center" / "scripts" / "command-center.html").read_text("utf-8")

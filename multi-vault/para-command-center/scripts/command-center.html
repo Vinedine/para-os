@@ -626,7 +626,7 @@ function renderPanel(panel, n, ctx) {
     const rp = ctx.repos.filter((r) => r.vault === n.ref);
     if (rp.length) { panel.append(make('h4', null, 'Repos')); const u = make('ul'); for (const r of rp) u.append(make('li', 'lv ' + sev(r.signal), r.repo + ': ' + r.signal_label)); panel.append(u); }
     const st = ctx.sites.filter((s) => s.serves === n.ref);
-    if (st.length) { panel.append(make('h4', null, 'Websites')); const u = make('ul'); for (const s of st) { const li = make('li'); const a = make('a', null, s.site); a.href = 'https://' + s.site; a.target = '_blank'; a.rel = 'noopener'; li.append(a, document.createTextNode(' · from ' + s.repo)); u.append(li); } panel.append(u); }
+    if (st.length) { panel.append(make('h4', null, 'Websites')); const u = make('ul'); for (const s of st) { const li = make('li'); const a = make('a', null, s.site); a.href = (s.site.includes('://') ? '' : 'https://') + s.site; a.target = '_blank'; a.rel = 'noopener'; li.append(a, document.createTextNode(' · from ' + s.repo)); u.append(li); } panel.append(u); }
   } else if (n.kind === 'mailbox') {
     const rows = ctx.flows.filter((f) => String(f.address).toLowerCase() === n.ref);
     panel.append(kv([['Address', n.ref], ['Threads in 7 days', rows.reduce((s, f) => s + Number(f.count), 0)]]));
@@ -654,7 +654,7 @@ function renderPanel(panel, n, ctx) {
   } else if (n.kind === 'site') {
     const s = ctx.sites.find((x) => x.site === n.ref) || {};
     panel.append(kv([['For', s.what], ['Serves', s.serves], ['Steered by', s.vault], ['Built from', s.repo]]));
-    const a = make('a', null, 'Open ' + s.site); a.href = 'https://' + s.site; a.target = '_blank'; a.rel = 'noopener'; panel.append(a);
+    const a = make('a', null, 'Open ' + s.site); a.href = (s.site.includes('://') ? '' : 'https://') + s.site; a.target = '_blank'; a.rel = 'noopener'; panel.append(a);
   } else if (n.kind === 'page') {
     if (/^https:\/\//.test(d.url)) { const a = make('a', null, 'Open the page'); a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; panel.append(a); }
   } else if (n.kind === 'source' && ctx.edges.some((e) => e.source === n.id)) {
