@@ -1575,6 +1575,73 @@ def triage_sources(vault):
     return {"declared": True, "rows": rows}
 
 
+# --- sync scripts, gated ------------------------------------------------------------------
+
+GATE = 20
+SCRIPT_TIMEOUT = 300
+WOULD_WRITE_RE = re.compile(r"would write:\s*(\d+)")
+WROTE_RE = re.compile(r"(?<!would )wrote:\s*(\d+)")
+
+
+def resolve_script(root, declared):
+    for path in (root / declared, root / "resources" / "scripts" / Path(declared).name):
+        if path.is_file():
+            return path
+    return None
+
+
+def launcher(script):
+    if script.suffix == ".py":
+        return [sys.executable]
+    if script.suffix in (".js", ".mjs"):
+        return ["node"]
+    return None
+
+
+def run_script(cmd, cwd):
+    """(stdout, error): the error a short line, None where the command exited 0."""
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    try:
+        done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=SCRIPT_TIMEOUT, env=env)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return "", str(err)
+    if done.returncode != 0:
+        last = (done.stderr or done.stdout or "").strip().splitlines()
+        return done.stdout, f"exit {done.returncode}: {last[-1] if last else 'no output'}"
+    return done.stdout, None
+
+
+def sync_run(vault, root, declared, write):
+    """Run one sync script, gated: dry first, then with `--write` only where the dry run's last
+    `would write: N` is GATE or fewer. /para-ingest's prepare and /para-triage's scan both run
+    their sync scripts here, so the gate holds whoever starts one."""
+    record = {"vault": vault, "script": declared, "would_write": None, "written": 0,
+              "error": None}
+    script = resolve_script(root, declared) if declared else None
+    run_with = launcher(script) if script else None
+    if script is None:
+        record["error"] = f"{declared} not found in {vault}" if declared else "names no script"
+        return record
+    if run_with is None:
+        record["error"] = f"cannot run a {script.suffix} script"
+        return record
+    out, error = run_script(run_with + [str(script)], root)
+    counts = WOULD_WRITE_RE.findall(out)
+    if error or not counts:
+        record["error"] = error or "its dry run printed no `would write: N` line: not written"
+        return record
+    record["would_write"] = n = int(counts[-1])
+    if n > GATE:
+        record["error"] = f"would write {n}, over the {GATE}-item gate: not written"
+    elif write and n:
+        out, error = run_script(run_with + [str(script), "--write"], root)
+        wrote = WROTE_RE.findall(out)
+        record["written"] = int(wrote[-1]) if wrote else 0 if error else n
+        record["error"] = error
+    return record
+
+
 # --- vault hygiene ------------------------------------------------------------------------
 
 FROZEN_MARKER_RE = re.compile(r"frozen record|third-party verbatim|kept as generated", re.IGNORECASE)

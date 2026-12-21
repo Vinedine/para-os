@@ -490,6 +490,50 @@ class RowReasons(VaultCase):
         self.assertIn("ingest ran", row["reason"])
 
 
+# A sync script fixture, run from the vault root: its dry run prints the count in `count.txt`,
+# and `--write` stages one note.
+SYNC = """import sys
+from pathlib import Path
+n = int(Path("resources/scripts/count.txt").read_text())
+if "--write" in sys.argv:
+    Path("triage/meetings.md").write_text("x")
+    print(f"wrote: {n}")
+else:
+    print(f"would write: {n}")
+"""
+
+
+class SyncRuns(VaultCase):
+
+    def sync(self, count, mode):
+        write(self.root, "CLAUDE.md", sources_claude_md([
+            "| notes | sync-script | `resources/scripts/notes-sync.py` | Meetings. |"]))
+        write(self.root, "resources/scripts/notes-sync.py", SYNC)
+        write(self.root, "resources/scripts/count.txt", str(count))
+        report = plan(self.root, str(self.home), NOW, None, sync=mode)
+        return report["sources"]["rows"][0]["sync"], [i["name"] for i in report["items"]["loose"]]
+
+    def test_the_gate_holds_a_sync_triage_runs(self):
+        record, loose = self.sync(21, "write")
+        self.assertEqual((record["would_write"], record["written"]), (21, 0))
+        self.assertIn("over the 20-item gate", record["error"])
+        self.assertEqual(loose, [])
+
+    def test_a_sync_under_the_gate_is_written_before_triage_is_listed(self):
+        self.assertEqual(self.sync(3, "write"), (
+            {"vault": "Alpha", "script": "resources/scripts/notes-sync.py", "would_write": 3,
+             "written": 3, "error": None}, ["meetings.md"]))
+
+    def test_a_dry_sync_writes_nothing(self):
+        record, loose = self.sync(3, "dry")
+        self.assertEqual((record["would_write"], record["written"], loose), (3, 0, []))
+
+    def test_a_row_naming_no_script_is_an_error_not_a_crash(self):
+        write(self.root, "CLAUDE.md", sources_claude_md(["| notes | sync-script | granola | M. |"]))
+        row = plan(self.root, str(self.home), NOW, None, sync="write")["sources"]["rows"][0]
+        self.assertIn("names no script", row["sync"]["error"])
+
+
 # --------------------------------------------------------------------------------- the note
 
 class NoteShapes(unittest.TestCase):

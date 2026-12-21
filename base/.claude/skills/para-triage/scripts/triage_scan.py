@@ -3,11 +3,13 @@
 instructions.
 
     py -3 triage_scan.py --vault <path> [--now <ISO-8601>] [--paraos-home <dir>]
-                          [--threads <file.json>] [--indent N]
+                          [--threads <file.json>] [--sync dry|write] [--indent N]
 
-Read-only, one JSON document on stdout. It never writes to the vault, never asks, never
-decides a disposition - every judgment (what a file becomes, what a thread means, every
-write) stays with the skill, per references/filing.md and references/approval.md.
+One JSON document on stdout. It never writes to the vault but through `--sync`, never asks,
+never decides a disposition - every judgment (what a file becomes, what a thread means, every
+write) stays with the skill, per references/filing.md and references/approval.md. `--sync`
+runs each sync-script row planned `run` through para-shared's gated runner, the one
+/para-ingest uses, before `triage/` is listed, its record on the row as `sync`.
 
 It answers: whether the current folder is a triage-capable vault root; which of the vault's
 declared Triage sources /para-ingest already covered and which still need a local pull, from
@@ -22,8 +24,7 @@ whether a freshly fetched thread is
 already staged as a note, where its seen-ledger watermark stands, and how many working days
 a message of the operator's own has gone unanswered.
 
-What it deliberately does NOT do, so the skill keeps owning it: run a sync script, fetch a
-mailbox, convert a Google-native file, write a ledger, or decide what happens to any item.
+What it deliberately does NOT do, so the skill keeps owning it: fetch a mailbox, convert a Google-native file, write a ledger, or decide what happens to any item.
 """
 
 import argparse
@@ -43,8 +44,8 @@ try:
         MIN_HASH_BYTES, OPEN_ITEM_CAP, TEXT_SUFFIXES, abspath, action_files, cap_count,
         contact_card_level, emit, hashes, inbound_references_by_name, lifecycles, live_lines, norm,
         open_tasks, operator_card, paraos_home_dir, read_lines, registered_vault, registry,
-        rel_posix, reserved_for, roster, same_place, snapshot, triage_items, triage_sources,
-        utf8_stdout, vault_root, writer,
+        rel_posix, reserved_for, roster, same_place, snapshot, sync_run, triage_items,
+        triage_sources, utf8_stdout, vault_root, writer,
     )
     from paraos_mail import (  # noqa: E402
         ingest_ledger, ingest_logs, log_instant, note_name_parts, thread_hash, unanswered,
@@ -699,7 +700,7 @@ def build_snapshot(vault):
 
 # ------------------------------------------------------------------------------------- plan
 
-def plan(vault, paraos_home, now, threads_data):
+def plan(vault, paraos_home, now, threads_data, sync=None):
     vault = Path(vault).resolve()
     entries = registry(paraos_home)
     vault_info = vault_block(vault, entries)
@@ -709,6 +710,9 @@ def plan(vault, paraos_home, now, threads_data):
     me = None if writers is None else writer(vault, operator_card(paraos_home))
     ingest, newest_write = ingest_block(vault, entries, vault_name, paraos_home, now)
     sources = sources_block(vault, vault_name, ingest, newest_write, writers, me)
+    for row in sources["rows"] if sync else ():
+        if row["kind"] == "sync-script" and row["plan"] == "run":
+            row["sync"] = sync_run(vault_name, vault, row["path"], sync == "write")
 
     ingest_ledger_summary, ledger_mailboxes = ingest_ledger_block(paraos_home)
 
@@ -790,6 +794,7 @@ def main(argv=None):
     ap.add_argument("--paraos-home", help="override for $PARAOS_HOME (default: ~/.paraos)")
     ap.add_argument("--threads", help="a JSON file of fetched threads to fold against staged "
                                       "notes, written by the skill after a local connector pull")
+    ap.add_argument("--sync", choices=("dry", "write"), help="run the sync scripts, gated")
     ap.add_argument("--indent", type=int, default=None, help="pretty-print the JSON")
     args = ap.parse_args(argv)
 
@@ -820,7 +825,7 @@ def main(argv=None):
               f"{', '.join(info['missing'])}){hint}", file=sys.stderr)
         return 3
 
-    report = plan(root, args.paraos_home, now, threads_data)
+    report = plan(root, args.paraos_home, now, threads_data, args.sync)
     report["saved_to"], report["save_error"] = save_report(report, root, args.paraos_home, now)
     emit(report, args.indent)
     return 0
