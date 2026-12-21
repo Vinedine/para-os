@@ -1,7 +1,7 @@
 ---
 name: para-ingest
 description: Read every vault's declared triage sources once from outside the vaults, decide only which vault each item belongs to, and stage it as a note in that vault's triage/ folder. Runs from anywhere and never judges what an item means. Use when the operator runs several vaults that declare the same mailboxes and asks to "pull everything in", "check all my vaults for new mail", "run the ingest", "route what came in", or types /para-ingest.
-allowed-tools: Bash(python3 *), Bash(py *), Glob, Grep, Read, Write, Artifact, ArtifactData, mcp__claude-artifacts__*, ToolSearch, mcp__claude_ai_Gmail__search_threads, mcp__claude_ai_Gmail__get_thread, mcp__google-workspace__search_gmail_messages, mcp__google-workspace__get_gmail_messages_content_batch, mcp__google-workspace__get_gmail_thread_content
+allowed-tools: Bash(python3 *), Bash(py *), Glob, Grep, Read, Write, Artifact, ArtifactData, mcp__claude-artifacts__guide, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__publish_version, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__declare_capabilities, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write, ToolSearch, mcp__claude_ai_Gmail__search_threads, mcp__claude_ai_Gmail__get_thread, mcp__google-workspace__search_gmail_messages, mcp__google-workspace__get_gmail_messages_content_batch, mcp__google-workspace__get_gmail_thread_content
 argument-hint: '[preview|write] [--days N] [--test]'
 ---
 <!-- reviewed with: claude-opus-5-5 -->

@@ -13,6 +13,7 @@
 
 - **Find the entity**, `archive/` included, whose brief or README documents the file's parties, contract number or address, even before that entity's active window. A record (contract, invoice, signed letter) lands in its `sources/`. An item worth only the facts it carries (another tool's export), or one for a contact card, gives them to the entities they concern as follow-on edits naming it as their source, then gets its own **Delete (no lasting value)** question.
 - **No entity matches**: a concrete subject the vault would hold (a prospect, a person, a deal) is **Add register row** where `row_registers` holds its lifecycle, else **Create entity** (Recommended, naming the shape and folder), never a hand-built folder. A record no entity owns is **Delete (no lasting value)** where [its outcome survives](approval.md#choosing), else filed in `.claude/rules/filing.md`'s cross-cutting area. A file that looks like another vault's or context's is asked about first.
+- **A record of a conversation keeps no checkbox**: filing makes each one a plain bullet, the one edit made to its words, and work still open goes to a real `actions.md` ([never ticked](../../para-shared/operating-discipline.md#leave-other-peoples-words-alone)).
 - **Name it** to the convention, dropping legacy suffixes (`- FINAL`, `copy`, `(1)`). A staged note's filename is a mail subject plus a hash: its `<Description>` follows the receiving folder's language.
 - **The Why** names the signals used, never "matches the entity"; the **Destination** is `[<new name>](<relative path>)`.
 
