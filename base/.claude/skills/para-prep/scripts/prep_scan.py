@@ -46,7 +46,8 @@ except ImportError as missing:  # para-shared/scripts.md: the skill stops
 CARD_DIR = ("areas", "network")
 ENTITY_BUCKETS = ("projects", "areas", "resources/ideas")
 TEXT_SUFFIXES = {".md", ".txt", ".eml"}
-PICTURES = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".webp"}   # no meeting attended
+PICTURES = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp", ".avif", ".bmp", ".tif",
+            ".tiff", ".svg"}   # no meeting attended
 RECORDS_SHOWN = 5        # newest first
 SHORT_NAME_MIN = 3       # a shorter word is an initial or a particle, never a name
 DATE_PREFIX_RE = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})(?!\d)")
@@ -474,9 +475,11 @@ def register_hits(vault, declared, who, today):
                 closed = (row["section"] or "").strip().lower() == "closed"
                 stage = next((s for s in lc["stages"]
                               if s["name"].lower() == parts["name"].lower()), None)
-                opened = (field_ci(row, "Opened") or "")[:10]  # the board's rule: a first
-                if stage is lc["stages"][0] and not parts["since"] and parse_date(opened):
-                    parts["since"] = opened                   # stage counts from Opened
+                # The board's rule: a first stage with no date counts from Opened.
+                opened = (field_ci(row, "Opened") or "")[:10]
+                if stage and not closed and stage is lc["stages"][0] and not parts["since"] \
+                        and parse_date(opened):
+                    parts["since"] = opened
                 out.append({
                     "register": rel_posix(vault, path), "line": row["line"],
                     "name": row["name"], "closed": closed,

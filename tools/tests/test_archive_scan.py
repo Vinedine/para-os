@@ -600,11 +600,13 @@ class Actions(VaultCase):
         write(self.root, "projects/acme/brief.md", "# Acme\n")
         write(self.root, "projects/acme/actions.md",
               "# Acme - Actions\n\n## Backlog\n"
-              "- Call Jan - moved to Next actions on his card.\n"
-              "- Moved: the pricing question, to the business area.\n"
+              "- Call Jan: moved to Next actions on his card.\n"
+              "- Pricing. Moved to [the business area](../../areas/business/actions.md).\n"
+              "- Send the proposal - moved to January.\n"
+              "- Investigate - dropped packets on the router.\n"
               "- Chase the boxes the courier moved to Monday.\n")
         backlog = self.plan("acme")["actions"]["backlog"]
-        self.assertEqual([b["settled"] for b in backlog], [True, True, False])
+        self.assertEqual([b["settled"] for b in backlog], [True, True, False, False, False])
 
     def test_a_dropped_line_is_settled(self):
         # Step 2's Drop leaves a line saying so, read under the same rule as Done.
@@ -842,16 +844,17 @@ class Inbound(VaultCase):
                                                         "line": 5}]}])
 
     def test_the_entitys_own_record_is_no_living_reference(self):
-        # Its brief, actions and dated records archive with it: only a file live work
-        # uses elsewhere is a candidate.
-        for rel in ("brief.md", "actions.md", "sources/20260901 Jan - Kickoff.md", "playbook.md"):
+        # Its brief, actions and dated records archive with it: an undated source live
+        # work links to (a price list) is still a candidate.
+        rels = ("brief.md", "actions.md", "sources/20260901 Jan - Kickoff.md",
+                "sources/price-list.md", "playbook.md")
+        for rel in rels:
             write(self.root, f"projects/acme/{rel}", "# x\n")
         write(self.root, "areas/network/jan.md", "# Jan\n\n" + "".join(
-            f"- [{rel}](../../projects/acme/{rel.replace(' ', '%20')})\n"
-            for rel in ("brief.md", "actions.md", "sources/20260901 Jan - Kickoff.md",
-                        "playbook.md")))
+            f"- [{rel}](../../projects/acme/{rel.replace(' ', '%20')})\n" for rel in rels))
         candidates = self.plan("acme")["inbound"]["living_reference_candidates"]
-        self.assertEqual([c["file"] for c in candidates], ["projects/acme/playbook.md"])
+        self.assertEqual([c["file"] for c in candidates],
+                         ["projects/acme/playbook.md", "projects/acme/sources/price-list.md"])
 
     def test_hits_inside_the_entity_folder_itself_are_excluded(self):
         write(self.root, "projects/acme/brief.md", "# Acme\n\nAcme is a project.\n")
