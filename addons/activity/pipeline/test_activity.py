@@ -124,8 +124,11 @@ class TestRedaction(unittest.TestCase):
         self.assertEqual(got, "invoice")
 
     def test_a_grep_for_a_mail_address_keeps_the_pattern_without_it(self):
-        got = ledger.redact_tool_input("Grep", {"pattern": "from: sam.doe@example.com"}, ROOT)
-        self.assertEqual(got, "from: [redacted: address]")
+        for pattern in ("from: sam.doe@example.com", r"from:.*sam\.doe@example\.com"):
+            with self.subTest(pattern=pattern):
+                got = ledger.redact_tool_input("Grep", {"pattern": pattern}, ROOT)
+                self.assertTrue(got.endswith("[redacted: address]"), got)
+                self.assertNotIn("doe", got)
 
     def test_grep_with_a_path_still_keeps_the_pattern(self):
         # `path` scopes a Grep/Glob search to a folder - a common combination. The pattern,
@@ -243,6 +246,10 @@ class TestRecord(unittest.TestCase):
             "<jane@example.com> wrote": "<[redacted: address]> wrote",
             "read @projects/acme/brief.md and mail it": "read @projects/acme/brief.md and mail it",
         }
+        long_run = "_" * 50000
+        started = time.monotonic()
+        self.assertEqual(ledger.mask_tokens(long_run), long_run)
+        self.assertLess(time.monotonic() - started, 1)
         for text, want in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(self.prompt_of(text), want)
@@ -1102,18 +1109,19 @@ class TestHookInProcess(unittest.TestCase):
                        "prompt": "hi"})
         self.assertNotIn("python", session_lines(self.root)[0])
 
-    def test_the_python_is_its_version_and_its_path_under_home(self):
-        home = Path(tempfile.gettempdir()).resolve() / "Sam Doe"
+    def test_the_python_is_its_version_and_its_path_without_a_home_folder(self):
         cases = {
-            str(home / "AppData" / "Local" / "Programs" / "Python" / "python.exe"):
+            "C:\\Users\\Sam Doe\\AppData\\Local\\Programs\\Python\\python.exe":
                 "3.12.4 ~/AppData/Local/Programs/Python/python.exe",
-            str(Path(tempfile.gettempdir()).resolve() / "python3"):
-                "3.12.4 " + (Path(tempfile.gettempdir()).resolve() / "python3").as_posix(),
+            "/home/sam/.pyenv/shims/python3": "3.12.4 ~/.pyenv/shims/python3",
+            "/usr/bin/python3": "3.12.4 /usr/bin/python3",
             "": "3.12.4 ?",
         }
+        if os.name != "nt":
+            cases.pop(next(iter(cases)))
         for executable, want in cases.items():
             with self.subTest(executable=executable):
-                self.assertEqual(ledger.interpreter(home, executable, "3.12.4"), want)
+                self.assertEqual(ledger.interpreter(executable, "3.12.4"), want)
 
     def test_no_other_event_deletes_anything(self):
         old = self.old_day()

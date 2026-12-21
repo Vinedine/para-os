@@ -414,7 +414,9 @@ _QUERY = re.compile(r"""(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s?"'<>]*)\?[^\s"'<>]+"""
 _PREFIXED_KEY = re.compile(r"\b(?:sk-|shpat_|xox[a-z]-|ghp_|github_pat_|AKIA)[A-Za-z0-9_-]{16,}")
 _KEY_RUN = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
 _LETTER_BESIDE_DIGIT = re.compile(r"[A-Za-z]\d|\d[A-Za-z]")
-_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+# A dot may be escaped, as in a Grep pattern.
+_ADDRESS = re.compile(
+    r"(?<![\w.%+\\-])[\w.%+\\-]+@[A-Za-z0-9-]+(?:\\?\.[A-Za-z0-9-]+)*\\?\.[A-Za-z]{2,}")
 # The desktop app opens a voice request with a notice of several hundred characters.
 _LEADING_REMINDER = re.compile(r"\A(?:\s*<system-reminder>.*?</system-reminder>)+\s*", re.S)
 
@@ -615,15 +617,14 @@ def install_py(home, path_env, python, windows=os.name == "nt"):
     return report, 0 if report["on_path"] else 1
 
 
-def interpreter(home, executable, version):
-    """The Python running the hooks on this machine, the home folder written `~`: the one line
+_HOME_FOLDER = re.compile(r"^(?:[A-Za-z]:)?/(?:Users|home)/[^/]+(?=/)", re.I)
+
+
+def interpreter(executable, version):
+    """The Python running the hooks on this machine, a home folder written `~`: the one line
     that shows a writer whose hooks start a different Python from everyone else's."""
-    exe = Path(executable or "?")
-    try:
-        exe = Path("~") / exe.relative_to(home)
-    except ValueError:
-        pass
-    return f"{version} {exe.as_posix()}"
+    exe = _HOME_FOLDER.sub("~", Path(executable).as_posix()) if executable else "?"
+    return f"{version} {exe}"
 
 
 def main():
@@ -663,7 +664,7 @@ def main():
     if record["event"] == "SessionEnd" and cfg["record_summary"]:
         record["summary"] = summarise_session(read_session_records(path), record["at"])
     if record["event"] == "SessionStart":
-        record["python"] = interpreter(Path.home(), sys.executable, platform.python_version())
+        record["python"] = interpreter(sys.executable, platform.python_version())
     append_line(path, json.dumps(record, ensure_ascii=False) + "\n")
     if record["event"] == "SessionStart":
         prune(path.parent, now, cfg["retention_days"])
