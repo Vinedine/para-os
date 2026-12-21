@@ -1616,6 +1616,17 @@ class ModulePages(VaultCase):
         self.page("areas/it/connections.md", "## mail\n\n- **Kind:** script")
         self.assertEqual(self.findings(), {})
 
+    def test_a_declared_modules_own_script_is_not_asked_for(self):
+        # The activity hook is a module's, documented by its fixed file, and no connection.
+        self.declare("it, activity")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        for rel, name in (("activity.py", "activity"), ("map/systems-map.py", "it"),
+                          ("mail.py", "outlook")):
+            write(self.root, f"resources/scripts/{rel}",
+                  f'"""Tool.\n\npara-os-integration: {name} 2026.12.01\n"""\n')
+        self.assertEqual(self.findings(), {"scripts_not_on_it_pages": ["mail.py"]})
+
 
 class KitRuleFiles(unittest.TestCase):
 

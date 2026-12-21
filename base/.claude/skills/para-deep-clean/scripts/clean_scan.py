@@ -39,7 +39,8 @@ if SHARED_DIR.is_dir() and str(SHARED_DIR) not in sys.path:
 try:
     from paraos_vault import (  # noqa: E402
         DEEP_CLEAN_LOG, FALSELY_OVERDUE_DAYS, FROZEN_MARKER_RE,
-        HEADING_RE, LINK_ROOTS, MARKED_SUFFIXES, NOT_CARDS, OPEN_ITEM_CAP, STALE_UNDATED_DAYS,
+        HEADING_RE, INTEGRATION_MARKER_RE, LINK_ROOTS, MARKED_SUFFIXES, MARKER_HEADER_LINES,
+        NOT_CARDS, OPEN_ITEM_CAP, STALE_UNDATED_DAYS,
         abspath, action_files, add_months, cap_count, closed_tasks, contact_names,
         dangling_links, date_arg, declarations,
         deep_clean_stamp, duplicates, emit, entity_candidates, entity_doc, extract_links, field_ci,
@@ -844,14 +845,23 @@ def is_script(path):
         and not path.name.startswith("test_")
 
 
-def script_entries(vault):
+def script_entries(vault, modules=()):
     """Each script under resources/scripts/ by the name the IT pages should give it: a
-    script file at the top, or a folder holding one directly."""
+    script file at the top, or a folder holding one directly. A script whose
+    `para-os-integration:` marker names a declared module is left out: that module's fixed
+    file says what it does."""
     folder = vault / "resources" / "scripts"
-    return sorted(p.name for p in folder.iterdir()
-                  if not p.name.startswith((".", "__")) and p.name not in NOT_SCRIPTS
-                  and (is_script(p) or p.is_dir() and any(is_script(f) for f in p.iterdir()))
-                  ) if folder.is_dir() else []
+    out = []
+    for p in sorted(folder.iterdir()) if folder.is_dir() else ():
+        if p.name.startswith((".", "__")) or p.name in NOT_SCRIPTS:
+            continue
+        files = [p] if is_script(p) else [f for f in p.iterdir() if is_script(f)] \
+            if p.is_dir() else []
+        marks = (INTEGRATION_MARKER_RE.search("\n".join(read_lines(f)[:MARKER_HEADER_LINES]))
+                 for f in files)
+        if files and not any(m and m.group(1) in modules for m in marks):
+            out.append(p.name)
+    return out
 
 
 CONNECTOR_TYPE_RE = re.compile(r"^connector\s*:\s*(.*)$", re.IGNORECASE)
@@ -1084,7 +1094,8 @@ def module_pages(vault, decl, clone, ref):
                 found["map_behind_data_flows"] = [SYSTEMS_MAP]
     if it and IT_PAGE in texts:
         named = "\n".join(texts[rel] for rel in (IT_PAGE, CONNECTIONS_PAGE) if rel in texts)
-        unnamed = [name for name in script_entries(vault) if not names_word(named, name)]
+        unnamed = [name for name in script_entries(vault, decl["modules"])
+                   if not names_word(named, name)]
         if unnamed:
             found["scripts_not_on_it_pages"] = unnamed
     return {"pages": sorted(texts), "findings": found}
