@@ -477,8 +477,7 @@ def register_hits(vault, declared, who, today):
                               if s["name"].lower() == parts["name"].lower()), None)
                 # The board's rule: a first stage with no date counts from Opened.
                 opened = (field_ci(row, "Opened") or "")[:10]
-                if stage and not closed and stage is lc["stages"][0] and not parts["since"] \
-                        and parse_date(opened):
+                if stage and stage is lc["stages"][0] and not parts["since"] and parse_date(opened):
                     parts["since"] = opened
                 out.append({
                     "register": rel_posix(vault, path), "line": row["line"],

@@ -254,15 +254,18 @@ def lifecycle_block(vault, doc, dest, folder_name, kind):
 SETTLE_PATTERNS = tuple(re.compile(
     rf"(?:(?<![A-Za-z0-9]){word}|(?:^|[.:;(]\s*)[_*]*{word.lower()})(?![A-Za-z0-9])")
     for word in ("Done", "Decided", "Dropped", "Resolved"))
-# Moved where it says where to: a link, a path, or an actions list; "moved to January" is not.
-MOVED_RE = re.compile(r"(?<![A-Za-z0-9])[Mm]oved (?:in)?to (?:\[|`|[^.]*?\bactions\b)")
-DATED_RECORD_RE = re.compile(r"\d{8} ")
+# "Moved:" as a disposition, or moved to a place it names: a link, a vault path (`../`, a
+# bucket, a `.md` file), or an actions list. "moved to January", "to Mon/Tue" or "to [Q1]" is not.
+MOVED_RE = re.compile(r"(?<![A-Za-z0-9])(?:Moved:|[Mm]oved (?:in)?to (?:\[[^\]]*\]\(|`?(?:\.{1,2}/"
+                      r"|(?:areas|projects|resources|archive)/|[\w.-]+\.md\b)"
+                      r"|`?(?:[\w'’-]+ ){0,4}actions\b))")
+DATED_RECORD_RE = re.compile(r"20\d{2}-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])(?!\d)")
 
 
 def settled(text):
     """Whether a Backlog item is settled: a capitalised Done, Decided, Dropped or Resolved
     with no letter or digit either side (`_Decided_` counts), a lowercase one opening the
-    item or a clause ("decided: x"), or moved to a place it names (MOVED_RE)."""
+    item or a clause ("decided: x"), or `Moved:` or moved to a place it names (MOVED_RE)."""
     return any(pattern.search(text) for pattern in SETTLE_PATTERNS) or bool(MOVED_RE.search(text))
 
 
