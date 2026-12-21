@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -122,6 +123,10 @@ class TestRedaction(unittest.TestCase):
         got = ledger.redact_tool_input("Grep", {"pattern": "invoice"}, ROOT)
         self.assertEqual(got, "invoice")
 
+    def test_a_grep_for_a_mail_address_keeps_the_pattern_without_it(self):
+        got = ledger.redact_tool_input("Grep", {"pattern": "from: sam.doe@example.com"}, ROOT)
+        self.assertEqual(got, "from: [redacted: address]")
+
     def test_grep_with_a_path_still_keeps_the_pattern(self):
         # `path` scopes a Grep/Glob search to a folder - a common combination. The pattern,
         # what was searched for, is the signal worth keeping, not the folder it was scoped to.
@@ -218,15 +223,43 @@ class TestRecord(unittest.TestCase):
         resolved.assert_not_called()
         self.assertEqual(got, "x" * self.cfg["prompt_max_chars"])
 
-    def test_a_path_the_kept_length_cuts_is_redacted_whole(self):
+    def test_the_cut_counts_the_prompt_as_redacted(self):
+        # Four attached files with long paths once used up the whole limit before the words.
         with tempfile.TemporaryDirectory() as tmp:
             root = (Path(tmp) / "vault").resolve()
-            elsewhere = Path(tmp).resolve() / "Client Files" / "Jane Smith" / "cv.pdf"
-            text = f"see {elsewhere} please"
-            cfg = dict(self.cfg, prompt_max_chars=text.index("Smith") + len("Smith"))
+            folder = Path(tmp).resolve() / "Client Files" / ("Jane Smith " * 12).strip()
+            attached = " ".join(f'"{folder / f"scan {i}.pdf"}"' for i in range(4))
+            text = f"{attached} which of these is the signed offer?"
+            cfg = dict(self.cfg, prompt_max_chars=len(text) // 2)
             event = {"hook_event_name": "UserPromptSubmit", "prompt": text}
             got = ledger.build_record(event, root, cfg, "2026-08-29T10:00:00")["prompt"]
-            self.assertEqual(got, "see <outside the vault>")
+            self.assertEqual(got, " ".join(["<outside the vault>"] * 4)
+                             + " which of these is the signed offer?")
+
+    def test_a_mail_address_in_a_prompt_is_masked(self):
+        cases = {
+            "reply to sam.doe@example.com and cc Jane-Smith+sales@mail.example.co.uk":
+                "reply to [redacted: address] and cc [redacted: address]",
+            "<jane@example.com> wrote": "<[redacted: address]> wrote",
+            "read @projects/acme/brief.md and mail it": "read @projects/acme/brief.md and mail it",
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self.prompt_of(text), want)
+
+    def test_a_leading_notice_is_left_out_before_the_cut(self):
+        # The desktop app opens a voice request with a notice longer than the kept length.
+        notice = "<system-reminder>\n" + "This request was dictated. " * 30 + "\n</system-reminder>"
+        for prompt, want in (
+                (f"{notice}\n\nfile the invoice from acme", "file the invoice from acme"),
+                (f"{notice}{notice} file it", "file it"),
+                (f"file it <system-reminder>x</system-reminder>",
+                 "file it <system-reminder>x</system-reminder>")):
+            with self.subTest(prompt=prompt[-30:]):
+                self.assertEqual(self.prompt_of(prompt), want)
+        cfg = {"record_prompts": False, "prompt_max_chars": 500}
+        event = {"hook_event_name": "UserPromptSubmit", "prompt": f"{notice} /para-triage"}
+        self.assertEqual(ledger.build_record(event, ROOT, cfg, "x")["prompt"], "/para-triage")
 
     def test_a_slash_command_and_a_url_are_not_paths(self):
         for text in ("/para-new projects/acme", "read https://example.com/a/b and/or c/d"):
@@ -1060,7 +1093,27 @@ class TestHookInProcess(unittest.TestCase):
         self.assertFalse(old.exists())
         self.assertTrue(recent.exists())
         [own] = (self.root / "resources" / "logs" / "sessions").glob("*-abcdef12.jsonl")
-        self.assertEqual(json.loads(own.read_text(encoding="utf-8"))["event"], "SessionStart")
+        line = json.loads(own.read_text(encoding="utf-8"))
+        self.assertEqual(line["event"], "SessionStart")
+        self.assertTrue(line["python"].startswith(platform.python_version() + " "))
+
+    def test_only_the_session_start_names_the_python(self):
+        self.run_hook({"hook_event_name": "UserPromptSubmit", "session_id": "abcdef123456",
+                       "prompt": "hi"})
+        self.assertNotIn("python", session_lines(self.root)[0])
+
+    def test_the_python_is_its_version_and_its_path_under_home(self):
+        home = Path(tempfile.gettempdir()).resolve() / "Sam Doe"
+        cases = {
+            str(home / "AppData" / "Local" / "Programs" / "Python" / "python.exe"):
+                "3.12.4 ~/AppData/Local/Programs/Python/python.exe",
+            str(Path(tempfile.gettempdir()).resolve() / "python3"):
+                "3.12.4 " + (Path(tempfile.gettempdir()).resolve() / "python3").as_posix(),
+            "": "3.12.4 ?",
+        }
+        for executable, want in cases.items():
+            with self.subTest(executable=executable):
+                self.assertEqual(ledger.interpreter(home, executable, "3.12.4"), want)
 
     def test_no_other_event_deletes_anything(self):
         old = self.old_day()
