@@ -97,6 +97,8 @@ from paraos_vault import (  # noqa: E402
 from paraos_runs import LockHeld, held_for  # noqa: E402
 
 SIGNIN = "sign-in or security code"
+# An empty preview is not an empty mail: triage reads that one at source.
+EMPTY = {"preview": "(preview empty: read it at source)", "body": "(no text)"}
 SUBJECT_CAP = 80
 HOSTILE_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 EDGES_RE = re.compile(r"^[ .]+|[ .]+$")
@@ -252,7 +254,7 @@ def render_note(thread, subject, messages, read, routed_line, content_line):
     for message in messages:
         text = str(message.get("text") or message.get("preview") or "").strip()
         lines += ["", f"**{sender(message)}**, {message['instant'].isoformat()}", "",
-                  text or "(no text)"]
+                  text or EMPTY[thread["text"]]]
     return "\n".join(lines) + "\n"
 
 
