@@ -927,7 +927,7 @@ def writers(text, labels=("May change",), nos=("No", "None")):
     `labels`, says it may change something: anything but a value opening on one of `nos`."""
     field_re = re.compile(r"^\s*[-*]\s*\*\*(?:%s):?\*\*:?\s*(.*)$"
                           % "|".join(map(re.escape, labels)), re.I)
-    read_only = re.compile(r"^(?:%s)\b" % "|".join(map(re.escape, nos)), re.I)
+    read_only = re.compile(r"^(?:%s)(?!\w)" % "|".join(map(re.escape, nos)), re.I)
     out, block = [], None
     for _, line in live_lines(split_lines(text)):
         heading = HEADING_RE.match(line)
