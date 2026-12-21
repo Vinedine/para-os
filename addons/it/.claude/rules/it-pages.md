@@ -26,8 +26,7 @@ What a change writes, each new fact with who said it and when:
 - the device's row, for one that joins, leaves or changes hands;
 - a data flow for each thing that now travels between two systems, its How naming the skill of the vault's own (`/skill`) that makes it travel;
 - a scheduled task under What runs by itself, by its id in the task registry, with when it runs, on whose computer and what it changes;
-- the connection's block, and its line under `## Connections` where it may change something;
-- a script in `resources/scripts/README.md`;
+- the connection's block (a script's too), and its line under `## Connections` where it may change something;
 - each row of the security profile, `areas/it/security.md`, whose evidence it changes, where the vault keeps one;
 - every other page that states the old fact.
 
