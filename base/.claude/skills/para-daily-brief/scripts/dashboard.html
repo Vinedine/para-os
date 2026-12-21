@@ -67,7 +67,7 @@ tr:last-child td{border-bottom:0}
 .row .name{font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .bar{display:flex;height:14px;border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%}
-.seg-over{background:var(--alert)}.seg-up{background:var(--upcoming)}.seg-und{background:var(--undated)}
+.seg-over{background:var(--alert)}.seg-up{background:var(--upcoming)}.seg-wait{background:repeating-linear-gradient(135deg,var(--upcoming) 0 2px,transparent 2px 5px)}.seg-und{background:var(--undated)}
 .n{font-size:.75rem;color:var(--muted);text-align:right;white-space:nowrap}
 summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
 summary .name::before,summary.x::before{content:"▸";display:inline-block;width:.9rem;color:var(--muted);transition:transform .15s}
@@ -287,7 +287,7 @@ function draw(D) {
       var d = el("details"), s = el("summary", "row");
       var name = el("span", "name", r.label);
       var track = el("div"), bar = el("div", "bar"); bar.style.width = (100 * r.open / peak).toFixed(1) + "%";
-      [["overdue", "over"], ["upcoming", "up"], ["undated", "und"]].forEach(function (k) {
+      [["overdue", "over"], ["upcoming", "up"], ["waiting_on", "wait"], ["undated", "und"]].forEach(function (k) {
         if (r[k[0]]) { var i = el("i", "seg-" + k[1]); i.style.width = (100 * r[k[0]] / r.open).toFixed(2) + "%"; bar.append(i); }
       });
       track.append(bar);

@@ -22,7 +22,7 @@ paths:
 
 **A process is work the business does for someone** (a customer, a supplier, an authority, its own people), as the person who does it names it. What keeps the vault itself running (intake, a scheduled run, a recurring check) is on the IT page or a checkbox in its area's actions, never a row, and a skill or a script adds no row by itself. **A row stands once the person who does the work has walked through it.**
 
-The row is the summary and the page is where the process is read. Together they hold what ISO 9001:2015 clause 4.4.1 asks of each process: what starts it and what it ends in (Trigger → outcome), its steps in order (The route), who owns it, what it runs on (Systems), how it is measured (Measures) and what can go wrong (Risks); Pain is where it can improve.
+The row is the summary and the page is where the process is read. Together they hold, for each process, what starts it and what it ends in (Trigger → outcome), its steps in order (The route), who owns it, what it runs on (Systems), how it is measured (Measures) and what can go wrong (Risks); Pain is where it can improve.
 
 Rows kept for fewer readers go in a `register-<name>.md` beside it, which counts as part of the register. Two sections may follow the table, each as the skeleton gives it: the register checked against a standard list of processes, and the business's own documentation it was read from.
 

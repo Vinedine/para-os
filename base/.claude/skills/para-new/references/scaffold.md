@@ -6,7 +6,7 @@ Nothing is written until the proposal is approved: the folder path, the files, a
 
 - **The vault declares one for the path** ([A vault's rule files](../../para-shared/operating-discipline.md#a-vaults-rule-files)): use it, in its order where it fixes one, a section with no answer filled as the vault says (typically `_n/a_`), even where this entity strains the shape.
 - **It describes one without naming sections**: take the header and section names of the closest existing entity of that shape.
-- **None**: the minimal spine, and no template file added to the vault. A project: a title, `## Goal`, `## Why it matters`, and `## Source` where there is one (a source still in `triage/` named in prose, not linked). An area: a title, what it covers and what keeping it going involves. An idea: a title, the concept as the user phrased it, and the promotion trigger as one line, with no status field.
+- **None**: the minimal spine, and no template file added to the vault. A project: a title, `## Goal`, `## Why it matters`, and `## Source` where there is one (a source still in `triage/` named in prose, not linked). An area: a title, what it covers and what keeping it going involves. An idea: a title, the concept as the user phrased it, and the promotion trigger as one line.
 
 **The project's deadline is written down**: in the vault's status or header line where its shape has one, else in `## Goal`. A next step for work owed by that date falls on or before it, and the closing report says which date is which where they differ.
 

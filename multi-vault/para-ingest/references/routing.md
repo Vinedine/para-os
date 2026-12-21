@@ -25,5 +25,4 @@ One short phrase, never what to do: `rule: <vault> Relevant when`, `purpose: <va
 ## Never
 
 - **Never route to a vault outside the thread's candidates**, however well the content fits; `stage.py` refuses it.
-- **Never carry a judgment into the decision.** Whether the thread needs a reply or is urgent is triage's.
 - **Never take an earlier routing of the same sender as evidence** for this thread.

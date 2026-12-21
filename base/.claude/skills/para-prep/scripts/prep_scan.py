@@ -52,10 +52,12 @@ DATE_PREFIX_RE = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})(?!\d)")
 DO_NOT_RAISE = (r"(?:(?:do\s+not|don['\u2019]t)\s+(?:raise|bring\s+up)"
                 r"|avoid\s+(?:raising|bringing\s+up))")
 DO_NOT_RAISE_RE = re.compile(r"\b" + DO_NOT_RAISE + r"\b", re.IGNORECASE)
+MD_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")  # a link to the section is not a line saying it
 LABEL_RE = re.compile(r"^\*\*\s*" + DO_NOT_RAISE + r"\s*:?\s*\*\*\s*:?\s*(.*)$", re.IGNORECASE)
 BULLET_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 SECTION_RE = re.compile(r"^[ \t]*#{2,6}\s", re.MULTILINE)
 NAME_SEP = r"[\s,.'-]+"
+HEADER_BLOCK_RE = re.compile(r"\A(?:[\w-]+:.*\n)+")
 ATTENDEE_LINE_RE = re.compile(r"^[\s>*_-]*(?:attendees|participants|present|from|to|cc)[\s*_]*:.*$",
                               re.IGNORECASE | re.MULTILINE)
 
@@ -335,7 +337,7 @@ def do_not_raise(doc):
         if mode == "label" and (not bullet and stripped or not stripped and listed
                                 or bullet and depth < floor):
             mode = None
-        if body and (mode or DO_NOT_RAISE_RE.search(body)):
+        if body and (mode or DO_NOT_RAISE_RE.search(MD_LINK_RE.sub("", body))):
             out.append(body)
             listed += 1
     return out
@@ -422,18 +424,30 @@ def naming(files, who):
     return found
 
 
+def is_mail(text):
+    """Whether a text opens on a mail's headers: a From and a To, Date or Subject."""
+    head = HEADER_BLOCK_RE.match(text)
+    names = {line.partition(":")[0].lower()
+             for line in (head.group(0).splitlines() if head else [])}
+    return "from" in names and bool(names & {"to", "date", "subject"})
+
+
 def records(vault, found, who, today):
     """The newest of the (file, by) records, dated by their file names, those the person
-    attended first: named by the file name, or on an attendee line or a mail header, where
-    a short name counts."""
-    found = sorted(((by == "file name" or any(who.by(line, f["path"])
-                                              for line in ATTENDEE_LINE_RE.findall(f["text"])),
-                     f["date"] or date.min, f["path"].name, f, by) for f, by in found),
-                   reverse=True, key=lambda r: r[:3])
+    attended first (named by the file name, or on an attendee line or a mail header, where
+    a short name counts), a meeting's ahead of a mail's."""
+    ranked = []
+    for f, by in found:
+        attended = by == "file name" or any(who.by(line, f["path"])
+                                            for line in ATTENDEE_LINE_RE.findall(f["text"]))
+        mail = f["path"].suffix.lower() == ".eml" or is_mail(f["text"])
+        ranked.append((attended and not mail, attended, f["date"] or date.min, f["path"].name,
+                       f, by))
+    ranked.sort(reverse=True, key=lambda r: r[:4])
     return [{"path": rel_posix(vault, f["path"]), "date": f["date"] and f["date"].isoformat(),
              "days_ago": (today - f["date"]).days if f["date"] else None, "by": by,
              "attended": attended}
-            for attended, _, _, f, by in found[:RECORDS_SHOWN]]
+            for _, attended, _, _, f, by in ranked[:RECORDS_SHOWN]]
 
 
 def register_hits(vault, declared, who, today):

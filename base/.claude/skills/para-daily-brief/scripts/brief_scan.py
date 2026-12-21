@@ -178,21 +178,25 @@ def mentions_elsewhere(vault, tasks, match):
     return out
 
 
+def lane_count(t):
+    """Which of the four counts an open item adds to: a recurring one overdue is overdue, and a
+    wait on someone is never upcoming."""
+    if "overdue" in (t["lane"], t["also_lane"]):
+        return "overdue"
+    return t["lane"] if t["lane"] in ("undated", "waiting_on") else "upcoming"
+
+
 def aggregate(tasks):
-    """One row per entity, with three counts that partition its open count."""
+    """One row per entity, with four counts that partition its open count."""
     rows = {}
     for t in tasks:
         row = rows.setdefault((t["bucket"], t["scope"]),
                               {"bucket": t["bucket"], "label": t["scope"], "open": 0,
-                               "overdue": 0, "upcoming": 0, "undated": 0, "files": set()})
+                               "overdue": 0, "upcoming": 0, "waiting_on": 0, "undated": 0,
+                               "files": set()})
         row["open"] += 1
         row["files"].add(t["file"])
-        if t["lane"] == "overdue":
-            row["overdue"] += 1
-        elif t["lane"] == "undated":
-            row["undated"] += 1
-        else:
-            row["upcoming"] += 1
+        row[lane_count(t)] += 1
     out = []
     for row in rows.values():
         row["files"] = len(row["files"])
@@ -978,13 +982,9 @@ def scan(vault, today, entity=None, paraos_home=None, review=None, model=None):
     report["file_dates"] = {p.relative_to(vault).as_posix(): d for p, d in dates.items()}
     report["tasks"] = scoped_tasks
     report["entities"] = aggregate(scoped_tasks)
-    report["totals"] = {
-        "open": len(scoped_tasks),
-        "overdue": sum(1 for t in scoped_tasks if "overdue" in (t["lane"], t["also_lane"])),
-        "upcoming": sum(1 for t in scoped_tasks if t["also_lane"] != "overdue"
-                        and t["lane"] not in ("overdue", "undated", "waiting_on")),
-        "undated": sum(1 for t in scoped_tasks if t["lane"] == "undated"),
-    }
+    counts = Counter(lane_count(t) for t in scoped_tasks)
+    report["totals"] = {"open": len(scoped_tasks),
+                        **{k: counts[k] for k in ("overdue", "upcoming", "waiting_on", "undated")}}
     report["lanes"] = {}
     for t in scoped_tasks:  # a recurring item overdue or due today sits in both lanes
         for lane in filter(None, [t["lane"], t["also_lane"]]):

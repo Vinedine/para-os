@@ -406,6 +406,11 @@ class DoNotRaise(AcmeDeal):
             "### Detail", "- the lawsuit", "## Why now", "- not this", ""])),
             ["pricing", "Their merger, until it is public.", "the lawsuit"])
 
+    def test_a_link_to_the_section_is_no_line_of_it(self):
+        self.assertEqual(self.raised("\n".join([
+            "- Read [Do not raise](#do-not-raise) first.", "- Don't raise the merger.", "",
+            "## Do not raise", "", "- pricing", ""])), ["Don't raise the merger.", "pricing"])
+
     def test_a_brief_without_one_has_none(self):
         self.assertEqual(self.raised("## Scope\n\n- everything\n"), [])
 
@@ -457,9 +462,9 @@ class Records(VaultCase):
         write(self.root, "resources/ideas/beta/sources/20260801 Intro.txt", "Nobody here.\n")
         write(self.root, "archive/projects/old/sources/20260915 Jan Janssen.md", "Archived.\n")
         self.assertEqual(self.found(), [
-            ("areas/business/sources/20260910 Thread.eml", "email"),
             ("projects/acme/sources/20260905 Steering.md", "link"),
             ("projects/acme/sources/20260901 Jan Janssen kickoff.pdf", "file name"),
+            ("areas/business/sources/20260910 Thread.eml", "email"),
             ("archive/meetings/20260912 Review.md", "name")])
 
     def attended(self):
@@ -473,6 +478,14 @@ class Records(VaultCase):
         self.assertEqual(self.attended(), [
             ("projects/acme/sources/20260901 Kickoff.md", True),
             ("archive/meetings/20260915 Budget.md", False)])
+
+    def test_newer_mail_never_pushes_a_meeting_out_of_last_time(self):
+        write(self.root, "projects/acme/sources/20260901 Kickoff.md",
+              "Subject: Kickoff\nAttendees: Jan Janssen, Ann.\n")
+        for day in range(2, RECORDS_SHOWN + 4):
+            write(self.root, f"projects/acme/sources/202609{day:02d} Reply.md",
+                  f"From: jan@acme.example\nSubject: re {day}\n\nThanks.\n")
+        self.assertEqual(self.attended()[0], ("projects/acme/sources/20260901 Kickoff.md", True))
 
     def test_attended_is_an_attendee_line_a_mail_header_or_the_file_name(self):
         write(self.root, "archive/meetings/20260905 Call.md",
