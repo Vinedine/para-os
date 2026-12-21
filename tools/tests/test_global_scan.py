@@ -229,6 +229,23 @@ class KitSignal(unittest.TestCase):
         report = build_report(self.entries, TODAY, str(home or self.home))
         return {v["name"]: v["kit"] for v in report["vaults"]}
 
+    def test_a_vault_is_listed_once_however_many_scans_read_it(self):
+        # A bulk archive folder was walked by every scan in turn, five times per vault.
+        vault = self.tmp / "bulk"
+        build_kit_vault(vault)
+        write(vault, "archive/export/part/0.pdf", "x")
+        bulk, walks, real = vault / "archive" / "export" / "part", [], Path.rglob
+
+        def rglob(path, pattern, *args, **kwargs):
+            if path == bulk or path in bulk.parents:
+                walks.append(path)
+            return real(path, pattern, *args, **kwargs)
+
+        with mock.patch.object(Path, "rglob", rglob):
+            report = build_report([{"name": "bulk", "path": str(vault)}], TODAY, str(self.home))
+        self.assertNotEqual(report["vaults"][0]["kit"]["level"], "unknown")
+        self.assertEqual(walks, [vault])
+
     def test_every_vault_is_audited_inside_one_clone_session(self):
         sessions = []
         real = global_scan.audit_scan.audit_vault

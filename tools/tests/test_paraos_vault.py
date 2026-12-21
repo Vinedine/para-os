@@ -31,7 +31,7 @@ from paraos_vault import (
     contact_card_level, contact_names, dangling_links, declarations, drive_of, duplicates, extract_links,
     field_ci, file_dates, find_clone, first_link, git, git_blame_line_date, git_bytes,
     git_last_commit_date, git_modified, git_untracked, hashes, header_fields, headline,
-    inbound_references, inbound_references_by_name, integration_markers, lifecycles, live_lines, locale, main,
+    inbound_references, inbound_references_by_name, integration_markers, lifecycles, listed_once, live_lines, locale, main,
     match_encoding, misplaced_checkboxes, move_plan, next_occurrence, norm, normalised, rewrite_links,
     notice_date, open_items, open_tasks, operator_card, over_grown_briefs, parse_markers,
     register_rows, registered_vault, registry, registry_holding, rel_posix, resolve_entity,
@@ -40,7 +40,7 @@ from paraos_vault import (
     triage_sources, unticked_tasks, vault_root, waiting_on, weekday_after, weekday_index,
     working_days, writer, year_end_of,
 )
-from paraos_vault import kit_files, never_folders, vault_checkbox_rows  # noqa: E402
+from paraos_vault import kit_files, never_folders, vault_checkbox_rows, vault_paths  # noqa: E402
 from paraos_vault import instructs_sessions  # noqa: E402
 from paraos_clone import changelog_entries, entries_between  # noqa: E402
 
@@ -2136,6 +2136,33 @@ class Markers(VaultCase):
             write(self.root, p.name, p.read_text("utf-8"))
         found = {h["file"] for h in integration_markers(self.root)}
         self.assertEqual(sorted(p.name for p in shipped if p.name not in found), [])
+
+    def test_only_a_script_is_asked_whether_it_is_a_file(self):
+        # Asking the disk about every path first took a bulk folder's build from 112 s to 482 s.
+        write(self.root, "archive/export/scan.pdf", "x")
+        write(self.root, "resources/scripts/sync.py", "# para-os-integration: sync 2026.09.01\n")
+        asked, real = [], Path.is_file
+
+        def is_file(path):
+            asked.append(path.name)
+            return real(path)
+
+        with mock.patch.object(Path, "is_file", is_file):
+            self.assertEqual([h["name"] for h in integration_markers(self.root)], ["sync"])
+        self.assertNotIn("scan.pdf", asked)
+
+    def test_one_listing_serves_every_walk_and_a_folder_within_it(self):
+        write(self.root, "archive/old/actions.md", "- [ ] a\n")
+        write(self.root, "projects/site/actions.md", "- [ ] b\n")
+        write(self.root, "projects/site/notes.md", "- [ ] c\n")
+        fresh = (vault_paths(self.root, "*.md"), vault_paths(self.root, "*.md", (), "projects"),
+                 vault_paths(self.root, "actions.md"), misplaced_checkboxes(self.root))
+        with listed_once():
+            vault_paths(self.root)
+            with mock.patch.object(Path, "rglob", side_effect=AssertionError("listed twice")):
+                self.assertEqual((vault_paths(self.root, "*.md"), vault_paths(self.root, "*.md", (), "projects"),
+                                  vault_paths(self.root, "actions.md"), misplaced_checkboxes(self.root)), fresh)
+        self.assertEqual(vault_paths(self.root, "*.md", (), "missing"), [])
 
     def test_an_installed_skill_copy_is_not_an_integration(self):
         write(self.root, ".claude/skills/para-new/scripts/granola.py",
