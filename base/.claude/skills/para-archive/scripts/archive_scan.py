@@ -254,11 +254,12 @@ def lifecycle_block(vault, doc, dest, folder_name, kind):
 SETTLE_PATTERNS = tuple(re.compile(
     rf"(?:(?<![A-Za-z0-9]){word}|(?:^|[.:;(]\s*)[_*]*{word.lower()})(?![A-Za-z0-9])")
     for word in ("Done", "Decided", "Dropped", "Resolved"))
-# "Moved:" as a disposition, or moved to a place it names: a link, a path, or an actions
-# list. "moved to January", "to `Monday`" or "to [Q1] (waiting)" is not.
-MOVED_RE = re.compile(r"(?<![A-Za-z0-9])[Mm]oved(?::| (?:in)?to (?:\[[^\]]*\]\(|`?[\w.-]+/"
-                      r"|`?(?:[\w'’]+ ){0,4}actions\b))")
-DATED_RECORD_RE = re.compile(r"\d{4}-?\d{2}-?\d{2}(?!\d)")
+# "Moved:" as a disposition, or moved to a place it names: a link, a vault path (`../`, a
+# bucket, a `.md` file), or an actions list. "moved to January", "to Mon/Tue" or "to [Q1]" is not.
+MOVED_RE = re.compile(r"(?<![A-Za-z0-9])(?:Moved:|[Mm]oved (?:in)?to (?:\[[^\]]*\]\(|`?(?:\.{1,2}/"
+                      r"|(?:areas|projects|resources|archive)/|[\w.-]+\.md\b)"
+                      r"|`?(?:[\w'’-]+ ){0,4}actions\b))")
+DATED_RECORD_RE = re.compile(r"20\d{2}-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])(?!\d)")
 
 
 def settled(text):
