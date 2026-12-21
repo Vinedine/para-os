@@ -366,10 +366,11 @@ class IgnoreRules(MirrorCase):
                     (self.vault / ".gitignore").unlink()
                     self.mirror = self.root / "other-mirror"
                     make_mirror(self.mirror)
+                    write(self.mirror / ".git" / "info" / "exclude", "__pycache__/")  # no newline
                 self.assertIn("**/.env", self.run_mirror())
                 self.assertEqual(tracked(self.mirror), {"notes.md"})
                 rules = (self.mirror / ".git" / "info" / "exclude").read_text().splitlines()
-                self.assertLessEqual(set(mirror.SECRET_RULES), set(rules))
+                self.assertLessEqual({"__pycache__/", *mirror.SECRET_RULES}, set(rules))
                 self.assertNotIn("**/.env", self.run_mirror())
 
     def test_a_secret_rule_matching_a_file_the_history_holds_stops_the_run(self):

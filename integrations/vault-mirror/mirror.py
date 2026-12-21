@@ -307,13 +307,14 @@ def main(argv=None):
             sys.exit("\nThe mirror is a copy, not a place to edit, and this run would overwrite "
                      "them. Commit or discard them there, or re-run with --force.")
 
-    if missing and not held:
-        print(f"{'Would add' if args.dry_run else 'Added'} the template's secret rules {exclude} "
-              f"lacked: {', '.join(missing)}.")
-        if not args.dry_run:
-            lead = "" if exclude.read_bytes().endswith(b"\n") else "\n"
-            with open(exclude, "a", encoding="utf-8", newline="") as f:
-                f.write(lead + "".join(rule + "\n" for rule in missing))
+    if missing and not held and args.dry_run:
+        print(f"Would add the template's secret rules {exclude} lacks: {', '.join(missing)}. "
+              f"The list below does not apply them yet.")
+    elif missing and not held:
+        lead = "" if exclude.read_bytes().endswith(b"\n") else "\n"
+        with open(exclude, "a", encoding="utf-8", newline="") as f:
+            f.write(lead + "".join(rule + "\n" for rule in missing))
+        print(f"Added the template's secret rules {exclude} lacked: {', '.join(missing)}.")
     if not args.dry_run:
         copying.touch()
     added, modified, deleted = sync(long_path(vault), long_path(mirror), args.dry_run,
