@@ -18,7 +18,7 @@ Aligns one vault to a para-os revision: it changes the kit's files in the vault,
 | `--ref <git-ref>` | Read the kit at this branch, tag or commit. A bare positional ref (`/para-upgrade feat/x`), or one after a qualifier word (`local feat/x`), is the same. |
 | `--clone <path>` | Read this para-os clone instead of the default one, per [para-shared/scripts.md](../para-shared/scripts.md) |
 | `--add <name>` | Also adopt `addons/<name>/`, or one named in words: before Step 5, run its README's Setup from the clone, each step on its own yes. Once it is declared, a re-scan lists its files as `missing` rows. |
-| `audit` | Read-only: report the plan and change nothing |
+| `audit` | Report the plan, change nothing in the vault |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 | any other `--` argument | Stops the run, `audit` or not: name it and show this table. Never read as a ref, bare or not. |
 

@@ -7,7 +7,7 @@ One prep per meeting, in time order, separated by `---`; a person in two meeting
 
 **When and where:** <time, place or call link, from the event> · <calendar, or meetings.md>
 **Who:**
-- <Name> - <Kind>, <role or one line from the card> - [card](<path>)
+- <Name> - <Kind, role or one line from the card> - [card](<path>)
 - <Name> - 🚩 no card in this vault: `/para-new` adds one
 
 **Objective:** <Entity>: <the objective for this meeting>
@@ -44,7 +44,7 @@ By `status`: `no_card` is flagged with `/para-new` offered, nothing more; `ambig
 
 ## The objective
 
-One line per staged entity (scan `stage` not null): the objective for this meeting, from its stage's exit criterion as the lifecycle table writes it. No staged entity, a terminal stage or no exit criterion column gets the question, never a proposed answer: `**Objective:** not in the vault - what should be true after this meeting that is not true now?`
+One line per staged entity (scan `stage` not null): its stage's exit criterion in the lifecycle table, as this meeting's objective. No staged entity, a terminal stage, or a criterion missing or already met gets the question, never a proposed answer: `**Objective:** not in the vault - what should be true after this meeting that is not true now?`
 
 ## Where things stand
 

@@ -33,7 +33,7 @@ Jobs: list the items in the window, read each one's transcript or summary, and d
 
 ## Calendar
 
-Jobs: list the events from today through `T+30` in every scope, filtered by the row's `Relevant when`.
+Jobs: list the events from today through `T+30`, filtered by the row's `Relevant when`.
 
 ## Sign-in and security codes
 

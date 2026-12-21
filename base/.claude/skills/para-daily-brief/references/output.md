@@ -44,7 +44,7 @@ The terminal layout, filtered to the argument's sections.
 **Next action:** <exactly one concrete step - see below>
 ````
 
-**The Later line's `this week` counts every 🔴, 🟠 and 🟡 item not in Now**, so an overdue or due-today item the cap leaves out lands there. When Now is empty, the line renders alone, with no `🎯 Now` heading.
+**Later counts nothing already in Now**; its `this week` takes every 🔴, 🟠 and 🟡 item the cap leaves out. When Now is empty, the line renders alone, with no `🎯 Now` heading.
 
 **The lifecycle line follows Totals**, one per lifecycle in the scan's `lifecycles`, zeros included; the board stays `/para-pipeline`'s.
 
@@ -52,7 +52,7 @@ The terminal layout, filtered to the argument's sections.
 
 📊 Vault state shows the top 10 entities by open count, the rest on the `(+N more)` line, in a fenced block, projects first, then areas after a blank line: bars 10 wide, the row's `bar` in `█`, padded with `░`. In `all`, append one full section per bucket, each a complete list in the Now line format, after Health flags.
 
-**Line rules:** one line per task; link text `<scope>:<line>`, or `<person>:<line>` from the scan's `person` field for a contact item. **A long task text is cut, never wrapped:** link syntax and emphasis reduced to their text, then to its bold lead where it has one, else to its first clause (up to the first `;`, ` - ` or [sentence end](signals.md#step-4d-ideas-lane) outside parentheses), and to 100 characters at a word boundary with `…` if still longer. **A heading's `(N)` counts the items rendered under it.**
+**Line rules:** one line per task; link text `<scope>:<line>`, or `<person>:<line>` from the scan's `person` field for a contact item. **A long task text is cut, never wrapped:** links and emphasis reduced to their text, then its bold lead, else its first clause, at most 100 characters. **A heading's `(N)` counts the items rendered under it.**
 
 **Percent-encode every link target** (spaces, commas, `#`, `&`, brackets), never the link text.
 
