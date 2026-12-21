@@ -273,6 +273,7 @@ class DryRun(MirrorCase):
         self.assertIn("~ a.md", out)
         self.assertIn("- gone.md", out)
         self.assertIn("dry run, nothing written: 1 added, 1 modified, 1 deleted", out)
+        self.assertIn("Would add", out)
 
     def test_a_dry_run_on_a_dirty_mirror_reports_and_carries_on(self):
         self.commit_in_mirror({"a.md": "committed"})
@@ -354,14 +355,34 @@ class IgnoreRules(MirrorCase):
         for out in outputs[1:]:
             self.assertIn("copied: 0 added, 0 modified, 0 deleted", out)
 
-    def test_a_secret_rule_the_exclude_file_leaves_undecided_stops_the_run(self):
-        write(self.vault / ".gitignore", ".env\n")
-        write(self.vault / ".env", "TOKEN=x")
-        self.assertIn("**/.env", self.refused())
-        self.assertFalse((self.mirror / ".env").exists())
-        shutil.copyfile(HERE / "info-exclude.template", self.mirror / ".git" / "info" / "exclude")
+    def test_the_secret_rules_the_exclude_file_lacks_are_added_and_keep_their_files_out(self):
+        for rel in (".env", "tool/config.json", "notes.md"):
+            write(self.vault / rel)
+        for gitignore in (True, False):  # an upgraded mirror's vault, and one that never had one
+            with self.subTest(gitignore=gitignore):
+                if gitignore:
+                    write(self.vault / ".gitignore", ".env\n")
+                else:
+                    (self.vault / ".gitignore").unlink()
+                    self.mirror = self.root / "other-mirror"
+                    make_mirror(self.mirror)
+                    write(self.mirror / ".git" / "info" / "exclude", "__pycache__/")  # no newline
+                self.assertIn("**/.env", self.run_mirror())
+                self.assertEqual(tracked(self.mirror), {"notes.md"})
+                rules = (self.mirror / ".git" / "info" / "exclude").read_text().splitlines()
+                self.assertLessEqual({"__pycache__/", *mirror.SECRET_RULES}, set(rules))
+                self.assertNotIn("**/.env", self.run_mirror())
+
+    def test_a_secret_rule_matching_a_file_the_history_holds_stops_the_run(self):
+        self.commit_in_mirror({"tool/config.json": "x"})
+        write(self.vault / "tool" / "config.json")
+        write(self.vault / "notes.md")
+        before = tree(self.mirror)
+        self.assertIn("tool/config.json", self.refused())
+        self.assertEqual(tree(self.mirror), before)
+        self.exclude("__pycache__/", "!**/config.json")
         self.run_mirror()
-        self.assertFalse((self.mirror / ".env").exists())
+        self.assertEqual(tracked(self.mirror), {"notes.md", "tool/config.json"})
 
     def test_a_nested_repository_in_the_mirrors_index_does_not_stop_the_run(self):
         self.commit_in_mirror({"notes.md": "n"})
