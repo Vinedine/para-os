@@ -966,7 +966,8 @@ class FigurePairs(VaultCase):
         # Finding 2 of the 20260916-0030 test run.
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nMargin: EUR6,2k\n")
-        write(self.root, "README.md", "# Vault\n\nacme margin is EUR19k this year.\n")
+        write(self.root, "README.md",
+              "# Vault\n\n[acme](projects/acme/brief.md) margin is EUR19k this year.\n")
         pairs = self.run_scan("1")["phase1"]["figure_pairs"]
         self.assertEqual(len(pairs), 1)
         self.assertEqual(pairs[0]["entity"], "acme")
@@ -974,7 +975,7 @@ class FigurePairs(VaultCase):
     def test_matching_figures_produce_no_finding(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nMargin: EUR19k\n")
-        write(self.root, "README.md", "# Vault\n\nacme margin is EUR19k this year.\n")
+        write(self.root, "README.md", "# Vault\n\n[acme](projects/acme/) margin is EUR19k.\n")
         self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
 
     def test_trailing_space_and_punctuation_are_not_part_of_a_figure(self):
@@ -982,7 +983,7 @@ class FigurePairs(VaultCase):
         # same figure read as two and every matching pair was reported.
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nBudget is €1,200 total.\n")
-        write(self.root, "README.md", "# Vault\n\nacme cost €1,200.\n")
+        write(self.root, "README.md", "# Vault\n\n[acme](projects/acme/brief.md) cost €1,200.\n")
         self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
 
     def test_an_entity_name_inside_a_hyphenated_name_is_not_a_mention(self):
@@ -992,6 +993,16 @@ class FigurePairs(VaultCase):
         write(self.root, "projects/acme-website-v2/brief.md", "# Site\n\nEUR19k\n")
         write(self.root, "README.md", "# Vault\n\nacme-website-v2 costs EUR19k.\n")
         self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
+        write(self.root, "README.md", "# Vault\n\nacme-website-v2 costs EUR25k.\n")
+        pairs = self.run_scan("1")["phase1"]["figure_pairs"]
+        self.assertEqual([p["entity"] for p in pairs], ["acme-website-v2"])
+
+    def test_a_one_word_name_as_an_ordinary_word_is_not_a_mention(self):
+        # The area `business` was tied to two README figures by the word alone.
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "areas/business/brief.md", "# Business\n\nRevenue: EUR5k\n")
+        write(self.root, "README.md", "# Vault\n\nEvery business we served paid EUR19k.\n")
+        self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
 
     def test_a_figure_shaped_run_inside_a_link_target_is_not_a_figure(self):
         # A percent-encoded link target holding digits directly followed by "%" reads as a
@@ -999,7 +1010,8 @@ class FigurePairs(VaultCase):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nMargin: EUR5k.\n")
         write(self.root, "README.md",
-              "# Vault\n\nacme via [scan](sources/20260709%20Invoice.md) paid EUR10,000\n")
+              "# Vault\n\n[acme](projects/acme/) via [scan](sources/20260709%20Invoice.md) "
+              "paid EUR10,000\n")
         pairs = self.run_scan("1")["phase1"]["figure_pairs"]
         self.assertEqual(len(pairs), 1)
         self.assertEqual(pairs[0]["rollup_figures"], ["EUR10,000"])
@@ -1009,7 +1021,8 @@ class FigurePairs(VaultCase):
         # same number, two files, two values".
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nNo figures here.\n")
-        write(self.root, "README.md", "# Vault\n\nacme's accountant cost €10,000 a year.\n")
+        write(self.root, "README.md",
+              "# Vault\n\n[acme](projects/acme/)'s accountant cost €10,000 a year.\n")
         self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
 
     def test_an_entity_name_only_inside_a_link_target_is_not_a_mention(self):
@@ -1023,19 +1036,19 @@ class FigurePairs(VaultCase):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/README.md", "# Acme\n\nMargin: EUR19k\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nMargin: EUR5k\n")
-        write(self.root, "README.md", "# Vault\n\nacme margin is EUR19k this year.\n")
+        write(self.root, "README.md", "# Vault\n\n[acme](projects/acme/) margin is EUR19k.\n")
         self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
 
     def test_an_entity_with_no_brief_or_readme_is_never_one_side_of_a_pair(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/sources/quote.md", "EUR5k\n")
-        write(self.root, "README.md", "# Vault\n\nacme margin is EUR19k this year.\n")
+        write(self.root, "README.md", "# Vault\n\n[acme](projects/acme/) margin is EUR19k.\n")
         self.assertEqual(self.run_scan("1")["phase1"]["figure_pairs"], [])
 
     def test_an_area_entity_is_compared_against_its_own_brief(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "areas/business/brief.md", "# Business\n\nRevenue: EUR5k\n")
-        write(self.root, "README.md", "# Vault\n\nbusiness revenue is EUR19k.\n")
+        write(self.root, "README.md", "# Vault\n\n[Business](areas/business/brief.md) revenue is EUR19k.\n")
         pairs = self.run_scan("1")["phase1"]["figure_pairs"]
         self.assertEqual([(p["entity"], p["rollup_figures"], p["brief_figures"]) for p in pairs],
                          [("business", ["EUR19k"], ["EUR5k"])])
@@ -1043,9 +1056,11 @@ class FigurePairs(VaultCase):
     def test_bucket_readmes_and_dashboards_are_rollups_too(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nMargin: EUR5k\n")
-        write(self.root, "projects/README.md", "# Projects\n\nacme: EUR19k\n")
-        write(self.root, "areas/business/Dashboard.md", "# Dash\n\nacme is at EUR20k\n")
-        write(self.root, "areas/business/notes.md", "# Notes\n\nacme is at EUR30k\n")
+        write(self.root, "projects/README.md", "# Projects\n\n[acme](acme/brief.md): EUR19k\n")
+        write(self.root, "areas/business/Dashboard.md",
+              "# Dash\n\n[acme](../../projects/acme/brief.md) is at EUR20k\n")
+        write(self.root, "areas/business/notes.md",
+              "# Notes\n\n[acme](../../projects/acme/brief.md) is at EUR30k\n")
         pairs = self.run_scan("1")["phase1"]["figure_pairs"]
         self.assertEqual(sorted(p["rollup_file"] for p in pairs),
                          ["areas/business/Dashboard.md", "projects/README.md"])
@@ -1065,7 +1080,7 @@ class FigurePairs(VaultCase):
         write(self.root, "projects/acme/brief.md",
               "# Acme\n\nEUR5k baseline, see "
               "[notes](../../archive/meetings/20260709%20Call.md).\n")
-        write(self.root, "README.md", "# Vault\n\nacme margin is EUR19k this year.\n")
+        write(self.root, "README.md", "# Vault\n\n[acme](projects/acme/) margin is EUR19k.\n")
         pairs = self.run_scan("1")["phase1"]["figure_pairs"]
         self.assertEqual(len(pairs), 1)
         self.assertEqual(pairs[0]["brief_figures"], ["EUR5k"])
@@ -1462,6 +1477,15 @@ class ModulePages(VaultCase):
         self.page("areas/it/connections.md")
         self.assertEqual(self.findings(), {"tasks_not_on_it_page": ["full-run", "weekly"]})
 
+    def test_a_task_for_every_vault_is_not_one_for_a_vault_the_registry_does_not_list(self):
+        self.declare("it")
+        write(self.home, "tasks.json", json.dumps([{"id": "mail-check", "vaults": "*"}]))
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        self.assertEqual(self.findings(), {})
+        write(self.home, "vaults.json", json.dumps([{"name": "v", "path": str(self.root)}]))
+        self.assertEqual(self.findings(), {"tasks_not_on_it_page": ["mail-check"]})
+
     def test_the_map_is_drawn_from_the_data_flows_as_they_stand(self):
         self.declare("it")
         table = ("### Every data flow\n\n| From | To | What travels | How | Source |\n"
@@ -1579,16 +1603,43 @@ class ModulePages(VaultCase):
             "page": "areas/it/security.md", "dated": "2026-12-01",
             "changed": [{"path": "areas/it/security-rules.md", "changed": "2026-12-07"}]}]})
 
-    def test_a_script_the_scripts_readme_does_not_name(self):
+    def test_a_script_neither_it_page_names(self):
+        # The scripts README is the kit's, re-copied whole by an upgrade.
         self.declare("it")
-        self.page("areas/it/brief.md")
+        self.page("areas/it/brief.md", "| Mail | Vault | invoices | `sync.py` | Source |")
         self.page("areas/it/connections.md")
-        write(self.root, "resources/scripts/README.md",
-              "# scripts\n\n- `sync.py`: the sync, for email.\n")
+        write(self.root, "resources/scripts/README.md", "# scripts\n\n- `mail`: the inbox.\n")
         for rel in ("sync.py", "sync.config.json", "test_sync.py", "mail/mail.py",
                     "notes/readme.md", "tests/conftest.py", "checks/test_sync.py"):
             write(self.root, f"resources/scripts/{rel}", "x\n")
-        self.assertEqual(self.findings(), {"scripts_not_in_readme": ["mail"]})
+        self.assertEqual(self.findings(), {"scripts_not_on_it_pages": ["mail"]})
+        self.page("areas/it/connections.md", "## mail\n\n- **Kind:** script")
+        self.assertEqual(self.findings(), {})
+
+    def test_a_declared_modules_own_script_is_not_asked_for(self):
+        # The activity hook is a module's, documented by its fixed file, and no connection.
+        self.declare("it, activity")
+        self.page("areas/it/brief.md")
+        self.page("areas/it/connections.md")
+        for rel, name in (("activity.py", "activity"), ("map/systems-map.py", "it"),
+                          ("mail.py", "outlook")):
+            write(self.root, f"resources/scripts/{rel}",
+                  f'"""Tool.\n\npara-os-integration: {name} 2026.12.01\n"""\n')
+        self.assertEqual(self.findings(), {"scripts_not_on_it_pages": ["mail.py"]})
+
+
+class KitRuleFiles(unittest.TestCase):
+
+    def test_no_rule_file_the_kit_ships_holds_a_link_a_vault_cannot_resolve(self):
+        # A vault cannot fix such a link: the upgrade replaces the kit's rule files whole.
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = Path(tmp).resolve()
+            rules = vault / ".claude" / "rules"
+            rules.mkdir(parents=True)
+            for f in [*ROOT.glob("base/.claude/rules/*.md"),
+                      *ROOT.glob("addons/*/.claude/rules/*.md")]:
+                shutil.copy(f, rules / f.name)
+            self.assertEqual(clean_scan.dangling_links(vault, clean_scan.DANGLING_ROOTS), [])
 
 
 class ConflictCopies(VaultCase):
@@ -2237,6 +2288,15 @@ class CommandLine(VaultCase):
                          (None, "unverified", True))
         self.assertEqual((present["master"], present["verdict"], present["ref_missing"]),
                          ("2026.09.05", "behind", False))
+
+    def test_a_git_that_cannot_start_is_not_a_missing_ref(self):
+        # A Windows code-integrity block stops every git.exe, so no ref can resolve.
+        clone = self.clone(base_marker="2026.09.05")
+        write(self.root, "CLAUDE.md", marker_claude_md("2026.08.01"))
+        with mock.patch.object(clean_scan, "git", return_value=None):
+            marker = clean_scan.marker_precondition(self.root, str(clone), "origin/stable")
+        self.assertEqual((marker["master"], marker["verdict"], marker["ref_missing"]),
+                         (None, "no_git", False))
 
     def test_clone_and_ref_reach_the_template_marker_precondition(self):
         clone = self.clone(base_marker="2026.09.05")
