@@ -57,6 +57,7 @@ class Vault(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         (self.root / "CLAUDE.md").write_text("# Vault\n", encoding="utf-8")
         (self.root / "areas" / "it").mkdir(parents=True)
+        (self.root / "areas" / "it" / "brief.md").write_text("# IT\n", encoding="utf-8")
         self.page = self.root / PAGE
 
     def create(self):
@@ -111,10 +112,13 @@ class Create(Vault):
         self.assertIn("exists", err)
         self.assertEqual(self.page.read_text(encoding="utf-8"), "mine\n")
 
-    def test_create_needs_the_it_area(self):
-        shutil.rmtree(self.root / "areas" / "it")
-        code, _, _ = run("create", "--vault", str(self.root))
-        self.assertEqual(code, 3)
+    def test_scan_and_create_need_the_it_page_and_name_the_module(self):
+        (self.root / "areas" / "it" / "brief.md").unlink()
+        for command in ("scan", "create"):
+            with self.subTest(command):
+                code, out, err = run(command, "--vault", str(self.root))
+                self.assertEqual((code, out), (3, ""))
+                self.assertIn("/para-upgrade --add it", err)
 
     def test_the_page_is_written_with_lf_endings(self):
         self.create()
@@ -281,13 +285,13 @@ class History(Vault):
         self.assertEqual(h["previous"], {"date": "2026-01-05", "evidenced_pct": 0})
         self.assertEqual(h["change_points"], 1)
 
-    def test_a_second_run_on_one_day_replaces_its_row_and_is_compared_with_it(self):
+    def test_a_second_run_on_one_day_replaces_its_row_and_is_compared_with_the_day_before(self):
         self.add_history("| 2026-01-05 | 3% (3 of 106) | 100% | 3 | 0 | 0 | 103 | 0 |\n"
                          f"| {TODAY} | 0% (0 of 106) | 100% | 0 | 0 | 0 | 106 | 0 |")
         h = self.scan()["history"]
         self.assertTrue(h["replaces_last"])
-        self.assertEqual(h["previous"], {"date": TODAY, "evidenced_pct": 0})
-        self.assertEqual(h["change_points"], 1)
+        self.assertEqual(h["previous"], {"date": "2026-01-05", "evidenced_pct": 3})
+        self.assertEqual(h["change_points"], -2)
 
     def test_a_row_with_no_percentage_is_still_a_row(self):
         self.add_history(f"| {TODAY} | - (0 of 0) | - | 0 | 0 | 0 | 0 | 106 |")
@@ -333,7 +337,7 @@ class Page(Vault):
         run("scan", "--vault", str(self.root), "--today", TODAY)
         self.assertEqual(self.page.read_bytes(), before)
         self.assertEqual(sorted(p.name for p in (self.root / "areas" / "it").iterdir()),
-                         ["security.md"])
+                         ["brief.md", "security.md"])
 
 
 class Judge(Vault):

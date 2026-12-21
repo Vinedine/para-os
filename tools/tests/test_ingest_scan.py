@@ -297,6 +297,10 @@ class Windows(Case):
         self.log("2026-10-25T06:00:00+00:00")
         self.assertEqual(self.since(self.prepare())[WORK], "2026-10-22T12:00:00+00:00")
 
+    def test_a_preview_reads_each_connector_mailbox_to_a_limit_and_a_write_to_none(self):
+        self.assertEqual({c["limit"] for c in self.prepare("preview")["connectors"]}, {100})
+        self.assertEqual({c["limit"] for c in self.prepare("write")["connectors"]}, {None})
+
     def test_preview_reads_30_days_and_days_sets_every_mailbox(self):
         self.log("2026-10-23T06:00:00+00:00")
         self.assertEqual(set(self.since(self.prepare("preview")).values()),

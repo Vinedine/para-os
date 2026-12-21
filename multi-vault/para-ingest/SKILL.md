@@ -47,6 +47,7 @@ For each entry under `connectors`, fetch per [para-shared/connectors.md](../para
 
 - **The window starts at the entry's `since`**, and the query frame is the union of the entry's `relevant_when` texts: fetch once, route after.
 - **Read headers and snippets, never bodies.** Routing reads the snippet; `/para-triage` re-reads at source.
+- **A `limit` caps the threads read, newest first**: a mailbox it cut was read, not unread; name it with the date it reached.
 - **Steps 3 and 5 are `route`'s**: no exclusions and no ledger check by hand.
 - **Find the connector by its tool suffix** ([connectors.md](../para-shared/connectors.md)), whatever its server is named: one wired under another name than `allowed-tools` lists is read the same and asks per call. **A mailbox you could not read to its `since` is unread, not empty**: a server absent, a call refused or failing. Pass it to `route` as `--unread <mailbox>` and go on: the next run reaches back over it. Never edit this file to widen your own permissions.
 

@@ -32,7 +32,7 @@ Resolve and verify the vault root per [operating-discipline.md](../para-shared/o
 python3 "<this skill's base directory>/scripts/security_scan.py" scan --vault <root> [--today YYYY-MM-DD] > <scan output path>
 ```
 
-- **No `areas/it/brief.md`**: stop. The profile is judged from the IT page, which `/para-upgrade --add it` sets up.
+- **Exit 3**: stop with its message, which points to `/para-upgrade --add it`.
 - **`exists` false**: under `score`, say no profile has been started and stop. Otherwise say who may read the page before making it, in a vault several people write, then run the same script with `create` in place of `scan` and scan again.
 - **`problems`**: settle each before any count is reported, since a row it names may be left out of the figures; under `score`, report them beside the figures. An outcome reworded or missing takes its text back from `csf_core.json` beside the script.
 

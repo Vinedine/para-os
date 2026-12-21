@@ -37,8 +37,8 @@ not have, an ID twice, a status outside the four, a judged status with no eviden
 that is neither, a row with the wrong number of cells, none of which is counted (an ID twice
 counts once); and an outcome reworded or a target of "no" with no reason, which still is.
 
-`history.row` is the line for the page's History table, `previous` the table's last row and
-`change_points` the change against it. `replaces_last` says that row is of the same day and
+`history.row` is the line for the page's History table, `previous` the table's last row of an
+earlier day and `change_points` the change against it. `replaces_last` says that row is of the same day and
 is replaced, not followed.
 
 `judge` writes the rows a JSON file names and no other line of the page, each line keeping
@@ -59,9 +59,9 @@ date on the dated line. A table is found by the cells of its header, however the
 It prints the scan either way, and writes nothing where a problem is left or one of the two
 tables is not on the page.
 
-Exit 0 with the document, 2 on a bad call or a folder that is no vault, 3 where `create`
-finds no `areas/it/` or `judge` and `count` no page, 4 where `create` finds the page, 5 where
-`judge` or `count` refuses.
+Exit 0 with the document, 2 on a bad call or a folder that is no vault, 3 where `scan` or
+`create` finds no IT page or `judge` and `count` no profile, 4 where `create` finds the page,
+5 where `judge` or `count` refuses.
 """
 import argparse
 import json
@@ -211,7 +211,9 @@ def history(text, total, today):
     block = text[start:text.find("\n## ", start)] if start >= 0 else ""
     rows = [{"date": m.group(1), "evidenced_pct": m.group(2) and int(m.group(2))}
             for m in map(HISTORY_ROW.match, block.split("\n")) if m]
-    previous = rows[-1] if rows else None
+    replaces_last = bool(rows) and rows[-1]["date"] == today
+    earlier = rows[:-1] if replaces_last else rows
+    previous = earlier[-1] if earlier else None
     pct = total["evidenced_pct"]
     comparable = previous and pct is not None and previous["evidenced_pct"] is not None
     row = (f"| {today} | {'-' if pct is None else f'{pct}%'} ({total['evidenced']} of "
@@ -219,8 +221,7 @@ def history(text, total, today):
            f"{'-' if total['if_not_known_met_pct'] is None else str(total['if_not_known_met_pct']) + '%'} | "
            f"{total['met']} | {len(total['partly'])} | {len(total['not_met'])} | "
            f"{len(total['not_known'])} | {len(total['out_of_target'])} |")
-    return {"row": row, "previous": previous,
-            "replaces_last": bool(previous) and previous["date"] == today,
+    return {"row": row, "previous": previous, "replaces_last": replaces_last,
             "change_points": pct - previous["evidenced_pct"] if comparable else None}
 
 
@@ -277,9 +278,6 @@ def scan(vault, today):
 
 
 def create(vault, today):
-    if not (vault / "areas" / "it").is_dir():
-        print("no areas/it/ in this vault: the it module's pages come first", file=sys.stderr)
-        return 3
     page = vault / PAGE
     if page.exists():
         print(f"{PAGE} exists: nothing written", file=sys.stderr)
@@ -414,6 +412,10 @@ def main(argv=None):
     except ValueError:
         print(f"--today {args.today}: not a date as YYYY-MM-DD", file=sys.stderr)
         return 2
+    if args.command in ("scan", "create") and not (vault / "areas" / "it" / "brief.md").is_file():
+        print("no IT page (areas/it/brief.md) to judge the profile from: "
+              "/para-upgrade --add it sets it up", file=sys.stderr)
+        return 3
     if args.command == "create":
         return create(vault, today)
     if args.command in ("judge", "count") and not (vault / PAGE).is_file():
