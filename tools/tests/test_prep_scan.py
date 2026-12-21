@@ -487,6 +487,12 @@ class Records(VaultCase):
                   f"From: jan@acme.example\nSubject: re {day}\n\nThanks.\n")
         self.assertEqual(self.attended()[0], ("projects/acme/sources/20260901 Kickoff.md", True))
 
+    def test_a_picture_named_for_the_person_is_no_meeting_attended(self):
+        write(self.root, "archive/meetings/20260901 Jan Janssen.md", "Notes.\n")
+        write(self.root, "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", "\xff\xd8")
+        self.assertEqual(self.attended(), [("archive/meetings/20260901 Jan Janssen.md", True), (
+            "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", False)])
+
     def test_attended_is_an_attendee_line_a_mail_header_or_the_file_name(self):
         write(self.root, "archive/meetings/20260905 Call.md",
               '---\nattendees: "Jan, ann@acme.example"\n---\n\nJan Janssen will send it.\n')
@@ -625,6 +631,15 @@ class RegisterRows(VaultCase):
                          "A first conversation has been held")
         self.assertEqual(rows[0]["cells"]["Next step"], "Call back, 2026-09-25")
         self.assertIsNone(rows[1]["stage"])
+
+    def test_a_first_stage_row_counts_its_days_from_opened_as_the_board_does(self):
+        write(self.root, "areas/business/leads.md", "\n".join([
+            "# Leads", "", "## Open", "",
+            "| Company | Contact | Stage | Opened |", "|---|---|---|---|",
+            "| Acme | Lotte Maes | Lead | 2026-09-01 |",
+            "| Beta | Lotte Maes | Qualified | 2026-09-01 |", ""]))
+        rows = self.person("Lotte Maes")["rows"]
+        self.assertEqual([r["stage"]["days_in_stage"] for r in rows], [20, None])
 
     def test_a_closed_row_carries_no_stage_even_where_its_cell_names_one(self):
         write(self.root, "areas/business/leads.md", "\n".join([

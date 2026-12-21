@@ -192,10 +192,10 @@ def reason_allowed(vault, stage_name):
     return None
 
 
-def lifecycle_block(vault, doc, dest, folder_name):
+def lifecycle_block(vault, doc, dest, folder_name, kind):
     """None unless the entity's own Stage line names a stage of a lifecycle the vault
     declares. Otherwise: every terminal stage of that lifecycle with its home made concrete
-    for this entity, which terminal stage (if any) the destination matches, whether the
+    for this entity (an `archive/ideas/` home is an idea's only), which terminal stage (if any) the destination matches, whether the
     Stage line already names it, the reason gate for that stage with its verdict, and `won`:
     the Stage line names the promoting stage (the first in table order whose home sits
     under `projects/`, /para-pipeline's rule) or the record carries a dated `Won` line."""
@@ -211,7 +211,8 @@ def lifecycle_block(vault, doc, dest, folder_name):
     terminal_stages = [
         {"name": s["name"], "home": s["home"],
          "concrete_home": concrete_home(s["home"], folder_name)}
-        for s in matched_lc["stages"] if s["terminal"]
+        for s in matched_lc["stages"]
+        if s["terminal"] and (kind == "idea" or not s["home"].startswith("archive/ideas/"))
     ]
 
     dest_path = (dest.get("path") or "").rstrip("/")
@@ -251,14 +252,14 @@ def lifecycle_block(vault, doc, dest, folder_name):
 # ----------------------------------------------------------------------------- the actions
 
 SETTLE_PATTERNS = tuple(re.compile(
-    rf"(?:(?<![A-Za-z0-9]){word}|(?:^|[.:;(]\s*)[_*]*{word.lower()})(?![A-Za-z0-9])")
-    for word in ("Done", "Decided", "Dropped", "Resolved"))
+    rf"(?:(?<![A-Za-z0-9]){word}|(?:^|[.:;(]\s*|\s-\s+)[_*]*{word.lower()})(?![A-Za-z0-9])")
+    for word in ("Done", "Decided", "Dropped", "Moved", "Resolved"))
 
 
 def settled(text):
-    """Whether a Backlog item is settled: a capitalised Done, Decided, Dropped or Resolved
-    with no letter or digit either side (`_Decided_` counts), or a lowercase one opening the
-    item or a clause ("decided: x")."""
+    """Whether a Backlog item is settled: a capitalised Done, Decided, Dropped, Moved or
+    Resolved with no letter or digit either side (`_Decided_` counts), or a lowercase one
+    opening the item or a clause ("decided: x", "x - moved to y")."""
     return any(pattern.search(text) for pattern in SETTLE_PATTERNS)
 
 
@@ -437,7 +438,7 @@ def inbound_block(vault, entity_dir, folder_name, route_files=()):
         else:
             name_only.append(entry)
 
-    living = {}
+    living, own = {}, {f"{entity_rel}/brief.md", f"{entity_rel}/actions.md"}
     for path in link_files(vault, LINK_ROOTS):
         if is_under(path, entity_dir):
             continue
@@ -445,6 +446,8 @@ def inbound_block(vault, entity_dir, folder_name, route_files=()):
             target = resolve_link(path, href)
             if is_under(target, entity_dir) and target.is_file():
                 key = rel_posix(vault, target)
+                if key in own or key.startswith(f"{entity_rel}/sources/"):
+                    continue  # the entity's own record archives with it
                 living.setdefault(key, []).append(
                     {"file": rel_posix(vault, path), "line": line})
     living_candidates = [{"file": k, "linked_from": v} for k, v in sorted(living.items())]
@@ -482,7 +485,7 @@ def plan(vault, entity_name, destination_arg, today, paraos_home, route_files=()
     report["destination"] = dest
 
     doc = pick_doc(entity_dir)
-    report["lifecycle"] = lifecycle_block(vault, doc, dest, folder_name)
+    report["lifecycle"] = lifecycle_block(vault, doc, dest, folder_name, kind)
 
     actions = actions_block(vault, entity_dir, doc)
     report["actions"] = actions

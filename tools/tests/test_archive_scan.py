@@ -497,6 +497,13 @@ class Lifecycle(VaultCase):
                          [{"name": "Lost", "home": "archive/ideas/<company>/",
                            "concrete_home": "archive/ideas/acme"}])
 
+    def test_a_project_is_shown_no_terminal_home_kept_for_ideas(self):
+        # A project archives to archive/projects/; Lost's archive/ideas/ home is an idea's.
+        self.declare_deal_lifecycle()
+        write(self.root, "projects/acme/brief.md",
+              "# Acme\n\n**Stage:** Goal (since 2026-09-01)\n**Opened:** 2026-08-01\n")
+        self.assertEqual(self.plan("acme")["lifecycle"]["terminal_stages"], [])
+
     def test_a_project_at_the_stage_that_promotes_into_projects_was_won(self):
         # close-out.md: the client's words are asked for a won deal only.
         self.declare_deal_lifecycle()
@@ -586,6 +593,16 @@ class Actions(VaultCase):
               "- Retest the export. _Decided at handover, dropped: covered elsewhere._\n"
               "- _resolved: the vendor took it back._\n"
               "- Undone work from the pitch, still open.\n")
+        backlog = self.plan("acme")["actions"]["backlog"]
+        self.assertEqual([b["settled"] for b in backlog], [True, True, False])
+
+    def test_a_line_moved_elsewhere_is_settled(self):
+        write(self.root, "projects/acme/brief.md", "# Acme\n")
+        write(self.root, "projects/acme/actions.md",
+              "# Acme - Actions\n\n## Backlog\n"
+              "- Call Jan - moved to Next actions on his card.\n"
+              "- Moved: the pricing question, to the business area.\n"
+              "- Chase the boxes the courier moved to Monday.\n")
         backlog = self.plan("acme")["actions"]["backlog"]
         self.assertEqual([b["settled"] for b in backlog], [True, True, False])
 
@@ -823,6 +840,18 @@ class Inbound(VaultCase):
         self.assertEqual(candidates, [{"file": "projects/acme/playbook.md",
                                        "linked_from": [{"file": "areas/network/jan.md",
                                                         "line": 5}]}])
+
+    def test_the_entitys_own_record_is_no_living_reference(self):
+        # Its brief, actions and dated records archive with it: only a file live work
+        # uses elsewhere is a candidate.
+        for rel in ("brief.md", "actions.md", "sources/20260901 Jan - Kickoff.md", "playbook.md"):
+            write(self.root, f"projects/acme/{rel}", "# x\n")
+        write(self.root, "areas/network/jan.md", "# Jan\n\n" + "".join(
+            f"- [{rel}](../../projects/acme/{rel.replace(' ', '%20')})\n"
+            for rel in ("brief.md", "actions.md", "sources/20260901 Jan - Kickoff.md",
+                        "playbook.md")))
+        candidates = self.plan("acme")["inbound"]["living_reference_candidates"]
+        self.assertEqual([c["file"] for c in candidates], ["projects/acme/playbook.md"])
 
     def test_hits_inside_the_entity_folder_itself_are_excluded(self):
         write(self.root, "projects/acme/brief.md", "# Acme\n\nAcme is a project.\n")

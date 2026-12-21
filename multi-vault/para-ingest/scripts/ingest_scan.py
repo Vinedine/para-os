@@ -34,7 +34,8 @@ N the whole days that reach its window, and keeps the JSON list it prints. Every
 a new work folder under `<paraos home>/cache/ingest/work/` (folders older than 7 days are
 removed), and stdout names it with the totals, the sync and fetch runs, the skipped rows, the
 errors, each drive whose every active vault is unmounted (`drives`), and the connector
-mailboxes left for the model to fetch, each with its `since`.
+mailboxes left for the model to fetch, each with its `since` and, in a preview, the `limit`
+of newest threads to read.
 
 `route` reads the fetch scripts' threads and the model's connector threads (stage.py's
 thread shape without `routed` and `reason`), then, per thread:
@@ -95,6 +96,7 @@ from paraos_vault import (  # noqa: E402
 )
 
 WINDOW_DAYS = {"write": 2, "preview": 30}
+PREVIEW_LIMIT = 100   # threads per connector mailbox: a busy one holds hundreds in 30 days
 DAY = timedelta(days=1)
 OVERLAP = DAY
 KEEP_WORK_DAYS = 7
@@ -373,7 +375,8 @@ def prepare(mode, paraos_home=None, now=None, days=None):
             "vaults": vaults,
             "connectors": [{"mailbox": mb, "connector": held["connector"],
                             "vaults": held["vaults"], "relevant_when": held["relevant_when"],
-                            "since": held["since"]}
+                            "since": held["since"],
+                            "limit": PREVIEW_LIMIT if mode == "preview" else None}
                            for mb, held in mailboxes.items() if held["kind"] == "connector"],
             "fetch_scripts": fetch_runs, "sync_runs": sync_runs, "skipped": skipped,
             "held": held_rows, "errors": errors,
