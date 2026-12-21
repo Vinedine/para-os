@@ -30,7 +30,7 @@ without running this script.
 The words are English. A page in another language is read, and its picture drawn,
 in that language when `it.config.json` beside this script names it under
 `languages`, each language a set of the keys of `LANG["en"]` below, any key it leaves
-out taken from English; the page's language is the one whose `conn` header its table
+out taken from English (`may_change` and `no` are /para-deep-clean's); the page's language is the one whose `conn` header its table
 of data flows carries.
 
 Dry run by default: prints what it would draw and every warning. --write writes

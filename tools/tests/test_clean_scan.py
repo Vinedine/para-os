@@ -1470,12 +1470,13 @@ class ModulePages(VaultCase):
         self.declare("it", "## Connections\n\n- **Gmail** (connector): concepten.\n")
         self.page("areas/it/brief.md")
         write(self.root, "resources/scripts/it.config.json", json.dumps({"languages": {"nl": {
-            "may_change": "Mag veranderen", "no": ["Nee", "Geen"]}}}))
+            "may_change": "Mag veranderen", "no": ["Nee", "Geen"]}, "xx": {"no": "Nope!"}}}))
         self.page("areas/it/connections.md",
                   "## Gmail\n\n- **Mag veranderen:** Concepten, verstuurt nooit.\n\n"
                   "## crm\n\n- **Mag veranderen:** Contacten.\n\n"
                   "## Agenda\n\n- **Mag veranderen:** Nee.\n\n"
                   "## Drive\n\n- **Mag veranderen:** geen\n\n"
+                  "## Sheets\n\n- **May change:** Nope! Read only.\n\n"
                   "## Files\n\n- **May change:** No.")
         self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm"]})
 
