@@ -54,8 +54,8 @@ COPYING = "mirror-copying"
 # .git/info/exclude.
 GITIGNORE = Path(".gitignore")
 
-# The template's rules for what can hold a secret, which the vault's .gitignore applied in the
-# mirror while it was copied. A run stops while the vault has one and a rule is undecided.
+# The template's rules for what can hold a secret. A run adds each one the exclude file leaves
+# undecided, and stops instead while the history holds a file that rule matches.
 SECRET_RULES = (".mcp.json", ".claude/settings.local.json", "**/config.json", "**/cookies.json",
                 "**/cookies.txt", "**/.env", "resources/scripts/**/*cookie*")
 
@@ -278,11 +278,13 @@ def main(argv=None):
         if not args.dry_run:
             sys.exit(warning)
         print(warning + "\n", file=sys.stderr)
-    missing = undecided_secrets(exclude) if (vault / GITIGNORE).is_file() else []
-    if missing:
-        warning = (f"The vault's .gitignore no longer reaches the mirror, and {exclude} decides "
-                   f"nothing for {', '.join(missing)}: add each from info-exclude.template, or "
-                   f"`!` and the rule to keep that file, so that no secret is committed.")
+    missing = undecided_secrets(exclude)
+    held = [path for rule in missing
+            for path in git(mirror, "ls-files", "-c", "-i", "-z", "-x", rule).split("\0")[:-1]]
+    if held:
+        warning = (f"{exclude} decides nothing for {', '.join(missing)}, and the history holds "
+                   f"{', '.join(held)}: take out of it any that holds a secret, and add each "
+                   f"rule from info-exclude.template, or `!` and the rule to keep such files.")
         if not args.dry_run:
             sys.exit(warning)
         print(warning + "\n", file=sys.stderr)
@@ -305,6 +307,13 @@ def main(argv=None):
             sys.exit("\nThe mirror is a copy, not a place to edit, and this run would overwrite "
                      "them. Commit or discard them there, or re-run with --force.")
 
+    if missing and not held:
+        print(f"{'Would add' if args.dry_run else 'Added'} the template's secret rules {exclude} "
+              f"lacked: {', '.join(missing)}.")
+        if not args.dry_run:
+            lead = "" if exclude.read_bytes().endswith(b"\n") else "\n"
+            with open(exclude, "a", encoding="utf-8", newline="") as f:
+                f.write(lead + "".join(rule + "\n" for rule in missing))
     if not args.dry_run:
         copying.touch()
     added, modified, deleted = sync(long_path(vault), long_path(mirror), args.dry_run,
