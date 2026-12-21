@@ -67,10 +67,8 @@ stage.py needs, or an `--unread` mailbox that is not a connector mailbox in the 
 import argparse
 import json
 import math
-import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
@@ -91,19 +89,16 @@ from paraos_mail import (  # noqa: E402
     note_name_parts, received_instant, thread_hash, watermark,
 )
 from paraos_vault import (  # noqa: E402
-    EMAIL_RE, TEXT_SUFFIXES, down_drives, emit, ingested_here, lifecycles, norm, operator_card,
-    paraos_home_dir, read_text, registry, reserved_for, roster, triage_sources, utf8_stdout, writer,
+    EMAIL_RE, TEXT_SUFFIXES, down_drives, emit, ingested_here, launcher, lifecycles, norm,
+    operator_card, paraos_home_dir, read_text, registry, reserved_for, resolve_script, roster,
+    run_script, sync_run, triage_sources, utf8_stdout, writer,
 )
 
 WINDOW_DAYS = {"write": 2, "preview": 30}
 DAY = timedelta(days=1)
 OVERLAP = DAY
-GATE = 20
-SCRIPT_TIMEOUT = 300
 KEEP_WORK_DAYS = 7
 SNIPPET_CAP = 300
-WOULD_WRITE_RE = re.compile(r"would write:\s*(\d+)")
-WROTE_RE = re.compile(r"(?<!would )wrote:\s*(\d+)")
 SKIPPED_KIND = {"drive": "a drive row is /para-triage's lookup",
                 "recording": "/para-triage pulls recordings in its own vault"}
 MAIL_KINDS, OWN_ROLES = ("connector", "fetch-script"), ("keeper", "member")
@@ -117,62 +112,6 @@ def parse_now(text):
     if instant is None:
         raise ValueError(f"--now {text!r} is not an ISO-8601 instant with its offset")
     return instant
-
-
-def resolve(root, declared):
-    for path in (root / declared, root / "resources" / "scripts" / Path(declared).name):
-        if path.is_file():
-            return path
-    return None
-
-
-def launcher(script):
-    if script.suffix == ".py":
-        return [sys.executable]
-    if script.suffix in (".js", ".mjs"):
-        return ["node"]
-    return None
-
-
-def run_script(cmd, cwd):
-    """(stdout, error): the error a short line, None where the command exited 0."""
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    try:
-        done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=SCRIPT_TIMEOUT, env=env)
-    except (OSError, subprocess.TimeoutExpired) as err:
-        return "", str(err)
-    if done.returncode != 0:
-        last = (done.stderr or done.stdout or "").strip().splitlines()
-        return done.stdout, f"exit {done.returncode}: {last[-1] if last else 'no output'}"
-    return done.stdout, None
-
-
-def sync_run(vault, root, declared, write):
-    record = {"vault": vault, "script": declared, "would_write": None, "written": 0,
-              "error": None}
-    script = resolve(root, declared)
-    run_with = launcher(script) if script else None
-    if script is None:
-        record["error"] = f"{declared} not found in {vault}"
-        return record
-    if run_with is None:
-        record["error"] = f"cannot run a {script.suffix} script"
-        return record
-    out, error = run_script(run_with + [str(script)], root)
-    counts = WOULD_WRITE_RE.findall(out)
-    if error or not counts:
-        record["error"] = error or "its dry run printed no `would write: N` line: not written"
-        return record
-    record["would_write"] = n = int(counts[-1])
-    if n > GATE:
-        record["error"] = f"would write {n}, over the {GATE}-item gate: not written"
-    elif write and n:
-        out, error = run_script(run_with + [str(script), "--write"], root)
-        wrote = WROTE_RE.findall(out)
-        record["written"] = int(wrote[-1]) if wrote else 0 if error else n
-        record["error"] = error
-    return record
 
 
 def fetch_run(mailbox, source, days, work, n):
@@ -373,7 +312,7 @@ def prepare(mode, paraos_home=None, now=None, days=None):
                 if name not in held["vaults"]:
                     held["vaults"].append(name)
                     held["relevant_when"][name] = row["relevant_when"]
-                script = resolve(root, row["path"]) if row["path"] else None
+                script = resolve_script(root, row["path"]) if row["path"] else None
                 if held["kind"] == "fetch-script" and held["source"] is None and script:
                     held["source"] = {"vault": name, "root": root, "script": script}
             else:

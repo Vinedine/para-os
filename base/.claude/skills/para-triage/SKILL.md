@@ -35,8 +35,8 @@ Read the vault's `CLAUDE.md` and its [rule files](../para-shared/operating-disci
 ### Step 2: Gather inputs
 
 ```bash
-# Windows: py -3
-python3 "<this skill's base directory>/scripts/triage_scan.py" --vault <root>
+# Windows: py -3. On `preview` `--sync dry`; a re-scan drops `--sync`.
+python3 "<this skill's base directory>/scripts/triage_scan.py" --vault <root> --sync write
 ```
 
 Run it per [para-shared/scripts.md](../para-shared/scripts.md), then `auto_execute.py status --vault-name <vault.name>`: any `runs`, `proposal`, `offers` or `exclusion_offers` follow [unattended.md](references/unattended.md#the-interactive-side).
