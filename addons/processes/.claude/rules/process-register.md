@@ -11,7 +11,7 @@ paths:
 | Process | Phase | Owner | Trigger → outcome | Volume | Systems | Documents | Pain | How it runs |
 |---|---|---|---|---|---|---|---|---|
 
-- **Process** is its name, linked to its page: **[Month-end close](month-end-close.md)**.
+- **Process** is its name, linked to its page: `**[Month-end close](month-end-close.md)**`.
 - **Phase** is the business's own word for the stage it belongs to.
 - **Owner** links the person's card.
 - **Volume** is how often or how many, with its as-of date and source.

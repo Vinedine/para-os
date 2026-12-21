@@ -33,7 +33,7 @@ try:
         DATE_RE, add_months, amount_of, date_arg, emit, entity_doc, field_ci, first_h1,
         first_link, header_fields, is_live, iso, lifecycles, link_spans, locale,
         open_tasks, parse_date, read_lines, register_rows, stage_of, stage_parts, utf8_stdout,
-        vault_currency, year_end_of,
+        vault_currency, year_end_of, WAITING_ON_RE,
     )
 except ImportError as missing:  # para-shared/scripts.md: the skill stops
     print(f"pipeline_scan: {missing}. The shared vault library belongs at "
@@ -206,7 +206,8 @@ STEP_DATE_RES = [re.compile(p, re.IGNORECASE) for p in (
 
 
 def step_date(text):
-    for rx in STEP_DATE_RES:
+    """A step's due date; in a wait only a `📅` one, since a wait carries none."""
+    for rx in STEP_DATE_RES[:1] if WAITING_ON_RE.match(text) else STEP_DATE_RES:
         m = rx.search(text)
         if m:
             return parse_date(m.group(1))

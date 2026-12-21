@@ -58,7 +58,7 @@ try:
         read_json,
         date_arg,
         utf8_stdout,
-        cadence_days, deep_clean_stamp, find_clone, iso, live_lines, operator_card,
+        cadence_days, deep_clean_stamp, find_clone, iso, listed_once, live_lines, operator_card,
         paraos_home_dir, parse_date, read_lines, register_rows, registry, vault_paths,
         weekday_index, writer)
     from render_dashboard import now_key  # noqa: E402
@@ -246,30 +246,31 @@ def build_report(entries, today, paraos_home=None, model=None, keep_scans=False)
     calendars = {}
     kit = open_kit(paraos_home)
     for entry in entries:
-        status = excluded_status(entry)
-        name = entry.get("name") if isinstance(entry, dict) else None
-        if status is None:
-            try:
-                report = scan(entry["path"], today, paraos_home=paraos_home, model=model)
-            except OSError as err:
-                status = ("UNREACHABLE", f"the scan could not read it: {err}")
-        if status:
-            out["excluded"].append({"name": name, "status": status[0], "reason": status[1]})
-            continue
-        place = writer(entry["path"], me)
-        role = place["role"] if place else None
-        shown = treatment(entry, role)
-        out["vaults"].append(vault_row(entry, report, home, role, shown, kit, me))
-        if shown == "full":
-            out["tasks"] += [dict(t, vault=name) for t in report["tasks"]
-                             if t["lane"] not in NOT_DATED and t["effective_date"]]
-        elif shown == "summary":
-            out["summaries"].append(summary(name, report))
-        if shown != "health":
-            add_calendars(calendars, entry["path"], name)
-            out["meetings"] += meetings(entry["path"], name, today, until)
-            if keep_scans:
-                out.setdefault("scans", {})[name] = report
+        with listed_once():  # one listing per vault, however many scans read it
+            status = excluded_status(entry)
+            name = entry.get("name") if isinstance(entry, dict) else None
+            if status is None:
+                try:
+                    report = scan(entry["path"], today, paraos_home=paraos_home, model=model)
+                except OSError as err:
+                    status = ("UNREACHABLE", f"the scan could not read it: {err}")
+            if status:
+                out["excluded"].append({"name": name, "status": status[0], "reason": status[1]})
+                continue
+            place = writer(entry["path"], me)
+            role = place["role"] if place else None
+            shown = treatment(entry, role)
+            out["vaults"].append(vault_row(entry, report, home, role, shown, kit, me))
+            if shown == "full":
+                out["tasks"] += [dict(t, vault=name) for t in report["tasks"]
+                                 if t["lane"] not in NOT_DATED and t["effective_date"]]
+            elif shown == "summary":
+                out["summaries"].append(summary(name, report))
+            if shown != "health":
+                add_calendars(calendars, entry["path"], name)
+                out["meetings"] += meetings(entry["path"], name, today, until)
+                if keep_scans:
+                    out.setdefault("scans", {})[name] = report
     out["calendars"] = list(calendars.values())
     out["meetings"].sort(key=lambda e: (e["date"], e["start"] or "", e["title"]))
     return out

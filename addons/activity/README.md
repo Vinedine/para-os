@@ -55,7 +55,7 @@ Optional `resources/scripts/activity.config.json`, beside the script:
 | Key | Default | Effect |
 |---|---|---|
 | `record_prompts` | `true` | Record what people typed. Setting it `false` keeps the structural signal - which skills, which files, what failed - and drops the words: a prompt that opens with a slash command still records that command alone, since `/para-triage` is an invocation rather than something someone said |
-| `prompt_max_chars` | `500` | Truncation. A prompt's first lines carry the intent |
+| `prompt_max_chars` | `500` | Characters kept, counted after redaction |
 | `record_touched` | `true` | The `touched` scan below. Set `false` to drop it and get the un-scanned behaviour |
 | `touched_max_files` | `40` | Cap on paths listed in one line. The uncapped count survives as `touched_total` |
 | `touched_slack_ms` | `2000` | How far before the tool's own start the window reaches, covering this hook's start-up. Raise it on a slow machine; every extra second widens the window for a false positive |
@@ -66,7 +66,7 @@ Each person can also keep their own words out of a shared ledger with `{"record_
 
 ## What it records, and what it refuses to
 
-One JSONL line per event: timestamp, event name, session id, prompt id, the prompt, the tool name, what the tool was pointed at, duration, permission mode, and how the session ended. For a skill or a subagent, "what it was pointed at" is the skill or agent **name**, since `Skill` alone says a skill ran but never which.
+One JSONL line per event: timestamp, event name, session id, prompt id, the prompt, the tool name, what the tool was pointed at, duration, permission mode, how the session ended, and at its start the Python running the hook. For a skill or a subagent, "what it was pointed at" is the skill or agent **name**, since `Skill` alone says a skill ran but never which.
 
 ### `touched`: the files a script wrote
 
@@ -97,7 +97,7 @@ No amount of care here makes that field vary, and inventing a livelier value wou
 
 `last_prompt_tools: 0` says the final request produced no tool call. That is a fact and not a verdict: a question answered in prose looks identical here to one abandoned.
 
-A prompt is recorded as typed, except that a path outside the vault becomes `<outside the vault>`, a URL's query string `[redacted: query]` and an access key or other token `[redacted: token]`. A password typed as plain words is still recorded, so switch `record_prompts` off where that is a real risk.
+A prompt is recorded as typed, without a leading `<system-reminder>` notice, except that a path outside the vault becomes `<outside the vault>`, a mail address `[redacted: address]`, a URL's query `[redacted: query]` and a token `[redacted: token]`. A password typed as plain words is still recorded: switch `record_prompts` off where that is a real risk.
 
 Three refusals, each closing a way this could quietly become surveillance:
 

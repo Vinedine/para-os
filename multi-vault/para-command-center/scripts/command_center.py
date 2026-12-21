@@ -488,6 +488,19 @@ def here(entry):
     return path if path.is_dir() else None
 
 
+SITE_LINK_RE = re.compile(r"\[[^\]]*\]\((\S+?)(?:\s+\"[^\"]*\")?\)")
+
+
+def site_address(cell):
+    """A Site cell as the address its link opens: a markdown link's target or the cell's first
+    word holding a dot, without `https://`, markup, a note or a closing slash."""
+    link = SITE_LINK_RE.search(cell)
+    text = link.group(1) if link else re.sub(r"[`*]", "", cell)
+    words = [w.rstrip(",;").strip("<>") for w in text.split()]
+    first = next((w for w in words if "." in w), "")
+    return re.sub(r"(?i)^https://", "", first).rstrip("/")
+
+
 def repo_rows(entries, paraos_home, roots, today, run=run_command, online=True):
     """`(repos, sites)`: every repo a vault owns with its state, and the website each builds."""
     repos, sites = [], []
@@ -500,8 +513,8 @@ def repo_rows(entries, paraos_home, roots, today, run=run_command, online=True):
                 continue
             row = repo_state(r["repo"], checkout(r["repo"], roots), today, run, online)
             repos.append(dict(row, vault=entry["name"], what=r.get("what") or ""))
-            if r.get("site"):
-                sites.append({"site": r["site"], "repo": r["repo"], "vault": entry["name"],
+            if site_address(r.get("site") or ""):
+                sites.append({"site": site_address(r["site"]), "repo": r["repo"], "vault": entry["name"],
                               "serves": r.get("serves") or entry["name"], "what": r.get("what") or ""})
     return repos, sites
 

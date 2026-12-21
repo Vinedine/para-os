@@ -39,7 +39,8 @@ if SHARED_DIR.is_dir() and str(SHARED_DIR) not in sys.path:
 try:
     from paraos_vault import (  # noqa: E402
         DEEP_CLEAN_LOG, FALSELY_OVERDUE_DAYS, FROZEN_MARKER_RE,
-        HEADING_RE, LINK_ROOTS, MARKED_SUFFIXES, NOT_CARDS, OPEN_ITEM_CAP, STALE_UNDATED_DAYS,
+        HEADING_RE, INTEGRATION_MARKER_RE, LINK_ROOTS, MARKED_SUFFIXES, MARKER_HEADER_LINES,
+        NOT_CARDS, OPEN_ITEM_CAP, STALE_UNDATED_DAYS,
         abspath, action_files, add_months, cap_count, closed_tasks, contact_names,
         dangling_links, date_arg, declarations,
         deep_clean_stamp, duplicates, emit, entity_candidates, entity_doc, extract_links, field_ci,
@@ -48,7 +49,8 @@ try:
         link_files, link_spans, live_lines,
         log_entries, misplaced_checkboxes, norm, open_tasks, operator_card, other_checkbox_paths,
         over_grown_briefs, parse_date, read_json, read_lines, read_text, reference_shape, rel_posix,
-        resolve_entity, resolve_link, snapshot, split_lines, strip_code, table_cells,
+        registry, resolve_entity, resolve_link, same_place, snapshot, split_lines, strip_code,
+        table_cells,
         triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
     )
     from paraos_runs import load_tasks  # noqa: E402
@@ -205,16 +207,19 @@ def marker_precondition(vault, clone, ref):
     """The vault's template marker against the master's at a committed ref, read through
     the library's `master_template` as /para-upgrade reads it. `ref_missing` is a clone
     whose ref does not resolve: one made before releases moved to `stable`, where the ref
-    is the default."""
+    is the default. `no_git` is a git that cannot start, which reads no ref at all."""
     mine = vault_marker(vault)
     master_marker = None
     clone, _ = find_clone(clone)
+    git_starts = clone is not None and git(clone, ["--version"]) is not None
 
-    if clone:
+    if git_starts:
         master_marker = master_template(clone, ref)["marker"]
 
     if clone is None:
         verdict = "no_clone"
+    elif not git_starts:
+        verdict = "no_git"
     elif master_marker is None or mine is None:
         verdict = "unverified"
     elif mine == master_marker:
@@ -225,7 +230,7 @@ def marker_precondition(vault, clone, ref):
         verdict = "ahead"
 
     return {"vault": mine, "master": master_marker, "verdict": verdict,
-            "ref_missing": bool(clone) and clone_ref(clone, ref) is None}
+            "ref_missing": git_starts and clone_ref(clone, ref) is None}
 
 
 def preconditions(vault, clone, ref):
@@ -541,12 +546,13 @@ def figure_pairs(vault):
     figure the entity's own brief does not carry anywhere, where that brief states a figure
     of its own. Which value is right is the skill's question and a source document's answer.
 
-    Matched on the line with every link target stripped and percent-decoded, on both
-    sides - the rollup line and the entity's own brief - and the entity name matched as a
-    whole word, hyphens included - a figure or a name that exists only inside an href, or
-    a name that is part of a longer one (`acme` in `acme-website-v2`), is never a match."""
+    A line names an entity by a link to its folder or brief, or by a name of more than one
+    word matched whole, hyphens included: a one-word name (`business`) is an ordinary word
+    as often as a name. Figures are matched on the line with every link target stripped and
+    percent-decoded, on both sides, so a figure inside an href is never one."""
     names = entity_names(vault)
-    name_patterns = {n: whole_word(n) for n in names}
+    name_patterns = {n: whole_word(n) for n in names if re.search(r"[-\s]", n)}
+    folders = {n: [abspath(vault / b / n) for b in ENTITY_BASES] for n in names}
     brief_cache = {}
 
     def brief_figures(name):
@@ -569,8 +575,11 @@ def figure_pairs(vault):
         text = strip_code(read_text(path))
         for lineno, raw_line in enumerate(split_lines(text), start=1):
             clean = link_targets_stripped(raw_line)
+            linked = [resolve_link(path, href) for _, href, _ in extract_links(raw_line)]
             for name in names:
-                if not name_patterns[name].search(clean):
+                if not (name in name_patterns and name_patterns[name].search(clean)
+                        or any(t == f or t.parent == f and t.name in STRUCTURE_FILES
+                               for t in linked for f in folders[name])):
                     continue
                 line_figs = figures_in_line(clean)
                 if not line_figs:
@@ -836,19 +845,27 @@ def is_script(path):
         and not path.name.startswith("test_")
 
 
-def script_entries(vault):
-    """Each script under resources/scripts/ by the name its README should give it: a script
-    file at the top, or a folder holding one directly."""
+def script_entries(vault, modules=()):
+    """Each script under resources/scripts/ by the name the IT pages should give it: a
+    script file at the top, or a folder holding one directly. A script whose
+    `para-os-integration:` marker names a declared module is left out: that module's fixed
+    file says what it does."""
     folder = vault / "resources" / "scripts"
-    return sorted(p.name for p in folder.iterdir()
-                  if not p.name.startswith((".", "__")) and p.name not in NOT_SCRIPTS
-                  and (is_script(p) or p.is_dir() and any(is_script(f) for f in p.iterdir()))
-                  ) if folder.is_dir() else []
+    out = []
+    for p in sorted(folder.iterdir()) if folder.is_dir() else ():
+        if p.name.startswith((".", "__")) or p.name in NOT_SCRIPTS:
+            continue
+        files = [p] if is_script(p) else [f for f in p.iterdir() if is_script(f)] \
+            if p.is_dir() else []
+        marks = (INTEGRATION_MARKER_RE.search("\n".join(read_lines(f)[:MARKER_HEADER_LINES]))
+                 for f in files)
+        if files and not any(m and m.group(1) in modules for m in marks):
+            out.append(p.name)
+    return out
 
 
 CONNECTOR_TYPE_RE = re.compile(r"^connector\s*:\s*(.*)$", re.IGNORECASE)
-MAY_CHANGE_RE = re.compile(r"^\s*[-*]\s*\*\*May change:?\*\*:?\s*(.*)$", re.IGNORECASE)
-READ_ONLY_RE = re.compile(r"^(no|none)\b", re.IGNORECASE)
+IT_CONFIG = "resources/scripts/it.config.json"
 
 
 def connection_name(text):
@@ -890,9 +907,27 @@ def source_connectors(vault):
     return out
 
 
-def writers(text):
-    """The name of each block on the connections page whose `May change` field says it may
-    change something: anything but a value opening on `No`."""
+def field_words(vault):
+    """`(labels, nos)`: the connections page's `May change` label and the words opening a
+    read-only answer, in English and each language it.config.json adds (`may_change`, `no`)."""
+    labels, nos = ["May change"], ["No", "None"]
+    config = read_json(vault / IT_CONFIG)
+    languages = config.get("languages") if isinstance(config, dict) else None
+    for words in languages.values() if isinstance(languages, dict) else ():
+        words = words if isinstance(words, dict) else {}
+        no = words.get("no")
+        labels += [w for w in [words.get("may_change")] if isinstance(w, str) and w.strip()]
+        nos += [w for w in (no if isinstance(no, list) else [no])
+                if isinstance(w, str) and w.strip()]
+    return labels, nos
+
+
+def writers(text, labels=("May change",), nos=("No", "None")):
+    """The name of each block on the connections page whose `May change` field, under any of
+    `labels`, says it may change something: anything but a value opening on one of `nos`."""
+    field_re = re.compile(r"^\s*[-*]\s*\*\*(?:%s):?\*\*:?\s*(.*)$"
+                          % "|".join(map(re.escape, labels)), re.I)
+    read_only = re.compile(r"^(?:%s)(?!\w)" % "|".join(map(re.escape, nos)), re.I)
     out, block = [], None
     for _, line in live_lines(split_lines(text)):
         heading = HEADING_RE.match(line)
@@ -900,19 +935,22 @@ def writers(text):
             block = heading.group(2) if len(heading.group(1)) == 2 else \
                 None if len(heading.group(1)) == 1 else block
             continue
-        field = MAY_CHANGE_RE.match(line)
+        field = field_re.match(line)
         value = field.group(1).strip() if field else ""
-        if block and value and not READ_ONLY_RE.match(value):
+        if block and value and not read_only.match(value):
             out.append(connection_name(block))
     return out
 
 
 def vault_tasks(vault):
     """The scheduled tasks the task registry (para-shared/scripts/paraos_runs.py) lists for
-    this vault: `vaults` naming it, or `"*"`."""
+    this vault: `vaults` naming it, or `"*"` where the vault registry lists the vault."""
     entries, name = load_tasks()[0], vault_name(vault)
+    here = same_place(vault)
+    listed = any(isinstance(e, dict) and e.get("path") and same_place(e["path"]) == here
+                 for e in registry())
     return [e for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)
-            and e["id"] and (e.get("vaults") == "*"
+            and e["id"] and (e.get("vaults") == "*" and listed
                              or isinstance(e.get("vaults"), list) and name in e["vaults"])]
 
 
@@ -1047,7 +1085,7 @@ def module_pages(vault, decl, clone, ref):
         for key, names, where in (
                 ("servers_not_on_connections_page", list(servers), page),
                 ("connectors_not_on_connections_page", source_connectors(vault), page),
-                ("writers_not_in_connections", writers(page), listed)):
+                ("writers_not_in_connections", writers(page, *field_words(vault)), listed)):
             unnamed = [name for name in names if not names_connection(where, name)]
             if unnamed:
                 found[key] = unnamed
@@ -1071,13 +1109,12 @@ def module_pages(vault, decl, clone, ref):
             digest = MAP_DIGEST_RE.search(read_text(vault / SYSTEMS_MAP))
             if not digest or digest.group(1) not in table_digests(page):
                 found["map_behind_data_flows"] = [SYSTEMS_MAP]
-    if it:
-        readme = vault / "resources" / "scripts" / "README.md"
-        if readme.is_file():
-            named = read_text(readme)
-            unnamed = [name for name in script_entries(vault) if not names_word(named, name)]
-            if unnamed:
-                found["scripts_not_in_readme"] = unnamed
+    if it and IT_PAGE in texts:
+        named = "\n".join(texts[rel] for rel in (IT_PAGE, CONNECTIONS_PAGE) if rel in texts)
+        unnamed = [name for name in script_entries(vault, decl["modules"])
+                   if not names_word(named, name)]
+        if unnamed:
+            found["scripts_not_on_it_pages"] = unnamed
     return {"pages": sorted(texts), "findings": found}
 
 

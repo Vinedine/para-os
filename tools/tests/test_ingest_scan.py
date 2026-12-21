@@ -732,6 +732,14 @@ class Routing(Case):
         self.prepare()
         self.assertFalse(old.exists())
 
+    def test_two_runs_in_one_second_never_share_a_work_folder(self):
+        # A caught-up run once started in the same second as a full run and took its folder:
+        # a folder looked for and then made can be made by the other run in between.
+        from unittest import mock
+        with mock.patch.object(Path, "exists", return_value=False):
+            first, second = self.prepare()["work"], self.prepare()["work"]
+        self.assertNotEqual(first, second)
+
     def test_an_excluded_thread_is_decided_and_never_shown(self):
         write(self.home, "triage-exclusions.json", json.dumps(
             {"*": [{"domain": "client.example", "reason": "noise"}]}))

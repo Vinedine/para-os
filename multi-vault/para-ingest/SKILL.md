@@ -2,7 +2,7 @@
 name: para-ingest
 description: Read every vault's declared triage sources once from outside the vaults, decide only which vault each item belongs to, and stage it as a note in that vault's triage/ folder. Runs from anywhere and never judges what an item means. Use when the operator runs several vaults that declare the same mailboxes and asks to "pull everything in", "check all my vaults for new mail", "run the ingest", "route what came in", or types /para-ingest.
 allowed-tools: Bash(python3 *), Bash(py *), Glob, Grep, Read, Write, Artifact, ArtifactData, mcp__claude-artifacts__guide, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__publish_version, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__declare_capabilities, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write, ToolSearch, mcp__claude_ai_Gmail__search_threads, mcp__claude_ai_Gmail__get_thread, mcp__google-workspace__search_gmail_messages, mcp__google-workspace__get_gmail_messages_content_batch, mcp__google-workspace__get_gmail_thread_content
-argument-hint: '[preview|write] [--days N] [--test]'
+argument-hint: '[preview|write] [--days N] [--no-page] [--test]'
 ---
 <!-- reviewed with: claude-opus-5-5 -->
 
@@ -23,6 +23,7 @@ Reads every registered vault's declared triage sources **once**, decides **only*
 | `preview` *(default)* | The whole run, writing **nothing**: sync scripts run dry, no note is staged, no ledger entry made. One run log, `mode: preview`. |
 | `write` | The same run, staging notes and ledgering them. The only mode that touches a vault. |
 | `--days N` | Sets every mailbox's window for this run only, a backfill such as recovering carry-over. Never scheduled, always typed by a person who has read what it would stage. |
+| `--no-page` | Leaves out the Command Center rebuild at the end of a `write`. |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
 ## Procedure
@@ -75,11 +76,11 @@ python3 "<scripts>/stage.py" "<work>/run.json" --decisions "<work>/decisions.jso
 
 Exit 2 names a decision to fix ([references/staging.md](references/staging.md): the ledger, and what a second run stages). Then report: a table of vault, staged count and unrouted count, and, **at the top of the report**, every error, every `held` source from Step 1, and every thread under `undelivered`, `resolved`, `carry_over` and `rerouted`, a carry-over with its `--days` and a rerouted thread as a `Relevant when` rule to tighten. A run that staged nothing says so.
 
-Then, where `para-command-center/` is installed beside this skill, rebuild its page so the inbound figures follow this run, and publish it per [para-shared/pages.md](../para-shared/pages.md), the printed `key` standing in for the vault root. It reuses the calendar events and scheduled runs `/para-command-center` last read:
+After a `write` without `--no-page`, where `para-command-center/` is installed beside this skill, rebuild its page so the inbound figures follow this run, and publish it per [para-shared/pages.md](../para-shared/pages.md), the printed `key` standing in for the vault root. It reuses the calendar events and scheduled runs `/para-command-center` last read:
 
 ```bash
 # Windows: py -3
-python3 "<scripts>/../../para-command-center/scripts/command_center.py" --model <your own model id> --out <work>/command-center.html
+python3 "<scripts>/../../para-command-center/scripts/command_center.py" --model <your own model id> --out <scratch folder>/command-center.html
 ```
 
 ## Strict rules

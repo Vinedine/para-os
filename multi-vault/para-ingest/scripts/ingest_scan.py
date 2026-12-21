@@ -311,12 +311,14 @@ def new_work_folder(home, now):
         if old.is_dir() and old.stat().st_mtime < cutoff:
             shutil.rmtree(old, ignore_errors=True)
     stamp = f"{now.astimezone():%Y%m%d-%H%M%S}"
-    folder, n = base / stamp, 1
-    while folder.exists():
-        n += 1
-        folder = base / f"{stamp}-{n}"
-    folder.mkdir()
-    return folder
+    n = 1
+    while True:   # made, never only looked for: a run starting in the same second gets its own
+        folder = base / (stamp if n == 1 else f"{stamp}-{n}")
+        try:
+            folder.mkdir()
+            return folder
+        except FileExistsError:
+            n += 1
 
 
 def prepare(mode, paraos_home=None, now=None, days=None):

@@ -27,8 +27,8 @@ A phased cleanup of a PARA vault with per-entity `sources/`, against the vault's
 3. **The vault is on the newest shipped template revision**, per `preconditions.template_marker` at the `ref=` argument, else `origin/stable`. Detection only: acting on the master's content is `/para-upgrade`'s job.
    - **`behind`, or no vault marker:** stop and say to run `/para-upgrade` first.
    - **`ahead`:** name both markers in one line and carry on against the vault's own `CLAUDE.md`. Never send it to `/para-upgrade`.
-   - **`no_clone`:** say the revision could not be verified, and carry on.
-   - **`ref_missing` on the default ref** (a clone with no `stable` branch): ask the operator to switch the clone to `stable`, and check again; not done, carry on as with no clone.
+   - **`no_clone` or `no_git`:** say the revision could not be verified, and carry on.
+   - **`ref_missing` on the default ref** (a clone with no `stable` branch): ask the operator to switch the clone to `stable` and check again, else carry on as with no clone.
 
 ## Step 0 - Scan
 

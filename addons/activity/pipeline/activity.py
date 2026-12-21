@@ -42,6 +42,7 @@ import datetime
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -180,7 +181,7 @@ def redact_tool_input(tool_name, tool_input, root):
     # (scoping a search to a folder), and the pattern - what was searched for - is the signal
     # worth keeping, not the folder it was scoped to.
     if tool_name in PATTERN_TOOLS and isinstance(tool_input.get("pattern"), str):
-        return tool_input["pattern"][:120]
+        return _ADDRESS.sub("[redacted: address]", tool_input["pattern"])[:120]
     for key in PATH_KEYS:
         if isinstance(tool_input.get(key), str):
             return relative_to_vault(tool_input[key], root)
@@ -393,36 +394,45 @@ def inside_vault(path, root):
 
 
 def redact_paths(prompt, root, limit):
-    """The prompt's first `limit` characters, a path outside the vault made `<outside the
-    vault>`: that a file was attached is the signal, and its path can carry a person's name.
-    A path the limit cuts is matched whole; one starting past it is never resolved."""
-    out, at = [], 0
+    """The prompt with a path outside the vault made `<outside the vault>`, then cut to `limit`
+    characters, so long attached paths never crowd out the words: that a file was attached is
+    the signal, and its path can carry a person's name. A path starting past the cut is never
+    resolved."""
+    out, kept, at = [], 0, 0
     for m in _PROMPT_PATH.finditer(prompt):
-        if m.start() >= limit:
+        kept += m.start() - at
+        if kept >= limit:
             break
-        inside = inside_vault(m.group(0).strip("\"'"), root)
-        out += [prompt[at:m.start()], m.group(0) if inside else "<outside the vault>"]
+        piece = m.group(0) if inside_vault(m.group(0).strip("\"'"), root) else "<outside the vault>"
+        out += [prompt[at:m.start()], piece]
+        kept += len(piece)
         at = m.end()
-    return ("".join(out) + prompt[at:max(at, limit)])[:limit]
+    return ("".join(out) + prompt[at:])[:limit]
 
 
 _QUERY = re.compile(r"""(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s?"'<>]*)\?[^\s"'<>]+""")
 _PREFIXED_KEY = re.compile(r"\b(?:sk-|shpat_|xox[a-z]-|ghp_|github_pat_|AKIA)[A-Za-z0-9_-]{16,}")
 _KEY_RUN = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
 _LETTER_BESIDE_DIGIT = re.compile(r"[A-Za-z]\d|\d[A-Za-z]")
+# A dot may be escaped, as in a Grep pattern.
+_ADDRESS = re.compile(
+    r"(?<![\w.%+\\-])[\w.%+\\-]+@[A-Za-z0-9-]+(?:\\?\.[A-Za-z0-9-]+)*\\?\.[A-Za-z]{2,}")
+# The desktop app opens a voice request with a notice of several hundred characters.
+_LEADING_REMINDER = re.compile(r"\A(?:\s*<system-reminder>.*?</system-reminder>)+\s*", re.S)
 
 
 def mask_tokens(text):
+    text = _ADDRESS.sub("[redacted: address]", text)
     text = _PREFIXED_KEY.sub("[redacted: token]", text)
     return _KEY_RUN.sub(lambda m: "[redacted: token]" if _LETTER_BESIDE_DIGIT.search(m.group(0))
                         else m.group(0), text)
 
 
 def mask_secrets(prompt):
-    """The prompt with a URL's query string made `[redacted: query]`, and a key with a known
-    prefix or a run of 32 or more key characters with a letter beside a digit made
-    `[redacted: token]`, so a dated slug stays. A path is left whole for `redact_paths`. A
-    password typed as plain words is not caught."""
+    """The prompt with a URL's query string made `[redacted: query]`, a mail address
+    `[redacted: address]`, and a key with a known prefix or a run of 32 or more key characters
+    with a letter beside a digit `[redacted: token]`, so a dated slug stays. A path is left
+    whole for `redact_paths`. A password typed as plain words is not caught."""
     prompt = _QUERY.sub(r"\1[redacted: query]", prompt)
     out, at = [], 0
     for m in _PROMPT_PATH.finditer(prompt):
@@ -441,6 +451,7 @@ def keep_prompt(prompt, cfg, root):
     """
     if not isinstance(prompt, str):
         return None
+    prompt = _LEADING_REMINDER.sub("", prompt)
     if cfg["record_prompts"]:
         return redact_paths(mask_secrets(prompt), root, cfg["prompt_max_chars"])
     m = re.match(r"\s*(/[A-Za-z0-9:._-]+)", prompt)
@@ -606,6 +617,16 @@ def install_py(home, path_env, python, windows=os.name == "nt"):
     return report, 0 if report["on_path"] else 1
 
 
+_HOME_FOLDER = re.compile(r"^(?:[A-Za-z]:)?/(?:Users|home)/[^/]+(?=/)", re.I)
+
+
+def interpreter(executable, version):
+    """The Python running the hooks on this machine, a home folder written `~`: the one line
+    that shows a writer whose hooks start a different Python from everyone else's."""
+    exe = _HOME_FOLDER.sub("~", Path(executable).as_posix()) if executable else "?"
+    return f"{version} {exe}"
+
+
 def main():
     if sys.stdin.isatty():   # no piped event, e.g. someone running this by hand - nothing to log
         return
@@ -642,6 +663,8 @@ def main():
     # this summarises today's; that is a rounding error next to having no answer at all.
     if record["event"] == "SessionEnd" and cfg["record_summary"]:
         record["summary"] = summarise_session(read_session_records(path), record["at"])
+    if record["event"] == "SessionStart":
+        record["python"] = interpreter(sys.executable, platform.python_version())
     append_line(path, json.dumps(record, ensure_ascii=False) + "\n")
     if record["event"] == "SessionStart":
         prune(path.parent, now, cfg["retention_days"])
