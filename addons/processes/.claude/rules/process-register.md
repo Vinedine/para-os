@@ -24,7 +24,7 @@ paths:
 
 The row is the summary and the page is where the process is read. Together they hold, for each process, what starts it and what it ends in (Trigger → outcome), its steps in order (The route), who owns it, what it runs on (Systems), how it is measured (Measures) and what can go wrong (Risks); Pain is where it can improve.
 
-Rows not everyone may read go in a `register-<name>.md` beside it, part of the register. Two sections may follow the table, each as the skeleton gives it: the register checked against a standard list of processes, and the business's own documentation it was read from.
+Rows not everyone needs go in a `register-<name>.md` beside it, part of the register. Two sections may follow the table, each as the skeleton gives it: the register checked against a standard list of processes, and the business's own documentation it was read from.
 
 ## When something changes
 
