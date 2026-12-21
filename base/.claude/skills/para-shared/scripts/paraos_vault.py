@@ -2036,13 +2036,16 @@ def opening_bracket(text, close_at):
     return None
 
 
+TEMPLATE_HREF_RE = re.compile(r"<|\{\{|YYYY-?MM-?DD")
+
+
 def extract_links(text):
     """(line number, target, target as written) for every link into the vault.
 
     The `?query` and `#fragment` are dropped and the rest percent-decoded, so a target linked
     with `%20` resolves and a query-only link (`?tab=t.0`) names no file. What is not a path
     into the vault never comes back: a target carrying a scheme (`http:`, `mailto:`, `file:`,
-    a drive letter) and one holding a `<placeholder>`, `{{...}}` or `YYYY`, a template quoted in prose.
+    a drive letter) and one holding a `<placeholder>`, `{{...}}` or `YYYYMMDD`, a template quoted in prose.
     The target as written comes back too, because it is what a rewriter has to find in the
     file and what says how the path was encoded: a `<...>` target keeps its brackets there,
     and a trailing `"title"` is not part of it.
@@ -2051,7 +2054,7 @@ def extract_links(text):
     for start, end, _ in link_spans(text):
         raw = LINK_TITLE_RE.sub("", text[start:end].strip())
         href = link_path(raw)
-        if not href or SCHEME_RE.match(href) or any(m in href for m in ("<", "{{", "YYYY")):
+        if not href or SCHEME_RE.match(href) or TEMPLATE_HREF_RE.search(href):
             continue
         out.append((text.count("\n", 0, start) + 1, href, raw))
     return out

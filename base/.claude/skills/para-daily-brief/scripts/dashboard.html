@@ -287,7 +287,7 @@ function draw(D) {
       var d = el("details"), s = el("summary", "row");
       var name = el("span", "name", r.label);
       var track = el("div"), bar = el("div", "bar"); bar.style.width = (100 * r.open / peak).toFixed(1) + "%";
-      [["overdue", "over"], ["upcoming", "up"], ["waiting", "wait"], ["undated", "und"]].forEach(function (k) {
+      [["overdue", "over"], ["upcoming", "up"], ["waiting_on", "wait"], ["undated", "und"]].forEach(function (k) {
         if (r[k[0]]) { var i = el("i", "seg-" + k[1]); i.style.width = (100 * r[k[0]] / r.open).toFixed(2) + "%"; bar.append(i); }
       });
       track.append(bar);

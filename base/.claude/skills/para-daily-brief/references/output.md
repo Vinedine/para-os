@@ -13,7 +13,7 @@ The terminal layout, filtered to the argument's sections.
 [A] network (3 with open items)     ███░░░░░░░  4 open · 1 🔴 ·  2 undated
 (+N more entities · M open)
 ```
-**Totals:** N open · N 🔴 overdue · N upcoming · N waiting · N undated (N%)
+**Totals:** N open · N 🔴 overdue · N upcoming · N waiting on others · N undated (N%)
 **<Lifecycle>:** <Stage> N · <Stage> N · <Stage> N - `/para-pipeline` for the board
 
 ## 🗓 Agenda
@@ -63,7 +63,7 @@ The buckets lead, and every open item renders in the Now line format.
 ````
 # <entity> - <YYYY-MM-DD>
 
-**[P] projects/<entity>** · N open · N 🔴 overdue · N upcoming · N waiting · N undated · actions.md touched <YYYY-MM-DD>
+**[P] projects/<entity>** · N open · N 🔴 overdue · N upcoming · N waiting on others · N undated · actions.md touched <YYYY-MM-DD>
 
 The bucket letter and path are the resolved entity's, `[A] areas/<entity>` for an area. An entity whose open items live in several files (a contact area such as `areas/network/`) renders `N files, latest touched <YYYY-MM-DD>` in place of the `actions.md` clause.
 

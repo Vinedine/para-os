@@ -183,7 +183,7 @@ def lane_count(t):
     wait on someone is never upcoming."""
     if "overdue" in (t["lane"], t["also_lane"]):
         return "overdue"
-    return {"undated": "undated", "waiting_on": "waiting"}.get(t["lane"], "upcoming")
+    return t["lane"] if t["lane"] in ("undated", "waiting_on") else "upcoming"
 
 
 def aggregate(tasks):
@@ -192,7 +192,7 @@ def aggregate(tasks):
     for t in tasks:
         row = rows.setdefault((t["bucket"], t["scope"]),
                               {"bucket": t["bucket"], "label": t["scope"], "open": 0,
-                               "overdue": 0, "upcoming": 0, "waiting": 0, "undated": 0,
+                               "overdue": 0, "upcoming": 0, "waiting_on": 0, "undated": 0,
                                "files": set()})
         row["open"] += 1
         row["files"].add(t["file"])
@@ -984,7 +984,7 @@ def scan(vault, today, entity=None, paraos_home=None, review=None, model=None):
     report["entities"] = aggregate(scoped_tasks)
     counts = Counter(lane_count(t) for t in scoped_tasks)
     report["totals"] = {"open": len(scoped_tasks),
-                        **{k: counts[k] for k in ("overdue", "upcoming", "waiting", "undated")}}
+                        **{k: counts[k] for k in ("overdue", "upcoming", "waiting_on", "undated")}}
     report["lanes"] = {}
     for t in scoped_tasks:  # a recurring item overdue or due today sits in both lanes
         for lane in filter(None, [t["lane"], t["also_lane"]]):

@@ -105,7 +105,8 @@ MASK_RE = re.compile(r"[*xX\u2022\u00b7\u25cf#._\-]+")
 VARIABLE_RE = re.compile(r"\$[{(]?[A-Za-z_][\w.:]*[})]?|%\w+%|@[A-Za-z_][\w.-]*")
 SYMBOL_RE = re.compile(r"[\d!@#$%^&*+=~?/\|:;.,]")      # what a bare word lacks
 CODE_RE = re.compile(r"[a-z_]+(?:\.[a-z_]+)+|[a-z]+_[a-z_]+")   # os.environ.get, my_var
-PATH_RE = re.compile(r"(?:~|\.{1,2}|[A-Za-z]:)?[\\/][^\\/]")   # where the secret is kept
+# Where the secret is kept: a path from a known root, or an absolute one ending in a file.
+PATH_RE = re.compile(r"(?:~|\.{1,2}|[A-Za-z]:)[\\/]|/(?:[\w.-]+/)+[\w-]+\.[A-Za-z]{2,5}$")
 
 
 def real_value(text, strict=False):

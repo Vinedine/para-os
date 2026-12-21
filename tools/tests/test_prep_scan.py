@@ -480,7 +480,8 @@ class Records(VaultCase):
             ("archive/meetings/20260915 Budget.md", False)])
 
     def test_newer_mail_never_pushes_a_meeting_out_of_last_time(self):
-        write(self.root, "projects/acme/sources/20260901 Kickoff.md", "**Attendees:** Jan Janssen, Ann.\n")
+        write(self.root, "projects/acme/sources/20260901 Kickoff.md",
+              "Subject: Kickoff\nAttendees: Jan Janssen, Ann.\n")
         for day in range(2, RECORDS_SHOWN + 4):
             write(self.root, f"projects/acme/sources/202609{day:02d} Reply.md",
                   f"From: jan@acme.example\nSubject: re {day}\n\nThanks.\n")

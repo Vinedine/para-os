@@ -57,7 +57,7 @@ LABEL_RE = re.compile(r"^\*\*\s*" + DO_NOT_RAISE + r"\s*:?\s*\*\*\s*:?\s*(.*)$",
 BULLET_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 SECTION_RE = re.compile(r"^[ \t]*#{2,6}\s", re.MULTILINE)
 NAME_SEP = r"[\s,.'-]+"
-MAIL_HEAD_RE = re.compile(r"\A(?:[\w-]+:.*\n)*?(?:from|subject)\s*:", re.IGNORECASE)
+HEADER_BLOCK_RE = re.compile(r"\A(?:[\w-]+:.*\n)+")
 ATTENDEE_LINE_RE = re.compile(r"^[\s>*_-]*(?:attendees|participants|present|from|to|cc)[\s*_]*:.*$",
                               re.IGNORECASE | re.MULTILINE)
 
@@ -424,6 +424,14 @@ def naming(files, who):
     return found
 
 
+def is_mail(text):
+    """Whether a text opens on a mail's headers: a From and a To, Date or Subject."""
+    head = HEADER_BLOCK_RE.match(text)
+    names = {line.partition(":")[0].lower()
+             for line in (head.group(0).splitlines() if head else [])}
+    return "from" in names and bool(names & {"to", "date", "subject"})
+
+
 def records(vault, found, who, today):
     """The newest of the (file, by) records, dated by their file names, those the person
     attended first (named by the file name, or on an attendee line or a mail header, where
@@ -432,7 +440,7 @@ def records(vault, found, who, today):
     for f, by in found:
         attended = by == "file name" or any(who.by(line, f["path"])
                                             for line in ATTENDEE_LINE_RE.findall(f["text"]))
-        mail = f["path"].suffix.lower() == ".eml" or bool(MAIL_HEAD_RE.match(f["text"]))
+        mail = f["path"].suffix.lower() == ".eml" or is_mail(f["text"])
         ranked.append((attended and not mail, attended, f["date"] or date.min, f["path"].name,
                        f, by))
     ranked.sort(reverse=True, key=lambda r: r[:4])
