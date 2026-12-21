@@ -38,8 +38,8 @@ that is neither, a row with the wrong number of cells, none of which is counted 
 counts once); and an outcome reworded or a target of "no" with no reason, which still is.
 
 `history.row` is the line for the page's History table, `previous` the table's last row of an
-earlier day and `change_points` the change against it. `replaces_last` says that row is of the same day and
-is replaced, not followed.
+earlier day and `change_points` the change against it. `replaces_last` says the table's last
+row is of the same day and is replaced, not followed.
 
 `judge` writes the rows a JSON file names and no other line of the page, each line keeping
 the ending it had:

@@ -252,15 +252,18 @@ def lifecycle_block(vault, doc, dest, folder_name, kind):
 # ----------------------------------------------------------------------------- the actions
 
 SETTLE_PATTERNS = tuple(re.compile(
-    rf"(?:(?<![A-Za-z0-9]){word}|(?:^|[.:;(]\s*|\s-\s+)[_*]*{word.lower()})(?![A-Za-z0-9])")
-    for word in ("Done", "Decided", "Dropped", "Moved", "Resolved"))
+    rf"(?:(?<![A-Za-z0-9]){word}|(?:^|[.:;(]\s*)[_*]*{word.lower()})(?![A-Za-z0-9])")
+    for word in ("Done", "Decided", "Dropped", "Resolved"))
+# Moved where it says where to: a link, a path, or an actions list; "moved to January" is not.
+MOVED_RE = re.compile(r"(?<![A-Za-z0-9])[Mm]oved (?:in)?to (?:\[|`|[^.]*?\bactions\b)")
+DATED_RECORD_RE = re.compile(r"\d{8} ")
 
 
 def settled(text):
-    """Whether a Backlog item is settled: a capitalised Done, Decided, Dropped, Moved or
-    Resolved with no letter or digit either side (`_Decided_` counts), or a lowercase one
-    opening the item or a clause ("decided: x", "x - moved to y")."""
-    return any(pattern.search(text) for pattern in SETTLE_PATTERNS)
+    """Whether a Backlog item is settled: a capitalised Done, Decided, Dropped or Resolved
+    with no letter or digit either side (`_Decided_` counts), a lowercase one opening the
+    item or a clause ("decided: x"), or moved to a place it names (MOVED_RE)."""
+    return any(pattern.search(text) for pattern in SETTLE_PATTERNS) or bool(MOVED_RE.search(text))
 
 
 TOP_BULLET_RE = re.compile(r"^- (?!\[[ xX]\])(.*)$")
@@ -446,7 +449,8 @@ def inbound_block(vault, entity_dir, folder_name, route_files=()):
             target = resolve_link(path, href)
             if is_under(target, entity_dir) and target.is_file():
                 key = rel_posix(vault, target)
-                if key in own or key.startswith(f"{entity_rel}/sources/"):
+                if key in own or (key.startswith(f"{entity_rel}/sources/")
+                                  and DATED_RECORD_RE.match(target.name)):
                     continue  # the entity's own record archives with it
                 living.setdefault(key, []).append(
                     {"file": rel_posix(vault, path), "line": line})
