@@ -1,7 +1,7 @@
 ---
 name: para-daily-brief
 description: Produce a vault-state dashboard from the current vault - open actions per project and area, health flags, latest ideas, agenda - closing on one concrete next action, with a visual dashboard artifact where the harness supports it. Naming one project or area scopes the brief to it; `review` reports what closed, slipped and moved in a window. Use when user asks "what should I work on today" (the full brief, not the `today` scope), "what's overdue", "where does <project> stand", "what did I get done this week", or types /para-daily-brief [today|week|overdue|all|review|<entity>].
-allowed-tools: Bash(python3 *), Bash(py *), Bash(pwd *), Glob, Grep, Read, Write, Artifact, ArtifactData, ToolSearch, mcp__google-workspace__list_calendars, mcp__google-workspace__get_events
+allowed-tools: Bash(python3 *), Bash(py *), Bash(pwd *), Glob, Grep, Read, Write, Artifact, ArtifactData, mcp__claude-artifacts__guide, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__publish_version, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__declare_capabilities, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write, ToolSearch, mcp__google-workspace__list_calendars, mcp__google-workspace__get_events
 argument-hint: '[today|week|overdue|all|<entity>|review [week|month|since <date>] [<entity>]] [--test]'
 ---
 <!-- reviewed with: claude-opus-5-5 -->
