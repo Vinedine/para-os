@@ -528,6 +528,14 @@ class SyncRuns(VaultCase):
         record, loose = self.sync(3, "dry")
         self.assertEqual((record["would_write"], record["written"], loose), (3, 0, []))
 
+    def test_a_script_outside_the_vault_is_never_run(self):
+        write(self.root.parent, "outside.py", "print('would write: 1')\n")
+        write(self.root, "CLAUDE.md", sources_claude_md([
+            "| notes | sync-script | `../outside.py` | Meetings. |"]))
+        row = plan(self.root, str(self.home), NOW, None, sync="dry")["sources"]["rows"][0]
+        self.assertEqual((row["sync"]["would_write"], row["sync"]["error"]),
+                         (None, "../outside.py not found in Alpha"))
+
     def test_a_row_naming_no_script_is_an_error_not_a_crash(self):
         write(self.root, "CLAUDE.md", sources_claude_md(["| notes | sync-script | granola | M. |"]))
         row = plan(self.root, str(self.home), NOW, None, sync="write")["sources"]["rows"][0]

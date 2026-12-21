@@ -1584,8 +1584,10 @@ WROTE_RE = re.compile(r"(?<!would )wrote:\s*(\d+)")
 
 
 def resolve_script(root, declared):
+    """The declared script, never one outside the vault: a row is text anyone writing the
+    vault can change."""
     for path in (root / declared, root / "resources" / "scripts" / Path(declared).name):
-        if path.is_file():
+        if path.is_file() and Path(root).resolve() in path.resolve().parents:
             return path
     return None
 

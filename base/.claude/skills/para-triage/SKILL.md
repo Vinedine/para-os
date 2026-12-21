@@ -35,7 +35,7 @@ Read the vault's `CLAUDE.md` and its [rule files](../para-shared/operating-disci
 ### Step 2: Gather inputs
 
 ```bash
-# Windows: py -3
+# Windows: py -3. On `preview` `--sync dry`; a re-scan drops `--sync`.
 python3 "<this skill's base directory>/scripts/triage_scan.py" --vault <root> --sync write
 ```
 
