@@ -15,6 +15,7 @@ import contextlib
 import gzip
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -464,6 +465,18 @@ class WholePage(unittest.TestCase):
                          [("site-repo", "alpha", "dirty"), ("lib", "alpha", "missing")])
         self.assertEqual(data["sites"], [{"site": "alpha.test", "repo": "site-repo", "vault": "alpha", "serves": "alpha",
                                           "what": "The public site"}])
+
+    def test_a_site_opens_as_one_address_whatever_its_cell_holds(self):
+        # A cell holding a scheme and a note became https://https://... (note), which opens nothing.
+        for cell in ("https://alpha.test/ (staging)", "`http://alpha.test`", "[Alpha](https://alpha.test)",
+                     "<https://alpha.test>, also beta.test"):
+            write(self.tmp / "alpha", ".claude/rules/code-repos.md", REPOS.replace("| alpha.test |", f"| {cell} |"))
+            self.assertEqual([s["site"] for s in self.build()["sites"]], ["alpha.test"], cell)
+
+    def test_the_page_names_itself_for_search(self):
+        page = (ROOT / "multi-vault" / "para-command-center" / "scripts" / "command-center.html").read_text("utf-8")
+        tag = re.search(r'<meta name="claude:search" content="([^"]+)">', page)
+        self.assertTrue(tag and len(tag.group(1)) < 600)
 
     def test_every_declared_link_is_drawn_and_no_other(self):
         data = self.build()

@@ -39,9 +39,11 @@ import subprocess
 import sys
 import unicodedata
 from collections import Counter
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher
+from fnmatch import fnmatch
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote, unquote
 
@@ -1656,8 +1658,9 @@ def misplaced_checkboxes(vault, with_closed=False):
         base = vault / parent
         rows, ticked = [], []
         if base.is_dir():
-            paths = base.glob("*.md") if parent == "areas/network" else base.rglob("*.md")
-            for path in sorted(paths):
+            paths = sorted(base.glob("*.md")) if parent == "areas/network" else \
+                vault_paths(vault, "*.md", (), parent)
+            for path in paths:
                 if (parent == "areas/network" and path.name.lower() == "readme.md") or \
                         is_record(path.relative_to(vault)):
                     continue
@@ -1688,10 +1691,7 @@ def other_checkbox_paths(vault):
     action_set = set(action_files(vault))
     out = []
     for bucket in ("projects", "areas"):
-        base = vault / bucket
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*.md")):
+        for path in vault_paths(vault, "*.md", (), bucket):
             if path in action_set or path.name == "actions.md" or \
                     is_record(path.relative_to(vault)):
                 continue
@@ -1957,11 +1957,37 @@ def under_any(rel, folders):
     return any(rel == f or rel.startswith(f + "/") for f in (d.strip("/") for d in folders))
 
 
-def vault_paths(vault, pattern="*", skip=NOT_VAULT_CONTENT):
-    """`rglob(pattern)` over the vault, sorted, less `skip`: copies of something else."""
-    cut = len(Path(vault).parts)
-    return [p for p in sorted(Path(vault).rglob(pattern))
-            if not under_any("/".join(p.parts[cut:]), skip)]
+_LISTED = None
+
+
+@contextmanager
+def listed_once():
+    """Inside it, `vault_paths` lists each vault once and filters that one listing: for a
+    read-only pass, since a file written meanwhile is not seen."""
+    global _LISTED
+    outer = _LISTED
+    _LISTED = {} if outer is None else outer
+    try:
+        yield
+    finally:
+        _LISTED = outer
+
+
+def vault_paths(vault, pattern="*", skip=NOT_VAULT_CONTENT, under=""):
+    """`rglob(pattern)` over the vault or its folder `under`, sorted, less `skip`: copies of
+    something else."""
+    root = Path(vault)
+    cut = len(root.parts)
+    if _LISTED is None or "/" in pattern:
+        base = root / under
+        paths = sorted(base.rglob(pattern)) if base.is_dir() else []
+    else:
+        if root not in _LISTED:
+            _LISTED[root] = sorted(root.rglob("*"))
+        prefix = os.path.normcase(under.strip("/") + "/" if under else "")
+        paths = [p for p in _LISTED[root] if fnmatch(p.name, pattern)
+                 and os.path.normcase("/".join(p.parts[cut:])).startswith(prefix)]
+    return [p for p in paths if not under_any("/".join(p.parts[cut:]), skip)]
 
 
 def is_under(path, base):
@@ -2548,7 +2574,7 @@ def integration_markers(vault):
     vault = Path(vault)
     out = []
     for path in vault_paths(vault):
-        if not path.is_file() or path.suffix.lower() not in MARKED_SUFFIXES:
+        if path.suffix.lower() not in MARKED_SUFFIXES or not path.is_file():
             continue
         rel = rel_posix(vault, path)
         header = "\n".join(read_lines(path)[:MARKER_HEADER_LINES])

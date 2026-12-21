@@ -12,6 +12,7 @@ Standard library only. Every vault and registry here is synthetic, built in a te
 import contextlib
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -228,6 +229,28 @@ class KitSignal(unittest.TestCase):
     def kits(self, home=None):
         report = build_report(self.entries, TODAY, str(home or self.home))
         return {v["name"]: v["kit"] for v in report["vaults"]}
+
+    def test_a_vault_is_listed_once_however_many_scans_read_it(self):
+        # A bulk archive folder was listed by every scan in turn, four times per build.
+        vault = self.tmp / "bulk"
+        build_kit_vault(vault)
+        for i in range(3):
+            write(vault, f"archive/export/part/{i}.pdf", "x")
+        bulk = os.path.normcase(str(vault / "archive" / "export" / "part"))
+        listed, real = [], os.scandir
+
+        def scandir(path="."):
+            if os.path.normcase(os.path.abspath(os.fspath(path))) == bulk:
+                listed.append(path)
+            return real(path)
+
+        with mock.patch("os.scandir", side_effect=scandir):
+            sorted(vault.rglob("*"))
+            once = len(listed)
+            del listed[:]
+            report = build_report([{"name": "bulk", "path": str(vault)}], TODAY, str(self.home))
+        self.assertNotEqual(report["vaults"][0]["kit"]["level"], "unknown")
+        self.assertEqual(len(listed), once)
 
     def test_every_vault_is_audited_inside_one_clone_session(self):
         sessions = []
