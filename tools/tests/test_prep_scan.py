@@ -490,8 +490,10 @@ class Records(VaultCase):
     def test_a_picture_named_for_the_person_is_no_meeting_attended(self):
         write(self.root, "archive/meetings/20260901 Jan Janssen.md", "Notes.\n")
         write(self.root, "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", "\xff\xd8")
+        write(self.root, "archive/meetings/20260904 Jan Janssen - Photo.heif", "x")
         self.assertEqual(self.attended(), [("archive/meetings/20260901 Jan Janssen.md", True), (
-            "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", False)])
+            "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", False), (
+            "archive/meetings/20260904 Jan Janssen - Photo.heif", False)])
 
     def test_attended_is_an_attendee_line_a_mail_header_or_the_file_name(self):
         write(self.root, "archive/meetings/20260905 Call.md",

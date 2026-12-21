@@ -602,11 +602,16 @@ class Actions(VaultCase):
               "# Acme - Actions\n\n## Backlog\n"
               "- Call Jan: moved to Next actions on his card.\n"
               "- Pricing. Moved to [the business area](../../areas/business/actions.md).\n"
+              "- Pricing question - moved to areas/business/brief.md\n"
+              "- Moved: the pricing question, to the business area's actions.\n"
               "- Send the proposal - moved to January.\n"
+              "- Send the proposal - moved to `Monday`.\n"
+              "- Call Jan - moved to [Q1] (waiting).\n"
+              "- Ship the kit - moved to Monday, then check the actions of the team.\n"
               "- Investigate - dropped packets on the router.\n"
               "- Chase the boxes the courier moved to Monday.\n")
         backlog = self.plan("acme")["actions"]["backlog"]
-        self.assertEqual([b["settled"] for b in backlog], [True, True, False, False, False])
+        self.assertEqual([b["settled"] for b in backlog], [True] * 4 + [False] * 6)
 
     def test_a_dropped_line_is_settled(self):
         # Step 2's Drop leaves a line saying so, read under the same rule as Done.
@@ -847,7 +852,7 @@ class Inbound(VaultCase):
         # Its brief, actions and dated records archive with it: an undated source live
         # work links to (a price list) is still a candidate.
         rels = ("brief.md", "actions.md", "sources/20260901 Jan - Kickoff.md",
-                "sources/price-list.md", "playbook.md")
+                "sources/2026-09-02 Jan - Call.md", "sources/price-list.md", "playbook.md")
         for rel in rels:
             write(self.root, f"projects/acme/{rel}", "# x\n")
         write(self.root, "areas/network/jan.md", "# Jan\n\n" + "".join(
