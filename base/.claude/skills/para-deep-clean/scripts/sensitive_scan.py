@@ -105,6 +105,7 @@ MASK_RE = re.compile(r"[*xX\u2022\u00b7\u25cf#._\-]+")
 VARIABLE_RE = re.compile(r"\$[{(]?[A-Za-z_][\w.:]*[})]?|%\w+%|@[A-Za-z_][\w.-]*")
 SYMBOL_RE = re.compile(r"[\d!@#$%^&*+=~?/\|:;.,]")      # what a bare word lacks
 CODE_RE = re.compile(r"[a-z_]+(?:\.[a-z_]+)+|[a-z]+_[a-z_]+")   # os.environ.get, my_var
+PATH_RE = re.compile(r"(?:~|\.{1,2}|[A-Za-z]:)?[\\/][^\\/]")   # where the secret is kept
 
 
 def real_value(text, strict=False):
@@ -120,7 +121,7 @@ def real_value(text, strict=False):
         return False
     if token.isalpha() and text.strip() != first:   # a plain word, then more words: prose
         return False
-    if CODE_RE.fullmatch(token):
+    if CODE_RE.fullmatch(token) or PATH_RE.match(token):
         return False
     if VARIABLE_RE.fullmatch(token) or token.lower().startswith(("http://", "https://")):
         return False

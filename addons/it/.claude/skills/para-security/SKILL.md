@@ -54,14 +54,11 @@ Report per [references/judging.md](references/judging.md#the-report). Under `sco
 
 ### The walk-through
 
-For `<system>`, or when the operator takes the offer: one step a message, each with where to click, then wait for what they saw. Take the steps from the vendor's own help page, fetched now, never from memory: sign-in screens change. Write each result to the system's row on the IT page, then `judge` the profile rows that rest on it, and close with `count` and its `history.change_points`.
+For `<system>`, or when the operator takes the offer, after Step 1's scan: one step a message, each with where to click, then wait for what they saw. Take the steps from the vendor's own help page, fetched now, never from memory: sign-in screens change. Write each result to the system's row on the IT page, then `judge` the profile rows whose evidence links that row or the system's page, and close with `count` and its `history.change_points`.
 
 ## Strict rules
 
 - **Never call the business safe, secure, compliant or good enough.** The report is a profile against a named standard: what is evidenced, what is not, what nobody has seen. It is a self-assessment, not an audit or a certification, and says so.
-- **What nobody has seen is "not known"**, never met on a vendor's default and never failed on a guess.
-- **Never write a figure the scan did not count.**
 - **Never ask for, repeat or write a password, a key, a PIN or a recovery code.** The pages hold where each is kept and who has it. One pasted into the chat is not written anywhere: say it should be changed.
 - **Never sign in to a system or read a device's settings to check them**, unless the operator says yes for that system in this run.
 - **The profile and the report stay in the vault**: no published page, no shared document, no message.
-- **The outcome text is NIST's.** A row is judged, never reworded.

@@ -18,7 +18,7 @@ These paths also match the register, which this shape does not govern: **it gove
 
 _Last checked: YYYY-MM-DD._
 
-How <the process> runs, as <who> showed it on YYYY-MM-DD, read together with <the business's own documentation>. <What was seen, on how many cases, and what has not been walked through yet.> <Volume, with its source.>
+How <the process> runs, as <who> showed it on YYYY-MM-DD, read together with <the business's own documentation>. <What was seen, on how many cases, and what has not been walked through yet.>
 
 ## In one line
 
@@ -71,8 +71,8 @@ In BPMN 2.0: [<process>.bpmn](<process>.bpmn), which is the source.
 
 - **The page is checked by walking through it with the person who does the work.** A correction changes the page; the record of that meeting stays as it was.
 - **System** names each system as the IT page spells it, where the vault keeps one.
-- **The flow** is BPMN 2.0 (ISO/IEC 19510), kept light: a lane per role, tasks, exclusive decisions, start and end events, and a link event for a loop. What is still to confirm is a note on its step. The `.bpmn` file opens and changes in any BPMN editor (Camunda Modeler, bpmn.io). The picture is drawn from it with `resources/scripts/bpmn-draw.py <process>.bpmn --write`, never by hand: the script first lays out a file that holds the process and no diagram yet.
-- **Measures and Risks** hold only what was told, seen or counted, each with its source: a risk nobody catches says "nothing" in its last cell. They are what ISO 9001:2015 asks a process to be monitored by (clause 4.4.1 c) and to address (clauses 4.4.1 f and 6.1).
+- **The flow** is BPMN 2.0 (ISO/IEC 19510), kept light: a lane per role, tasks, exclusive decisions, start and end events, and a link event for a loop. What is still to confirm is a note on its step. The picture is drawn from it with `resources/scripts/bpmn-draw.py <process>.bpmn --write`, never by hand: the script first lays out a file that holds the process and no diagram yet.
+- **Measures and Risks** hold only what was told, seen or counted, each with its source: a risk nobody catches says "nothing" in its last cell.
 - **The dated line** holds its date only, as on the register.
 
 ## Placeholders

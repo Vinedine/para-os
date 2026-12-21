@@ -50,7 +50,6 @@ How <the business> measures against the NIST Cybersecurity Framework (CSF) 2.0, 
 - **Evidence says what shows the status and links where the fact is kept**, the row of the IT page, the connections page or the security rules page, never the fact a second time. A fact with no cell there carries its own source, as on the IT page: seen on screen, a document, "told by <name>, YYYY-MM-DD", or "(inferred)".
 - **Target** is `yes`, or `no: <reason>` for an outcome the business does not aim for, which leaves every count.
 - **Score and History hold what the scan counted**, never a figure worked out by hand.
-- **Never a password, a key or a recovery code**: only where it is kept and who has it.
 - **The page lists every gap, so it stays in the vault**: never on a published page, in a shared document or in a message.
 - **The dated line** holds its date only, as on the IT page.
 

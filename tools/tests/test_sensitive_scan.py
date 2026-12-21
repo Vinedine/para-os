@@ -159,6 +159,12 @@ class Assignments(unittest.TestCase):
         for line in ("password: $ummer2024!", "password: @Zq81xLp0!", "password: %Zq81xLp0"):
             self.assertEqual(kinds(line), [(1, "secret_assignment")], line)
 
+    def test_the_path_to_a_credential_file_is_no_value(self):
+        for line in ("Secret: ~/keys/mail.json", "token: C:/keys/ci.txt",
+                     "Secret: ../keys/ci.txt", "api key: /etc/app/key"):
+            self.assertEqual(kinds(line), [], line)
+        self.assertEqual(kinds("password: Zq81/xLp0"), [(1, "secret_assignment")])
+
     def test_a_header_row_is_not_a_value(self):
         self.assertEqual(kinds("| Password | Notes |", "|---|---|", "| in the manager | x |"), [])
         self.assertEqual(kinds("| Item | Token |", "|---|---|", "| CI | in the vault |"), [])

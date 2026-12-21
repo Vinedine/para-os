@@ -79,5 +79,4 @@ Each Reaction in `revision.entries` is its own item with its own approval; one w
 
 - **The plan is the scope.** What it does not name belongs to `/para-deep-clean`.
 - **Never overwrite an edited file, or a user-level install, without the operator's yes for that file.**
-- **Never copy the core before the work its revision claims.**
 - **A write that fails mid-pass** (a sync client holding the file) stops the run: list what landed, have the operator pause syncing, and resume from the failed step. There is no automatic rollback beyond Precondition 2's undo path.

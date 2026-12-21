@@ -150,6 +150,16 @@ class Lanes(VaultCase):
         self.assertIn(("projects/acme-website/actions.md", weekly), overdue)
         self.assertEqual(self.report["totals"]["overdue"], len(overdue))
 
+    def test_the_totals_and_the_entity_rows_count_alike(self):
+        # An overdue recurring item was in no entity's overdue count, and a wait in no total.
+        write(self.root, "areas/ops/actions.md",
+              "# ops\n\n- [ ] Waiting on [Ray](../network/ray.md): the quote (since 2026-09-01)\n")
+        report = scan(self.root, TODAY)
+        t = report["totals"]
+        self.assertEqual(t["overdue"] + t["upcoming"] + t["waiting"] + t["undated"], t["open"])
+        for key in ("overdue", "upcoming", "waiting", "undated"):
+            self.assertEqual(sum(r[key] for r in report["entities"]), t[key], key)
+
     def test_a_task_keeps_its_priority_and_its_heading(self):
         task = self.task(self.report, "Due today")
         self.assertEqual(task["priority"], "🔺")
@@ -336,7 +346,7 @@ class AggregationAndScope(VaultCase):
               "# Ann\n\n## Next actions\n- [ ] Mail Ann\n")
         self.assertEqual(scan(self.root, TODAY)["entities"],
                          [{"bucket": "A", "label": "network", "open": 2, "overdue": 0,
-                           "upcoming": 0, "undated": 2, "files": 2, "bar": 10}])
+                           "upcoming": 0, "waiting": 0, "undated": 2, "files": 2, "bar": 10}])
 
     def test_the_bar_width_rounds_half_up(self):
         write(self.root, "projects/big/actions.md",
@@ -350,9 +360,10 @@ class AggregationAndScope(VaultCase):
         build_vault(self.root)
         report = scan(self.root, TODAY)
         for row in report["entities"]:
-            self.assertEqual(row["overdue"] + row["upcoming"] + row["undated"], row["open"])
+            self.assertEqual(row["overdue"] + row["upcoming"] + row["waiting"] + row["undated"],
+                             row["open"])
         totals = report["totals"]
-        self.assertEqual(totals["overdue"] + totals["upcoming"] + totals["undated"],
+        self.assertEqual(totals["overdue"] + totals["upcoming"] + totals["waiting"] + totals["undated"],
                          totals["open"])
 
     def test_a_wait_on_someone_is_open_but_never_upcoming(self):
@@ -360,7 +371,7 @@ class AggregationAndScope(VaultCase):
               "- [ ] Waiting on Jan: the export (since 2026-09-18)\n"
               "- [ ] Book the venue 📅 2026-09-30\n")
         self.assertEqual(scan(self.root, TODAY)["totals"],
-                         {"open": 2, "overdue": 0, "upcoming": 1, "undated": 0})
+                         {"open": 2, "overdue": 0, "upcoming": 1, "waiting": 1, "undated": 0})
 
     def test_a_dotted_name_scopes_the_whole_scan_to_one_project(self):
         build_vault(self.root)

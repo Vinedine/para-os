@@ -2,7 +2,7 @@
 // para-os-integration: granola 2026.12.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
 // Drop this file in <vault>/resources/scripts/ and run it there. By default every recent meeting is
 // written to THIS vault's triage/ as a dated Markdown note, ready for /para-triage to file.
-//   node granola.js            # DRY RUN: shows what it would write, touches nothing
+//   node granola.js            # DRY RUN: shows what it would write, writes nothing in a vault
 //   node granola.js --write    # actually create the notes
 //   node granola.js --days 14  # override the 30-day look-back window
 //

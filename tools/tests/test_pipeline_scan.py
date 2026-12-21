@@ -783,6 +783,12 @@ class Metrics(VaultCase):
         self.assertEqual(m["reached_promoting"], 1)
         self.assertEqual(m["median_days_opened_to_promoting"], {"n": 1, "median": None})
 
+    def test_a_won_deal_moved_back_still_counts_as_reached(self):
+        # The Won line is kept so the reach counts wherever the deal now sits.
+        write(self.root, "resources/ideas/vega/brief.md",
+              "# Vega\n\n**Stage:** Qualified (since 2026-08-20)\n**Opened:** 2026-07-01\n**Won:** 2026-08-15\n")
+        self.assertEqual(self.deal()["metrics"]["reached_promoting"], 1)
+
     def test_reached_promoting_counts_by_the_quarter_it_was_reached_in(self):
         # Reached last quarter: not this quarter's. Reached now with no Opened date:
         # counted, but it has no duration to add to the median.

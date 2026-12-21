@@ -353,9 +353,10 @@ class Phase1Map(VaultCase):
         write(self.root, "areas/business/brief.md", "# Business\n")
         write(self.root, "resources/ideas/thing/brief.md", "# Thing\n")
         (self.root / "resources/ideas/empty-one").mkdir(parents=True)
+        (self.root / "triage").mkdir()
         m = self.run_scan("1")["phase1"]["map"]
         self.assertEqual(m["entity_counts"], {"projects": 1, "areas": 1, "resources/ideas": 2})
-        self.assertIn("resources/ideas/empty-one", m["empty_leaf_dirs"])
+        self.assertEqual(m["empty_leaf_dirs"], ["resources/ideas/empty-one"])
 
 
 class Placeholders(VaultCase):
@@ -406,7 +407,9 @@ class DanglingLinks(VaultCase):
             "[mail](mailto:jan@example.com)",
             "[call](tel:+3212345678)",
             "[local](file:///C:/nope.md)",
-            "[tmpl](<placeholder>.md)", "",
+            "[tmpl](<placeholder>.md)",
+            "[brief]({{entity}}/brief.md)",
+            "[record](sources/YYYYMMDD%20Who%20-%20What.pdf)", "",
         ]) + "\n")
         self.assertEqual(self.run_scan("1")["phase1"]["dangling"], [])
 

@@ -240,9 +240,10 @@ def preconditions(vault, clone, ref):
 # ------------------------------------------------------------------------------------ map
 
 def empty_leaf_dirs(vault):
+    """Every empty folder but `triage/`, whose goal is to be empty."""
     out = []
     for d in vault_paths(vault):
-        if not d.is_dir():
+        if not d.is_dir() or d == vault / "triage":
             continue
         try:
             if not any(d.iterdir()):
