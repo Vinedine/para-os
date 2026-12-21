@@ -1465,6 +1465,20 @@ class ModulePages(VaultCase):
                   "## Browser\n\n- **Reaches:** web pages")
         self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm"]})
 
+    def test_a_connections_page_in_another_language_is_read_through_its_config(self):
+        # A Dutch page's field labels were never read, so its blocks were never compared.
+        self.declare("it", "## Connections\n\n- **Gmail** (connector): concepten.\n")
+        self.page("areas/it/brief.md")
+        write(self.root, "resources/scripts/it.config.json", json.dumps({"languages": {"nl": {
+            "may_change": "Mag veranderen", "no": ["Nee", "Geen"]}}}))
+        self.page("areas/it/connections.md",
+                  "## Gmail\n\n- **Mag veranderen:** Concepten, verstuurt nooit.\n\n"
+                  "## crm\n\n- **Mag veranderen:** Contacten.\n\n"
+                  "## Agenda\n\n- **Mag veranderen:** Nee.\n\n"
+                  "## Drive\n\n- **Mag veranderen:** geen\n\n"
+                  "## Files\n\n- **May change:** No.")
+        self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm"]})
+
     def test_a_scheduled_task_for_this_vault_is_on_the_it_page(self):
         self.declare("it")
         write(self.home, "tasks.json", json.dumps([

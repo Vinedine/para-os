@@ -865,8 +865,7 @@ def script_entries(vault, modules=()):
 
 
 CONNECTOR_TYPE_RE = re.compile(r"^connector\s*:\s*(.*)$", re.IGNORECASE)
-MAY_CHANGE_RE = re.compile(r"^\s*[-*]\s*\*\*May change:?\*\*:?\s*(.*)$", re.IGNORECASE)
-READ_ONLY_RE = re.compile(r"^(no|none)\b", re.IGNORECASE)
+IT_CONFIG = "resources/scripts/it.config.json"
 
 
 def connection_name(text):
@@ -908,9 +907,27 @@ def source_connectors(vault):
     return out
 
 
-def writers(text):
-    """The name of each block on the connections page whose `May change` field says it may
-    change something: anything but a value opening on `No`."""
+def field_words(vault):
+    """`(labels, nos)`: the connections page's `May change` label and the words opening a
+    read-only answer, in English and each language it.config.json adds (`may_change`, `no`)."""
+    labels, nos = ["May change"], ["No", "None"]
+    config = read_json(vault / IT_CONFIG)
+    languages = config.get("languages") if isinstance(config, dict) else None
+    for words in languages.values() if isinstance(languages, dict) else ():
+        words = words if isinstance(words, dict) else {}
+        no = words.get("no")
+        labels += [w for w in [words.get("may_change")] if isinstance(w, str) and w.strip()]
+        nos += [w for w in (no if isinstance(no, list) else [no])
+                if isinstance(w, str) and w.strip()]
+    return labels, nos
+
+
+def writers(text, labels=("May change",), nos=("No", "None")):
+    """The name of each block on the connections page whose `May change` field, under any of
+    `labels`, says it may change something: anything but a value opening on one of `nos`."""
+    field_re = re.compile(r"^\s*[-*]\s*\*\*(?:%s):?\*\*:?\s*(.*)$"
+                          % "|".join(map(re.escape, labels)), re.I)
+    read_only = re.compile(r"^(?:%s)\b" % "|".join(map(re.escape, nos)), re.I)
     out, block = [], None
     for _, line in live_lines(split_lines(text)):
         heading = HEADING_RE.match(line)
@@ -918,9 +935,9 @@ def writers(text):
             block = heading.group(2) if len(heading.group(1)) == 2 else \
                 None if len(heading.group(1)) == 1 else block
             continue
-        field = MAY_CHANGE_RE.match(line)
+        field = field_re.match(line)
         value = field.group(1).strip() if field else ""
-        if block and value and not READ_ONLY_RE.match(value):
+        if block and value and not read_only.match(value):
             out.append(connection_name(block))
     return out
 
@@ -1068,7 +1085,7 @@ def module_pages(vault, decl, clone, ref):
         for key, names, where in (
                 ("servers_not_on_connections_page", list(servers), page),
                 ("connectors_not_on_connections_page", source_connectors(vault), page),
-                ("writers_not_in_connections", writers(page), listed)):
+                ("writers_not_in_connections", writers(page, *field_words(vault)), listed)):
             unnamed = [name for name in names if not names_connection(where, name)]
             if unnamed:
                 found[key] = unnamed

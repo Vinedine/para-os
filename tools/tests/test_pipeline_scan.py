@@ -515,6 +515,14 @@ class NextStep(VaultCase):
             with self.subTest(cell=cell):
                 self.assertEqual(self.row_entity(cell)["next_step"]["date"], "2026-09-25")
 
+    def test_a_wait_is_due_only_where_it_carries_a_calendar_date(self):
+        # A wait carries no due date, yet its "by" or since date read as one and showed it overdue.
+        for cell, due in (("Waiting on Ray: the signed quote, promised by 2026-09-25 (since 2026-09-10)", None),
+                          ("Waiting on [Ray](../network/ray.md): his answer on 2026-09-25", None),
+                          ("Waiting on Ray: the quote 📅 2026-09-25", "2026-09-25")):
+            with self.subTest(cell=cell):
+                self.assertEqual(self.row_entity(cell)["next_step"]["date"], due)
+
     def test_a_by_date_outranks_an_earlier_on_date(self):
         # Issue #173: the first attached date won, so the presentation date read as the due date.
         for cell, due in (
