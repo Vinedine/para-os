@@ -1477,8 +1477,9 @@ class ModulePages(VaultCase):
                   "## Agenda\n\n- **Mag veranderen:** Nee.\n\n"
                   "## Drive\n\n- **Mag veranderen:** geen\n\n"
                   "## Sheets\n\n- **May change:** Nope! Read only.\n\n"
+                  "## Notes\n\n- **May change:** Notebooks, on the owner's yes.\n\n"
                   "## Files\n\n- **May change:** No.")
-        self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm"]})
+        self.assertEqual(self.findings(), {"writers_not_in_connections": ["crm", "Notes"]})
 
     def test_a_scheduled_task_for_this_vault_is_on_the_it_page(self):
         self.declare("it")

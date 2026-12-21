@@ -30,8 +30,9 @@ without running this script.
 The words are English. A page in another language is read, and its picture drawn,
 in that language when `it.config.json` beside this script names it under
 `languages`, each language a set of the keys of `LANG["en"]` below, any key it leaves
-out taken from English (`may_change` and `no` are /para-deep-clean's); the page's language is the one whose `conn` header its table
-of data flows carries.
+out taken from English; the page's language is the one whose `conn` header its table
+of data flows carries. A language may also give /para-deep-clean's `may_change` (a
+text) and `no` (a text or a list), which this script does not read.
 
 Dry run by default: prints what it would draw and every warning. --write writes
 systems-map.svg beside the page, --out writes elsewhere, and --check exits 1 when the
