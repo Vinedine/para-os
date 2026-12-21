@@ -254,7 +254,7 @@ def render_note(thread, subject, messages, read, routed_line, content_line):
     for message in messages:
         text = str(message.get("text") or message.get("preview") or "").strip()
         lines += ["", f"**{sender(message)}**, {message['instant'].isoformat()}", "",
-                  text or EMPTY[thread["text"]]]
+                  text or EMPTY.get(thread.get("text"), EMPTY["body"])]
     return "\n".join(lines) + "\n"
 
 
