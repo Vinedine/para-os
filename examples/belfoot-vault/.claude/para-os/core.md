@@ -76,7 +76,7 @@ Folders and structural files in English; content in its source's language, untra
 
 ## Memory
 
-This vault is the memory: never the agent's built-in memory, a `memory/` folder or session logs. A durable fact goes in the file it describes before the turn ends: what the conversation settled that no file holds (a date, a decision and its reason, an action done or promised) is written, or asked about in one question, not left as an offer for later. Each reply ends with `Close: ready` when closing would lose nothing (written-down open work does not count), else `Close: not yet, <what closing would lose>`. A draft to send follows `para-shared/drafting.md`.
+This vault is the memory: never the agent's built-in memory, a `memory/` folder or session logs. A durable fact the conversation settled or the reply names (a date, a decision and its reason, an action done or promised, a check not done) goes in the file it describes before the turn ends, or becomes one question, not an offer. Each reply ends with `Close: ready` when closing would lose nothing (an unanswered question counts, written-down work does not), else `Close: not yet, <what closing would lose>`. A draft to send follows `para-shared/drafting.md`.
 
 ## Integration scripts and their state
 

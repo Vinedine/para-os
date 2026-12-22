@@ -68,6 +68,21 @@ test('a git vault: this session\'s uncommitted edit shows, and clears the verdic
   expect(await band($)).toBe('Not yet · 1 edited, not committed · open 1m · health ok · Claude: ready')
 })
 
+test('a question right before Close: ready keeps the band at not yet; one answered in the reply does not', async ($, on) => {
+  const { clock } = world(on, { git: '', triage: 0, scan: card('ok', { last_edit: 'ok', triage: 'ok', deep_clean: 'ok', template: 'ok', waits: 'ok' }) })
+  await $.session.start({ cwd: VAULT, surface: 'desktop', isInteractive: true } as any)
+  await clock.advance(5)
+  const reply = async (answer: string) => {
+    await $.turn.complete({ answer, text: answer, reason: 'end_turn' } as any)
+    return band($)
+  }
+  const open = 'Not yet · open 1m · health ok · Claude: not yet: a question is open'
+  const ready = 'Can close · open 1m · health ok · Claude: ready'
+  expect(await reply('Drafted.\n\nShall I send it?\n\nClose: ready')).toBe(open)
+  expect(await reply('Drafted.\n\n**Shall I send it?**\n\n**Close: ready**')).toBe(open)
+  expect(await reply('Why did it fail? The path was wrong.\n\nFixed.\n\nClose: ready')).toBe(ready)
+})
+
 test('a vault below its repo root: git names paths from the root, and the edit still shows', async ($, on) => {
   const w = { git: ' M vault/notes.md\0 M elsewhere.md\0', prefix: 'vault/', triage: 0, scan: card('ok', { last_edit: 'ok', triage: 'ok', deep_clean: 'ok', template: 'ok', waits: 'ok' }) }
   const { clock } = world(on, w)
