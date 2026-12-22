@@ -7,8 +7,7 @@ import type { Chat, Files, Health } from '../types'
 // files this session's file tools wrote, read by the mod and shown only when there are
 // some (a vault without git, or a clean one, has nothing to say). Chat: Claude's own
 // verdict, the last "Close:" line of each reply, which the vault's Memory rule asks
-// for (a mod's prompt.compose does not reach the main conversation in the desktop
-// app). Beside the verdict, for the operator: how long the session has been open,
+// for. Beside the verdict, for the operator: how long the session has been open,
 // what waits in triage/, and the vault's health card.
 
 const files = atom({ plugin: 'para-close-status', key: 'files' } as const, null)
@@ -37,12 +36,18 @@ let healthRunning = false
 
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 
-// The last "Close:" line of a reply, or null when there is none.
+// The last "Close:" line of a reply, or null when there is none. A "ready" right
+// after a question is not taken: the answer is still open. A quoted one asks nothing.
 function verdict(answer: string): Chat | null {
-  const lines = answer.split('\n').map((l) => l.replace(/^[\s*_`>-]+|[\s*_`]+$/g, ''))
+  const raw = answer.split('\n')
+  const lines = raw.map((l) => l.replace(/^[\s*_`>-]+|[\s*_`]+$/g, ''))
   for (let i = lines.length - 1; i >= 0; i--) {
     const m = /^Close:\s*(ready|not yet)\b[\s,:.]*(.*)$/i.exec(lines[i] ?? '')
-    if (m) return { ready: (m[1] ?? '').toLowerCase() === 'ready', note: (m[2] ?? '').trim() }
+    if (!m) continue
+    const ready = (m[1] ?? '').toLowerCase() === 'ready'
+    const before = raw.slice(0, i).filter((l) => !/^[\s*-]*$/.test(l)).pop() ?? ''
+    if (ready && /^(?!\s*>).*\?[\s*_)\]]*$/.test(before)) return { ready: false, note: 'a question is open' }
+    return { ready, note: (m[2] ?? '').trim() }
   }
   return null
 }
