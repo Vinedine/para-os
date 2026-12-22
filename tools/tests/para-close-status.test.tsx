@@ -68,7 +68,7 @@ test('a git vault: this session\'s uncommitted edit shows, and clears the verdic
   expect(await band($)).toBe('Not yet · 1 edited, not committed · open 1m · health ok · Claude: ready')
 })
 
-test('a question right before Close: ready keeps the band at not yet; one answered in the reply does not', async ($, on) => {
+test('a question right before Close: ready keeps the band at not yet; one answered or quoted in the reply does not', async ($, on) => {
   const { clock } = world(on, { git: '', triage: 0, scan: card('ok', { last_edit: 'ok', triage: 'ok', deep_clean: 'ok', template: 'ok', waits: 'ok' }) })
   await $.session.start({ cwd: VAULT, surface: 'desktop', isInteractive: true } as any)
   await clock.advance(5)
@@ -80,7 +80,12 @@ test('a question right before Close: ready keeps the band at not yet; one answer
   const ready = 'Can close · open 1m · health ok · Claude: ready'
   expect(await reply('Drafted.\n\nShall I send it?\n\nClose: ready')).toBe(open)
   expect(await reply('Drafted.\n\n**Shall I send it?**\n\n**Close: ready**')).toBe(open)
+  expect(await reply('Is it sent (yes, or not yet)?\r\n\r\nClose: ready')).toBe(open)
+  expect(await reply('Shall I send it?\n\n---\n\nClose: ready')).toBe(open)
   expect(await reply('Why did it fail? The path was wrong.\n\nFixed.\n\nClose: ready')).toBe(ready)
+  expect(await reply('Saved:\n\n```\nCould you confirm the date?\n```\n\nClose: ready')).toBe(ready)
+  expect(await reply('Saved:\n\n> Could you confirm the date?\n\nClose: ready')).toBe(ready)
+  expect(await reply('The draft ends "Could you confirm the date?"\n\nClose: ready')).toBe(ready)
 })
 
 test('a vault below its repo root: git names paths from the root, and the edit still shows', async ($, on) => {
