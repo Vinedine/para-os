@@ -1,13 +1,14 @@
-# Runs the repo's contract checks and every test suite on each pull request, on pushes to main,
-# stable and feat/ branches, and on demand from the Actions tab. --no-vendor skips `claude plugin
-# validate`, which needs the Claude CLI and an account; run tools/check.py without it before
-# shipping a revision.
+# Runs the repo's contract checks and every test suite on each pull request, on pushes to main and
+# stable, and on demand from the Actions tab. A feature branch runs on its pull request only: its
+# push would ask for a second macOS runner, and a required job that gets none blocks the merge.
+# --no-vendor skips `claude plugin validate`, which needs the Claude CLI and an account; run
+# tools/check.py without it before shipping a revision.
 name: check
 
 on:
   pull_request:
   push:
-    branches: [main, stable, "feat/**"]
+    branches: [main, stable]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +38,13 @@ jobs:
             runner: ubuntu-24.04
           - os: ubuntu-latest
             python: "3.14"
+          # An Intel Mac on the same macOS: GitHub runs short of the arm64 ones `macos-latest`
+          # takes, and nothing here depends on the processor.
+          - os: macos-latest
+            python: "3.12"
+            runner: macos-26-intel
     runs-on: ${{ matrix.runner || matrix.os }}
+    timeout-minutes: 15  # a run takes 1 to 3; a machine that freezes would else hold it for hours
     steps:
       - uses: actions/checkout@v7
         with:
