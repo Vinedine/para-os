@@ -66,6 +66,15 @@ function paths(stdout: string): string[] {
   return out
 }
 
+// Whether a folder in triage/ holds anything but hidden and system files, as the scan counts it.
+const hidden = (name: string) => /^\.|^(desktop\.ini|thumbs\.db)$/i.test(name)
+async function holdsFile($: EngineInterface, dir: string): Promise<boolean> {
+  const entries = (await $.fs.list(dir).catch(() => [])).filter((x) => !hidden(x.name))
+  if (entries.some((x) => x.kind === 'file')) return true
+  for (const x of entries) if (x.kind === 'dir' && (await holdsFile($, `${dir}/${x.name}`))) return true
+  return false
+}
+
 async function scan($: EngineInterface): Promise<Files> {
   const cwd = await $.session.cwd()
   const { startedAt } = await $.session.usage()
@@ -79,7 +88,11 @@ async function scan($: EngineInterface): Promise<Files> {
   const fromSession = changed.filter((p) => mine.has(norm(`${cwd}/${p}`))).length
   let triage: number | null = null
   const entries = await $.fs.list(`${cwd}/triage`).catch(() => null)
-  if (entries) triage = entries.filter((x) => x.kind === 'file' && !x.name.startsWith('.') && x.name !== 'README.md').length
+  if (entries) {
+    const seen = entries.filter((x) => !hidden(x.name))
+    triage = seen.filter((x) => x.kind === 'file' && x.name !== 'README.md').length
+    for (const x of seen) if (x.kind === 'dir' && (await holdsFile($, `${cwd}/triage/${x.name}`))) triage++
+  }
   return { isGit, uncommitted: changed.length, fromSession, triage, startedAt }
 }
 

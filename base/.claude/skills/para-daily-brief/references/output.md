@@ -30,7 +30,8 @@ The terminal layout, filtered to the argument's sections.
 
 ## 🚩 Health flags
 - <flag lines>
-**Vault health:** <healthy | watch | needs care> · <each signal of the scan's `health` at watch or care, with its figure>
+**Vault health:** <healthy | watch | needs care>
+- <each signal of the scan's `health` at watch or care: what is wrong, with its figure> - <its `fix`>
 
 ## 💡 Ideas (N)
 - <idea-name> - touched <YYYY-MM-DD> - <Stage line, when present>
@@ -38,6 +39,7 @@ The terminal layout, filtered to the argument's sections.
 
 ## 📥 Triage (N to process) - /para-triage
 - [<filename>](triage/<filename>)
+- [<folder>/](triage/<folder>/) - <N files>
 - sign-in and security codes: N
 
 ---
@@ -53,6 +55,8 @@ The terminal layout, filtered to the argument's sections.
 📊 Vault state shows the top 10 entities by open count, the rest on the `(+N more)` line, in a fenced block, projects first, then areas after a blank line: bars 10 wide, the row's `bar` in `█`, padded with `░`. In `all`, append one full section per bucket, each a complete list in the Now line format, after Health flags.
 
 **Line rules:** one line per task; link text `<scope>:<line>`, or `<person>:<line>` from the scan's `person` field for a contact item. **A long task text is cut, never wrapped:** links and emphasis reduced to their text, then its bold lead, else its first clause, at most 100 characters. **A heading's `(N)` counts the items rendered under it.**
+
+**A health line is read by someone who has never heard of the signal**: say what is wrong in plain words of the operator's language, never by the signal's name alone. In its `fix`, a command stays as typed and a quoted question takes their language too.
 
 **Percent-encode every link target** (spaces, commas, `#`, `&`, brackets), never the link text.
 

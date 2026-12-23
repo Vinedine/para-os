@@ -201,6 +201,8 @@ def flag_drill(scan, flag):
         if kind == "undated_majority":
             return [task_id(t) for t in scan["tasks"] if t["lane"] == "undated"], []
         return [task_id(t) for t in tasks_at(scan, raised[kind])], []
+    if kind == "deep_clean_asked":
+        return [task_id(t) for t in tasks_at(scan, raised[kind]["items"])], []
     if kind in ("misplaced", "over_grown_briefs", "stray_checkboxes"):
         rows = sum(raised[kind].values(), []) if kind == "misplaced" else raised[kind]
         if not rows:
@@ -289,27 +291,22 @@ def triage(scan):
 
 
 LEVEL_WORDS = {"ok": "healthy", "watch": "watch", "care": "needs care", "unknown": "not judged"}
-# Each signal of the health card: its label, what it measures, why it matters, what to do.
+# Each signal of the health card: its label, what it measures, why it matters.
 HEALTH_SIGNALS = (
     ("last_edit", "Last edit", "When any action file last changed.",
-     "A vault nobody edits stops being the truth, and the work moves back to mail and memory.",
-     "Ask who should be using it."),
-    ("triage", "Triage", "Loose items in triage/ and how long the oldest has waited.",
-     "Triage is the inbox: an old item is a decision nobody made.", "Run /para-triage."),
+     "A vault nobody edits stops being the truth, and the work moves back to mail and memory."),
+    ("triage", "Triage", "Files and folders in triage/ and how long the oldest has waited.",
+     "Triage is the inbox: an old item is a decision nobody made."),
     ("auto_triage", "Auto-triage", "The last unattended triage run, and whether a proposal waits.",
-     "It files the easy items, so a person decides only the rest.",
-     "Read a waiting proposal in the next /para-triage."),
+     "It files the easy items, so a person decides only the rest."),
     ("deep_clean", "Deep clean", "When a /para-deep-clean pass last ran.",
-     "It catches what a daily brief cannot: stale briefs, dangling links, overgrown files.",
-     "Run /para-deep-clean once a month."),
+     "It catches what a daily brief cannot: stale briefs, dangling links, overgrown files."),
     ("template", "Template", "Template revisions the vault has not had.",
-     "Fixes and new rules reach a vault only through an upgrade.", "Run /para-upgrade."),
+     "Fixes and new rules reach a vault only through an upgrade."),
     ("waits", "Waits", "Waiting on lines older than two weeks.",
-     "A wait nobody chases is a promise quietly dropped.", "Chase or drop each one."),
+     "A wait nobody chases is a promise quietly dropped."),
     ("skills", "Skills review", "Skills not reviewed against the model running now.",
-     "A stronger model needs fewer instructions, so an older skill may carry text that can go.",
-     "Run /para-upgrade for a kit skill; review one of your own, then set its "
-     "`<!-- reviewed with: <model id> -->` line."),
+     "A stronger model needs fewer instructions, so an older skill may carry text that can go."),
 )
 
 
@@ -344,8 +341,8 @@ def health_card(scan):
     return {"level": h["level"], "word": LEVEL_WORDS[h["level"]],
             "rows": [{"key": key, "label": label, "level": h["signals"][key]["level"],
                       "value": signal_value(key, h["signals"][key]), "what": what, "why": why,
-                      "fix": plain(fix)}
-                     for key, label, what, why, fix in HEALTH_SIGNALS]}
+                      "fix": plain(h["signals"][key]["fix"])}
+                     for key, label, what, why in HEALTH_SIGNALS]}
 
 
 def page_data(scan, judgment, mechanical, local, name=None):
@@ -445,7 +442,8 @@ def mechanical_flags(scan):
         why = {"archive": "archive hygiene requires zero", "resources": "`resources/` never "
                "holds one", "areas/network": "this vault's contact cards hold none"}
         out.append({"text": f"**Open checkboxes {' and '.join(parts)}** - "
-                            + ", and ".join(why[b] for b, _ in fired if b in why),
+                            + ", and ".join(why.get(b, f"the work of `{b}/` is tracked elsewhere")
+                                            for b, _ in fired),
                     "kind": "misplaced"})
     late = raised.get("waiting_too_long") or []
     if late:
@@ -477,6 +475,13 @@ def mechanical_flags(scan):
     if due:
         out.append(f"**Last `/para-deep-clean` {due['last']}** ({due['days']} days ago)"
                    if due["last"] else "**No `/para-deep-clean` recorded**")
+    asked = raised.get("deep_clean_asked")
+    if asked:
+        a = asked["items"][0]
+        out.append({"text": f"**A deep clean ran on {asked['last']}, and "
+                            f"{file_label(scan, a['file'])}:{a['line']} still asks for one** - "
+                            f"done, or still wanted?",
+                    "kind": "deep_clean_asked"})
     for r in raised.get("silent_sources") or []:
         out.append({"text": f"**{r['source']}: ledger unreadable** - its silence is unknown"
                     if r.get("error") else

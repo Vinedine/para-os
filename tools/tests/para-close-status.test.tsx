@@ -19,7 +19,7 @@ function card(level: string, signals: Record<string, string>) {
 }
 
 // The world beneath the mod: a vault folder, its triage/, git or not, and the scan.
-function world(on: any, opts: { git: string | null; prefix?: string; triage: number; scan: string | null }) {
+function world(on: any, opts: { git: string | null; prefix?: string; triage: number; folders?: Record<string, string[]>; scan: string | null }) {
   const clock = mock.clock(on, { now: START + 60000 })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: VAULT }))
@@ -27,9 +27,13 @@ function world(on: any, opts: { git: string | null; prefix?: string; triage: num
   on('tool.register', () => ({ value: {} }))
   on('tool.call', () => ({ result: {} }))
   on('turn.complete', (_: any, e: any) => ({ text: e.text }))
-  on('fs.list', () => ({
-    value: Array.from({ length: opts.triage }, (_, i) => ({ name: `item ${i}.md`, kind: 'file', path: `${VAULT}/triage/item ${i}.md` })),
-  }))
+  on('fs.list', (_: any, e: any) => {
+    const entry = (name: string, kind: string) => ({ name, kind, path: `${e.path}/${name}` })
+    const folder = Object.entries(opts.folders ?? {}).find(([name]) => e.path.replace(/\\/g, '/').endsWith(`/triage/${name}`))
+    if (folder) return { value: folder[1].map((name) => entry(name, 'file')) }
+    const items = Array.from({ length: opts.triage }, (_, i) => entry(`item ${i}.md`, 'file'))
+    return { value: [...items, ...Object.keys(opts.folders ?? {}).map((name) => entry(name, 'dir'))] }
+  })
   const runs: string[][] = []
   on('process.run', (_: any, e: any) => {
     runs.push(e.argv)
@@ -96,6 +100,13 @@ test('a vault below its repo root: git names paths from the root, and the edit s
   await $.turn.complete({ answer: 'Close: ready', text: 'Close: ready', reason: 'end_turn' } as any)
   await $.tool.call({ tool: 'Edit', file_path: `${VAULT}/notes.md`, old_string: 'a', new_string: 'b' } as any)
   expect(await band($)).toBe('Not yet · 1 edited, not committed · open 1m · health ok · Claude: ready')
+})
+
+test('a folder in triage counts as one item, unless it holds only a system file', async ($, on) => {
+  const { clock } = world(on, { git: null, triage: 1, folders: { scans: ['a.pdf', 'b.pdf'], empty: ['desktop.ini'] }, scan: card('ok', { last_edit: 'ok', triage: 'ok', deep_clean: 'ok', template: 'ok', waits: 'ok' }) })
+  await $.session.start({ cwd: VAULT, surface: 'desktop', isInteractive: true } as any)
+  await clock.advance(5)
+  expect(await band($)).toContain('2 in triage')
 })
 
 test('a scan that fails reads unknown, never healthy', async ($, on) => {

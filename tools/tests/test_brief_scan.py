@@ -234,6 +234,20 @@ class HealthFlags(VaultCase):
         write(self.root, "projects/busy/actions.md", f"# busy\n\n{items}\n{waits}\n")
         self.assertEqual(scan(self.root, TODAY)["flags"]["over_threshold"], [])
 
+    def test_an_action_asking_for_a_deep_clean_already_run_is_flagged(self):
+        home = self.root / "home"
+        write(self.root, "areas/ops/actions.md", "# ops\n\n"
+              "- [ ] Run the deep clean 📅 2026-09-18\n- [ ] Plan the next deep clean 📅 2026-10-20\n"
+              "- [ ] Clean the office\n- [ ] Next deep clean 🛫 2026-10-20\n"
+              "- [ ] Waiting on Ann: price of the carpet deep clean (since 2026-09-20)\n\n## Recurring\n- [ ] Deep clean 🔁 every month 📅 2026-09-20\n")
+        asked = lambda: scan(self.root, TODAY, paraos_home=home)["flags"]["deep_clean_asked"]
+        self.assertIsNone(asked())
+        write(home, f"data/deep-clean/{self.root.name}.txt", "2026-09-19\n")
+        self.assertEqual(asked(), {"last": "2026-09-19",
+                                   "items": [{"file": "areas/ops/actions.md", "line": 3}]})
+        write(home, f"data/deep-clean/{self.root.name}.txt", "2026-07-01\n")
+        self.assertIsNone(asked())
+
     def test_a_file_at_the_cap_stays_quiet(self):
         items = "\n".join(f"- [ ] Item {n}" for n in range(OPEN_ITEM_CAP))
         write(self.root, "projects/busy/actions.md", f"# busy\n\n{items}\n")
@@ -329,6 +343,16 @@ class HealthFlags(VaultCase):
         self.assertEqual(got["flags"]["over_threshold"], [])
         self.assertEqual(got["flags"]["falsely_overdue"], [])
         self.assertEqual(got["lanes"].get("overdue", []), [])
+        self.assertEqual([k for k, rows in got["flags"]["misplaced"].items() if rows], ["areas/support"])
+        write(self.root, "areas/support/log.md", "# Log\n\n- [ ] Ticket 41\n")
+        self.assertEqual(scan(self.root, TODAY)["flags"]["stray_checkboxes"], [])
+
+    def test_a_box_below_never_contact_cards_is_still_a_stray_one(self):
+        write(self.root, "CLAUDE.md", "# Vault\n\n### Where a checkbox may live\n\n"
+              "| Bucket | `actions.md` | State |\n|---|---|---|\n| `areas/network/` | never | none |\n")
+        write(self.root, "areas/network/acme/notes.md", "# Notes\n\n- [ ] Call Ann\n")
+        self.assertEqual([r["file"] for r in scan(self.root, TODAY)["flags"]["stray_checkboxes"]],
+                         ["areas/network/acme/notes.md"])
 
     def test_open_work_anywhere_under_an_entity_or_in_a_contact_file_keeps_it_off(self):
         write(self.root, "areas/properties/main-street-4/actions.md",
@@ -514,6 +538,18 @@ class IdeasAndTriage(VaultCase):
         build_vault(self.root)
         self.assertEqual(scan(self.root, TODAY)["triage"],
                          ["20260919 Something - Note.md"])
+
+    def test_a_folder_in_triage_is_one_item_with_its_file_count(self):
+        build_vault(self.root)
+        write(self.root, "triage/scans/a.pdf", "x")
+        write(self.root, "triage/scans/2026/b.pdf", "x")
+        write(self.root, "triage/scans/.DS_Store", "x")
+        write(self.root, "triage/empty/.gitkeep", "")
+        write(self.root, "triage/synced/desktop.ini", "x")
+        write(self.root, "triage/repo/.git/config", "x")
+        got = scan(self.root, TODAY)
+        self.assertEqual(got["triage"], ["20260919 Something - Note.md", "scans/"])
+        self.assertEqual(got["triage_preview"]["scans/"], {"subject": "scans/ (2 files)"})
 
     def test_an_idea_carries_its_stage_date_its_revisit_sentence_and_what_names_it(self):
         build_vault(self.root)
@@ -1162,8 +1198,8 @@ class Health(VaultCase):
         self.assertEqual(self.card()["signals"]["triage"]["level"], "watch")
 
     def test_the_deep_clean_stamp_reads_by_its_age(self):
-        self.assertEqual(self.card()["signals"]["deep_clean"],
-                         {"level": "watch", "last": None, "days": None})
+        got = self.card()["signals"]["deep_clean"]
+        self.assertEqual((got["level"], got["last"], got["days"]), ("watch", None, None))
         for days, want in ((10, "ok"), (40, "watch"), (70, "care")):
             stamp = (self.today - timedelta(days=days)).isoformat()
             write(self.home, "data/deep-clean/vault.txt", stamp + "\n")
@@ -1196,7 +1232,21 @@ class Health(VaultCase):
         since = (self.today - timedelta(days=30)).isoformat()
         write(self.vault, "areas/business/actions.md",
               "".join(f"- [ ] Waiting on Jan: part {n} (since {since})\n" for n in range(3)))
-        self.assertEqual(self.card()["signals"]["waits"], {"level": "care", "count": 3})
+        got = self.card()["signals"]["waits"]
+        self.assertEqual((got["level"], got["count"]), ("care", 3))
+
+    def test_every_signal_says_what_to_type(self):
+        for key, signal in self.card()["signals"].items():
+            self.assertRegex(signal["fix"], r"^Type [`\"]", key)
+
+    def test_a_folder_in_triage_ages_by_the_oldest_file_inside(self):
+        write(self.vault, "triage/scans/deep/letter.pdf", "x")
+        write(self.vault, "triage/scans/new.pdf", "x")
+        with self.arrived("triage/scans/deep/letter.pdf", 20):
+            got = self.card()["signals"]["triage"]
+        self.assertEqual((got["level"], got["items"], got["oldest_days"]), ("care", 2, 20))
+        # /para-triage asks nothing about a folder, so the fix names the folder.
+        self.assertEqual(got["fix"], 'Type `/para-triage`. Type "go through triage/scans/ with me".')
 
     def test_skills_read_by_their_review_stamp(self):
         write(self.vault, ".claude/skills/alpha/SKILL.md",

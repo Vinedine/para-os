@@ -1772,14 +1772,17 @@ def misplaced_checkboxes(vault, with_closed=False):
 def other_checkbox_paths(vault):
     """Every `.md` under `projects/` and `areas/` that is not an action file, a contact file
     (action_files() already covers both) or a record, and carries at least one open
-    checkbox: the boxes no brief counts, in a log, a plan or a meeting note."""
+    checkbox: the boxes no brief counts, in a log, a plan or a meeting note. Never in a folder
+    the vault declares `never`, whose boxes `misplaced_checkboxes` reports, but for
+    `areas/network/`, where it reads the cards alone."""
     vault = Path(vault)
     action_set = set(action_files(vault))
+    never = [f for f in never_folders(vault) if f != "areas/network"]
     out = []
     for bucket in ("projects", "areas"):
         for path in vault_paths(vault, "*.md", (), bucket):
             if path in action_set or path.name == "actions.md" or \
-                    is_record(path.relative_to(vault)):
+                    is_record(path.relative_to(vault)) or under_any(rel_posix(vault, path), never):
                 continue
             if open_tasks(path):
                 out.append(path)
@@ -1972,16 +1975,31 @@ def over_grown_briefs(vault):
     return sorted(rows, key=lambda r: -r["lines"])
 
 
+def _hidden(name):
+    """A dotfile, or a file the system leaves in a folder: never an item."""
+    return name.startswith(".") or name.lower() in ("desktop.ini", "thumbs.db")
+
+
 def triage_items(vault):
     """The direct file children of triage/. A hidden or system file is not an item, and a PDF
     and its extracted markdown twin are one."""
     base = Path(vault) / "triage"
     if not base.is_dir():
         return []
-    files = [p for p in sorted(base.iterdir()) if p.is_file() and not p.name.startswith(".")
-             and p.name.lower() not in ("desktop.ini", "thumbs.db")]
+    files = [p for p in sorted(base.iterdir()) if p.is_file() and not _hidden(p.name)]
     pdfs = {p.stem for p in files if p.suffix.lower() == ".pdf"}
     return [p.name for p in files if not (p.suffix.lower() == ".md" and p.stem in pdfs)]
+
+
+def triage_folders(vault):
+    """`{name, files}` for each folder in triage/ that holds a file, hidden and system ones and
+    what lies in a hidden folder aside: what `triage_items` leaves out. `files` are paths."""
+    base = Path(vault) / "triage"
+    out = [{"name": d.name, "files": [p for p in sorted(d.rglob("*")) if p.is_file()
+                                      and not any(map(_hidden, p.relative_to(d).parts))]}
+           for d in sorted(base.iterdir()) if d.is_dir() and not _hidden(d.name)] \
+        if base.is_dir() else []
+    return [r for r in out if r["files"]]
 
 
 def triage_proposals(proposals_dir, vault):

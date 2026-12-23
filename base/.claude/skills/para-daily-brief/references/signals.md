@@ -14,6 +14,7 @@
 - **Nothing open:** one line each for the first three the scan lists: `<entity>: nothing open`
 - **Over-grown brief:** one line per offender, `<file>: N lines - content grooming via /para-deep-clean`.
 - **Deep clean due:** `last /para-deep-clean <date> (N days ago)`, or `no /para-deep-clean recorded` where the scan's `last` is null.
+- **Deep clean already done:** `a deep clean ran on <date>, and <scope>:<line> still asks for one - done, or still wanted?`
 - **Silent source:** one line per source, `<source>: nothing since <date> (N days)`. A ledger that cannot be read is flagged, never passed ([para-shared/absent-is-not-zero.md](../../para-shared/absent-is-not-zero.md)).
 
 ## Step 4d: Ideas lane
@@ -26,7 +27,7 @@ For the Next action, read the root `README.md`'s `## Vision` section on every ru
 
 ## Step 5b: Check the triage folder
 
-The terminal brief lists the scan's `triage` by name only; `triage_preview`, each item's sender and subject, is the dashboard's. `unattended`, where set, goes beside the count in one clause.
+The terminal brief lists the scan's `triage` by name only, a folder with its file count; `triage_preview`, each item's sender and subject, is the dashboard's. `unattended`, where set, goes beside the count in one clause.
 
 ## Step 5c: Build the agenda
 
