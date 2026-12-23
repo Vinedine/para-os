@@ -19,7 +19,7 @@ Every finding below is a field of the `--phase 1` scan except four the agent jud
 - **Wikilinks** (`wikilinks`), which the dangling check cannot see: propose the vault's normal link form to the note each `resolved` to, a piped alias keeping its display text.
 - **Uncited contacts** (`uncited_contacts`): a carded person named in a live file that never links the card. Propose linking the first mention per file. Contact details beside a mention (`inline_contact_details`) move to the card; `names_on_line` lists every carded name on the line, so **never attribute an email or phone by same-line proximity**. Drop third-party verbatim files wherever they are filed, and records that are evidence in all but folder name (a usage review, a digest, a run log); `uncited_exempt` names those a path proxy already dropped, for the operator to override.
 - **Archive vs active**: a live entity whose README marks it sold, closed, completed, rejected or superseded, for `/para-archive`.
-- **Duplicates** (`duplicates.groups`), by content hash, so [one list and one yes](../../para-shared/operating-discipline.md#approval-discipline); a `cross_entity` group is its own finding. Name what `duplicates.skipped` lists.
+- **Duplicates** (`duplicates.groups`), by content hash: [one list and one yes](../../para-shared/operating-discipline.md#approval-discipline), but a `cross_entity` group is its own finding and question. Name what `duplicates.skipped` lists.
 - **Sync conflict copies** (`conflict_copies`): report each with its `survivor`, and propose nothing before the operator has compared both ([Deleting a file](../../para-shared/operating-discipline.md#deleting-a-file)).
 - **One figure, two values** (`figure_pairs`): a roll-up file states a figure about an entity that its own file does not. Name the file that should own it and propose links in place of the copies. Which value is right is Step 3.5's question.
 - **A second route to one source** (`scripts`): an `unmarked` script that reads a source a `marked` integration or a `connector:` row already reads. Propose removing it, or reporting what the integration lacks.
@@ -57,4 +57,4 @@ One table before anything is applied:
 
 ## Step 1.4 - Apply
 
-Lossless changes first, deletions last, each its own question but for the duplicates, per [Deleting a file](../../para-shared/operating-discipline.md#deleting-a-file). Move per [Moving an entity folder](../../para-shared/operating-discipline.md#moving-an-entity-folder), then re-run the dangling check.
+Lossless changes first, deletions last, each its own question but for that list of duplicates, per [Deleting a file](../../para-shared/operating-discipline.md#deleting-a-file). Move per [Moving an entity folder](../../para-shared/operating-discipline.md#moving-an-entity-folder), then re-run the dangling check.
