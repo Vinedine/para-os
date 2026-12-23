@@ -44,6 +44,7 @@ jobs:
             python: "3.12"
             runner: macos-26-intel
     runs-on: ${{ matrix.runner || matrix.os }}
+    timeout-minutes: 15  # a run takes 1 to 3; a machine that freezes would else hold it for hours
     steps:
       - uses: actions/checkout@v7
         with:
