@@ -337,7 +337,7 @@ class OwnRules(VaultCase):
         self.assertEqual(own["start_words"], own["words"] + own["kit_words"])
 
     def test_a_file_over_the_cap_is_one_finding_with_its_largest_sections(self):
-        head = "# Vault\n\n"
+        head = "# Vault\n\n@.claude/para-os/core.md\n\n"
         sections = "".join(f"## Part {n}\n\n" + "word " * (n * 50) + "\n\n" for n in range(1, 7))
         used = len((head + sections).split())
         at_cap = head + sections + "word " * (clean_scan.OWN_FILE_CAP - used)
@@ -349,6 +349,10 @@ class OwnRules(VaultCase):
         self.assertEqual((len(words), words), (5, sorted(words, reverse=True)))
         self.assertEqual(over["largest"][-1]["heading"], "Part 2")
         self.assertEqual(clean_scan.finding_counts(report)["own_file_over_cap"], 1)
+
+    def test_a_file_that_still_holds_the_kit_s_rules_is_upgraded_before_it_is_capped(self):
+        text = "# Vault\n\n## Part\n\n" + "word " * (clean_scan.OWN_FILE_CAP + 1)
+        self.assertEqual(self.own(text)["own_file_over_cap"], [])
 
     def test_it_is_a_suggestion_and_never_counted_as_a_finding(self):
         report = self.own()

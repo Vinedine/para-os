@@ -1167,8 +1167,9 @@ def tables_of(lines):
 
 def over_own_cap(own):
     """The vault's own `CLAUDE.md` past OWN_FILE_CAP words, as one finding: `words`, `cap` and
-    the five `largest` of its sections."""
-    if own["words"] <= OWN_FILE_CAP:
+    the five `largest` of its sections. A file that imports no fixed file still holds the
+    kit's own rules, which an upgrade takes out: nothing to report before it."""
+    if not own["kit_words"] or own["words"] <= OWN_FILE_CAP:
         return []
     return [{"words": own["words"], "cap": OWN_FILE_CAP,
              "largest": sorted(own["sections"], key=lambda s: -s["words"])[:5]}]
