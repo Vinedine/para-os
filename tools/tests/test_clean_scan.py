@@ -2022,6 +2022,33 @@ class ClosedPastWindow(VaultCase):
         self.assertEqual(self.run_scan("3", today=TODAY)["phase3"]["closed_past_window"], {})
 
 
+class SomedayExpired(VaultCase):
+
+    def rows(self, text, rel="projects/acme/actions.md"):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, rel, text)
+        return self.run_scan("3", today=TODAY)["phase3"]["someday_expired"]
+
+    def test_a_line_90_days_old_is_listed_with_its_sub_bullets(self):
+        # TODAY is 22 September: 24 June is 90 days back, 25 June is 89.
+        got = self.rows("# Acme\n\n- [ ] Open\n\n## Someday\n\n"
+                        "- A podcast (someday since 2026-06-24)\n  - with Ann\n"
+                        "- A book (someday since 2026-06-25)\n\n## Notes\n\n"
+                        "- Not one (someday since 2026-01-01)\n")
+        self.assertEqual(got, {"projects/acme/actions.md": [
+            {"line": 7, "end": 8, "text": "A podcast (someday since 2026-06-24)",
+             "since": "2026-06-24"}]})
+
+    def test_a_line_with_no_since_is_measured_on_its_line(self):
+        rel = "areas/network/ann-smet.md"
+        self.rows("# Ann\n\n## Someday\n\n- Lunch in Ghent\n", rel)
+        git_init(self.root)
+        git_commit_at(self.root, "2026-05-04")
+        got = self.run_scan("3", today=TODAY)["phase3"]["someday_expired"]
+        self.assertEqual(got[rel][0]["since"], "2026-05-04")
+        self.assertEqual(self.rows("# Ann\n\n## Someday\n\n- Lunch in Bruges\n", rel), {})
+
+
 class ProseNextSteps(VaultCase):
 
     def test_not_applicable_when_an_actions_md_exists_anywhere(self):

@@ -48,7 +48,7 @@ How an action is written and closed is in `.claude/rules/writing-actions.md`, wh
 - **Say it once.** Every fact has one owning file; elsewhere it is a link. Read `.claude/rules/figures.md` explicitly before writing a figure into a brief.
 - **A development log records decisions** and their reasons, not activity.
 - **Superseded content leaves the live buckets.**
-- **Never delete to satisfy this.** Pruning is proposed item by item, *move* or *demote* by default, deletion only for a duplicate whose contents were compared or a closed action whose value lives elsewhere (`writing-actions.md`); never a source document or `triage/`.
+- **Never delete to satisfy this.** Pruning is proposed item by item, *move* or *demote* by default, deletion only for a duplicate whose contents were compared or an action line `writing-actions.md` lets go; never a source document or `triage/`.
 
 ## Filing and naming
 

@@ -18,7 +18,7 @@ A checkbox is something you could act on now or on its marked date. A step behin
 
 ## Closing an action
 
-Closing writes what the item settled into the file that owns it: a decision to the brief, a fact to its owning file, a method to the reference that holds it. The closed line keeps its headline, its `✅` and a link there, until `/para-deep-clean` removes it, a month or more after its `✅`, with its sub-bullets where nothing is lost: the proof is in a system of record, what it settled is in the file it links to, or its work goes on in a successor line. A dispute stays until it is final and its outcome is in the brief. A contact card keeps its latest close, which dates the last touch, and an archived entity keeps all of its own. An action dropped rather than done becomes `- [-]`, its line ending `❌ YYYY-MM-DD (dropped: <why>)`.
+Closing writes what the item settled into the file that owns it: a decision to the brief, a fact to its owning file, a method to the reference that holds it. The closed line keeps its headline, its `✅` and a link there, until `/para-deep-clean` removes it, a month or more after its `✅`, with its sub-bullets where nothing is lost: the proof is in a system of record, what it settled is in the file it links to, or its work goes on in a successor line. A dispute stays until it is final and its outcome is in the brief. A contact card keeps its latest close, which dates the last touch, and an archived entity keeps all of its own. An action dropped rather than done becomes `- [-]`, its line ending `❌ YYYY-MM-DD (dropped: <why>)`. `/para-deep-clean` also offers to remove a `## Someday` line 90 days after its `since`, though nothing else holds it: what matters comes back.
 
 ## A contact card
 

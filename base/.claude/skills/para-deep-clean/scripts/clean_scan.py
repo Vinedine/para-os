@@ -49,7 +49,7 @@ try:
         link_files, link_spans, live_lines,
         log_entries, misplaced_checkboxes, norm, open_tasks, operator_card, other_checkbox_paths,
         over_grown_briefs, parse_date, read_json, read_lines, read_text, reference_shape, rel_posix,
-        registry, resolve_entity, resolve_link, same_place, snapshot, split_lines, strip_code,
+        registry, resolve_entity, resolve_link, same_place, section_bullets, snapshot, split_lines, strip_code,
         table_cells,
         triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
         waiting_on,
@@ -64,6 +64,8 @@ except ImportError as missing:  # para-shared/scripts.md: the skill stops
 
 
 DEFAULT_DATED_PATTERN = r"^\d{8} "
+SOMEDAY_DAYS = 90        # a `## Someday` line nobody brought back by then is let go
+SOMEDAY_SINCE_RE = re.compile(r"\(someday since (\d{4}-\d{2}-\d{2})\)\s*$")
 REVIEW_MONTH_DAYS = 30   # `/para-daily-brief review month`: the days a close must stay visible to it
 DEFAULT_NEXT_STEPS_HEADINGS = ("Next steps", "Open items")
 ENTITY_BASES = ("projects", "areas", "resources/ideas")
@@ -1418,6 +1420,30 @@ def closed_past_window_from(vault, files, today):
     return out
 
 
+def someday_expired_from(vault, files, today):
+    """Each `## Someday` bullet that has waited SOMEDAY_DAYS, with `end` as a closed item has
+    it: by its `(someday since <date>)`, else measured on its own line, as a closed item with
+    no `✅` is."""
+    listed = tracked_paths(vault)
+    out = {}
+    for f in files:
+        rel = f.relative_to(vault).as_posix()
+        lines, items = read_lines(f), []
+        for b in section_bullets(f, "someday"):
+            entry = {"line": b["line"], "end": item_end(lines, b["line"]), "text": b["text"]}
+            m = SOMEDAY_SINCE_RE.search(b["text"])
+            stamp, reason = (m.group(1), None) if m and parse_date(m.group(1)) else \
+                line_date(vault, f, b["line"], rel in listed)
+            if not stamp:
+                if reason != "line not yet committed":
+                    items.append(dict(entry, unmeasurable=reason))
+            elif (today - parse_date(stamp)).days >= SOMEDAY_DAYS:
+                items.append(dict(entry, since=stamp))
+        if items:
+            out[rel] = items
+    return out
+
+
 def item_end(lines, line):
     """The last line of the list item starting at 1-indexed `line`: the last non-blank line
     after it indented deeper than it, up to the first line that is not."""
@@ -1540,6 +1566,7 @@ def phase3(vault, today, headings):
     stale_undated = stale_undated_from(vault, files + other_paths, today)
     aspirational = aspirational_from(files + other_paths, vault, today)
     closed_past_window = closed_past_window_from(vault, files, today)
+    someday_expired = someday_expired_from(vault, files, today)
     prose = prose_next_steps(vault, headings)
     briefs_to_read, briefs_skipped, growth = briefs(vault)
 
@@ -1550,7 +1577,7 @@ def phase3(vault, today, headings):
 
     return {"over_threshold": over_threshold, "other_checkbox_files": other_files,
             "stale_undated": stale_undated, "aspirational": aspirational,
-            "closed_past_window": closed_past_window,
+            "closed_past_window": closed_past_window, "someday_expired": someday_expired,
             "prose_next_steps": prose, "briefs_to_read": briefs_to_read,
             "briefs_skipped": briefs_skipped, "growth": growth, "orphans": orphans(vault),
             "snapshot": snapshot(sorted(touched, key=str))}
