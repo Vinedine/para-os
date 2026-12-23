@@ -10,4 +10,4 @@ An empty, zero, truncated or failed answer reads as good news unless a skill is 
 
 ## Reading a document
 
-Read every page; where Read cannot open the file, use `pypdf` if it is installed. A page with no usable text is named as a scan gap. A value the document does not hold is `not found in N pages read`, naming the pages, never "not on file".
+Read every page. Where Read cannot open a PDF, take its text with `pypdf` or `pdftotext -enc UTF-8`, and render a page that gives no usable text to an image with PyMuPDF, `pypdfium2` or `pdftoppm`, whichever the computer has. A page still not readable is named as a scan gap. A value the document does not hold is `not found in N pages read`, naming the pages, never "not on file".

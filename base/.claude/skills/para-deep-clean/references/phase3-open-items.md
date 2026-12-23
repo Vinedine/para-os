@@ -4,7 +4,7 @@ The `--phase 3` scan lists the grooming candidates and `briefs_to_read`; reading
 
 ## Step 3.1 - Close items from source documents
 
-An item worth a document names a *value* it lacks ("purchase price not on file", "fees not itemised", "date unknown"), not a judgment nobody has made. Read the document that holds it whole, per [Reading a document](../../para-shared/absent-is-not-zero.md#reading-a-document), write the value into the README and remove the item. A value only on a page with no usable text: name the page and ask the operator to read it. A vault with no such documents: say the reading was skipped.
+An item worth a document names a *value* it lacks ("purchase price not on file", "fees not itemised", "date unknown"), not a judgment nobody has made. Read the document that holds it whole, per [Reading a document](../../para-shared/absent-is-not-zero.md#reading-a-document), write the value into the README and remove the item. A value only on a page still not readable: name the page and ask the operator to read it. A vault with no such documents: say the reading was skipped.
 
 An item waiting on a third party (a payment confirmation, a bank's reply) is more often settled by mail: where `## Triage sources` declares mailboxes, search them read-only per [connectors.md](../../para-shared/connectors.md) and cite the closing message.
 
