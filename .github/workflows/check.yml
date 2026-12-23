@@ -38,6 +38,11 @@ jobs:
             runner: ubuntu-24.04
           - os: ubuntu-latest
             python: "3.14"
+          # An Intel Mac on the same macOS: GitHub runs short of the arm64 ones `macos-latest`
+          # takes, and nothing here depends on the processor.
+          - os: macos-latest
+            python: "3.12"
+            runner: macos-26-intel
     runs-on: ${{ matrix.runner || matrix.os }}
     steps:
       - uses: actions/checkout@v7
