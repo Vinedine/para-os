@@ -1846,13 +1846,13 @@ def entity_of(vault, path):
     return None
 
 
-def backlog_bullets(path):
-    """The top-level bullets under a `## Backlog` heading, `{line, text}` each."""
+def section_bullets(path, name):
+    """The top-level plain bullets under a `## <name>` heading, `{line, text}` each."""
     out, inside = [], False
     for n, line in live_lines(read_lines(path)):
         heading = HEADING_RE.match(line)
         if heading:
-            inside = heading.group(2).strip().lower() == "backlog"
+            inside = heading.group(2).strip().lower() == name
             continue
         if inside and re.match(r"^[-*] (?!\[[ xX-]\])", line):
             out.append({"line": n, "text": line[2:].strip()})
@@ -1879,7 +1879,7 @@ def open_items(vault, files):
         out[entity] = {"file": rel,
                        "open": [{"line": t["line"], "text": t["text"], "due": t["due"],
                                  "recurring": t["recurring"]} for t in open_tasks(doc)],
-                       "backlog": backlog_bullets(doc)}
+                       "backlog": section_bullets(doc, "backlog")}
     return [dict(entity=k, **v) for k, v in sorted(out.items())]
 
 
