@@ -1235,6 +1235,8 @@ class Health(VaultCase):
         with self.arrived("triage/scans/deep/letter.pdf", 20):
             got = self.card()["signals"]["triage"]
         self.assertEqual((got["level"], got["items"], got["oldest_days"]), ("care", 2, 20))
+        # /para-triage asks nothing about a folder, so the fix names the folder.
+        self.assertEqual(got["fix"], 'Type `/para-triage`. Type "go through triage/scans/ with me".')
 
     def test_skills_read_by_their_review_stamp(self):
         write(self.vault, ".claude/skills/alpha/SKILL.md",

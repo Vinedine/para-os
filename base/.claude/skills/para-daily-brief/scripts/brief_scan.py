@@ -514,6 +514,8 @@ def triage_age(vault, names, today):
     for name in names:
         path = Path(vault) / "triage" / name
         for p in path.rglob("[!.]*") if name.endswith("/") else [path]:
+            if p.is_dir():
+                continue
             try:
                 st = p.stat()
             except OSError:
@@ -606,6 +608,12 @@ def health(vault, today, report, paraos_home=None, model=None):
                          "skills": len(reviews), "not_recorded": unrecorded, "other_model": other}
     for key, signal in signals.items():
         signal["fix"] = HEALTH_FIX[key]
+    folders = [name for name in report["triage"] if name.endswith("/")]
+    if folders:  # `/para-triage` lists a folder and never asks about it
+        signals["triage"]["fix"] = " ".join(
+            ([HEALTH_FIX["triage"]] if len(folders) < items else [])
+            + [f'Type "go through triage/{folders[0]} with me"'
+               + (", then the next folder." if folders[1:] else ".")])
     counted = [s["level"] for k, s in signals.items() if k not in ("auto_triage", "skills")]
     return {"level": max(counted, key=LEVELS.index), "signals": signals}
 
