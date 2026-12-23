@@ -9,7 +9,7 @@ A leftover argument is a shape the skill's Arguments table names with no sentenc
 ## Approval discipline
 
 - **Show before you change.** A written proposal of what will change and where, before anything is applied; a "just do it" in the opening message does not skip it. The proposal is the audit trail, item-by-item questions included.
-- **Non-destructive normalisations batch**: renames, link repoints, moves within one PARA bucket. **Deletions and moves between buckets are approved one by one.**
+- **Non-destructive normalisations batch**: renames, link repoints, moves within one PARA bucket. **Deletions and moves between buckets are approved one by one**, but copies whose bytes are the same (by hash, never by name or size) are one list, naming in each group the one that stays, and one yes.
 
 ## Deleting a file
 

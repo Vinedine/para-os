@@ -1,7 +1,7 @@
 ---
 name: para-upgrade
 description: Bring a vault in line with a newer para-os revision - compares every file the kit owns with a para-os clone at an explicit ref and re-copies on approval, the fixed core among them, lists what the vault's own CLAUDE.md repeats from the kit, proposes deleting the files the kit retired, applies the content changes the changelog asks for, and adopts a named add-on. Use when the user wants the vault on a newer para-os revision or an add-on added ("upgrade the vault", "is this vault on the latest structure", "add the sales module"), or types /para-upgrade.
-allowed-tools: Bash(python3 *), Bash(py *), Bash(git -C * fetch *), Bash(git rm *), Glob, Grep, Read, Edit, Write
+allowed-tools: Bash(python3 *), Bash(py *), Bash(git -C * fetch *), Bash(git -C * merge --ff-only *), Bash(git rm *), Glob, Grep, Read, Edit, Write
 argument-hint: '[--ref <git-ref>] [--clone <path>] [--add <name>] [audit] [--test]'
 ---
 <!-- reviewed with: claude-opus-5-5 -->
@@ -42,7 +42,7 @@ By `revision.verdict`:
 - **equal**: a kit file changes on its own, so `files` and `own.repeats` still count. With nothing in either, say the vault is on revision X with nothing to do.
 - **ahead**: stop and ask; the ref is stale or the core was edited by hand. Never downgrade a vault.
 
-**Present the plan before touching anything**: the `files` rows by state, `own.repeats`, the Reactions in `revision.entries`, and each name in `absent`, an add-on the vault declares that this ref does not ship: offer the ref that does, `origin/main` where it does. With `audit`, report the plan and stop.
+**Present the plan before touching anything.** Its first sentence says, to someone who has never heard of a kit, what will be different for them and what stays as it is; a term or a number of days after it is explained where it stands. Then the `files` rows by state, `own.repeats`, the Reactions in `revision.entries`, and each name in `absent`, an add-on the vault declares that this ref does not ship: offer the ref that does, `origin/main` where it does. With `audit`, report the plan and stop.
 
 ## Step 2 - Kit files
 
@@ -71,7 +71,8 @@ Each Reaction in `revision.entries` is its own item with its own approval; one w
 1. **Re-run the scan.** A row the operator approved is gone from `files`; one still there names what did not land.
 2. **Copy `.claude/para-os/core.md`** once everything the operator approved has landed; a `files` row left for the operator never holds it back.
 3. **Check the result**: `paraos_vault.py links dangling --archive --anchors --vault <root>`, in `para-shared/scripts/`, finds no dangling link the run made, every `mentions` line a move returned is brought in line, and one skill runs end to end (`/para-daily-brief week` publishes nothing). An error is a regression this run fixes.
-4. **Report** what changed per step, what was proposed and declined, and what you did not verify.
+4. **Bring the clone to the version applied**, or the next session that opens its files reads the old kit: `git -C <clone> merge --ff-only <clone.commit>`, only for the default clone at the default ref. Where it was refused or did not apply, say that the clone was left behind, and at which version.
+5. **Report** what changed per step, what was proposed and declined, and what you did not verify.
 
 ## Strict rules
 
