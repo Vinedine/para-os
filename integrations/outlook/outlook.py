@@ -370,11 +370,12 @@ def pkce_login(cfg, email):
     except Exception:
         pass                          # headless is fine: the URL is printed above
     # Printed before the wait: an app with no reply address fails on Microsoft's own page, no
-    # redirect is ever sent, and all this side sees is silence until the timeout.
+    # redirect is ever sent, and all this side sees is silence until the timeout. No command is
+    # spelled out: `--client-id` and `--authority` are saved only once a sign-in succeeds.
     print(f"""  Waiting up to 5 minutes for the redirect. If the browser shows an error instead (AADSTS500113,
   or a redirect_uri that is not valid), app {client_id} has no redirect URI. Press Ctrl+C, then either
-  - sign in with a code, where the tenant permits it:  outlook.py login {email} --device-code
-  - or register it once and log in again: Entra admin center > App registrations > the app >
+  - repeat this command with  --device-code  added, where the tenant permits it
+  - or register it once and repeat this command: Entra admin center > App registrations > the app >
     Authentication > Add a platform > Mobile and desktop applications, with  http://localhost
     typed into the free-text field (it is NOT one of the tick-boxes), without a port.""", flush=True)
 
@@ -388,8 +389,8 @@ def pkce_login(cfg, email):
         server.server_close()
 
     if Handler.result is None:
-        sys.exit("No redirect arrived within 5 minutes. Register the redirect URI as above, or:  "
-                 f"outlook.py login {email} --device-code")
+        sys.exit("No redirect arrived within 5 minutes. Register the redirect URI as above, or "
+                 "repeat this command with  --device-code  added.")
     q = Handler.result
     if "error" in q:
         sys.exit(f"Sign-in failed: {q['error'][0]}: "

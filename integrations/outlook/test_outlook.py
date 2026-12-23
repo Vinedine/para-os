@@ -1257,16 +1257,17 @@ class PkceLoginFlow(unittest.TestCase):
             raise KeyboardInterrupt
         result, _, post, out = self.run_login(stop)
         self.assertEqual(str(result), "Sign-in stopped.")
-        for part in ("AADSTS500113", "Ctrl+C", "login v@corp.example --device-code",
+        for part in ("AADSTS500113", "Ctrl+C", "repeat this command with  --device-code",
                      "http://localhost", "app APP"):
             self.assertIn(part, out)
+        self.assertNotIn("outlook.py login", out)   # it would drop an unsaved --client-id
         post.assert_not_called()
 
     def test_no_redirect_times_out(self):
         with mock.patch.object(osync.time, "monotonic", side_effect=itertools.count(0, 400)):
             result, _, post, _ = self.run_login(lambda p: None)
         self.assertIn("No redirect arrived", str(result))
-        self.assertIn("login v@corp.example --device-code", str(result))
+        self.assertIn("repeat this command with  --device-code", str(result))
         post.assert_not_called()
 
     def test_a_port_that_cannot_be_opened_points_at_device_code(self):
