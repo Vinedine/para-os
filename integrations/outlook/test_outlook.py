@@ -1250,14 +1250,23 @@ class PkceLoginFlow(unittest.TestCase):
         self.assertTrue(str(result).startswith("Sign-in for v@corp.example failed"))
         self.assertIn("AADSTS65001", str(result))
 
-    def test_no_redirect_times_out_naming_the_missing_reply_address(self):
-        # The browser shows AADSTS500113 and never redirects, so this process only ever sees
-        # silence. The timeout message is the one place the operator can learn why.
+    def test_the_way_out_is_printed_before_the_wait_and_ctrl_c_ends_it_in_one_line(self):
+        # The browser shows Microsoft's error and never redirects, so this process only ever
+        # sees silence. What stands on screen before the first wait is all the operator has.
+        def stop(params):
+            raise KeyboardInterrupt
+        result, _, post, out = self.run_login(stop)
+        self.assertEqual(str(result), "Sign-in stopped.")
+        for part in ("AADSTS500113", "Ctrl+C", "login v@corp.example --device-code",
+                     "http://localhost", "app APP"):
+            self.assertIn(part, out)
+        post.assert_not_called()
+
+    def test_no_redirect_times_out(self):
         with mock.patch.object(osync.time, "monotonic", side_effect=itertools.count(0, 400)):
             result, _, post, _ = self.run_login(lambda p: None)
-        self.assertIsInstance(result, SystemExit)
-        for part in ("AADSTS500113", "http://localhost", "APP", "--device-code"):
-            self.assertIn(part, str(result))
+        self.assertIn("No redirect arrived", str(result))
+        self.assertIn("login v@corp.example --device-code", str(result))
         post.assert_not_called()
 
     def test_a_port_that_cannot_be_opened_points_at_device_code(self):

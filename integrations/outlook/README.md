@@ -46,7 +46,7 @@ The way it presents is worth knowing, because it does not look like a policy. A 
 
 **Nothing about an existing account changes.** Which flow minted a refresh token is not recorded in it and not asked about when it is redeemed, so every mailbox already logged in keeps working untouched, with no re-login. The flow only decides what happens during `login`.
 
-**What the app needs:** `http://localhost` registered as a redirect URI, under the *Mobile and desktop applications* platform. It is **not** one of the tick-boxes that blade offers (`nativeclient`, LiveSDK, `msal<id>://auth`) - type it into the free-text field below them. Register it **without a port**: Entra ignores the port when matching a loopback redirect, so one entry covers whatever ephemeral port the OS hands the script. If the portal refuses an `http://` entry there, add it through the app **Manifest** instead - `"replyUrlsWithType": [{"url": "http://localhost", "type": "InstalledClient"}]`, or `"publicClient": {"redirectUris": ["http://localhost"]}` in the Microsoft Graph manifest format. An app without that entry cannot use this flow, which is what `--device-code` is still there for on a tenant that permits it.
+**What the app needs:** `http://localhost` registered as a redirect URI, under the *Mobile and desktop applications* platform. It is **not** one of the tick-boxes that blade offers (`nativeclient`, LiveSDK, `msal<id>://auth`) - type it into the free-text field below them. Register it **without a port**: Entra ignores the port when matching a loopback redirect, so one entry covers whatever ephemeral port the OS hands the script. If the portal refuses an `http://` entry there, add it through the app **Manifest** instead - `"replyUrlsWithType": [{"url": "http://localhost", "type": "InstalledClient"}]`, or `"publicClient": {"redirectUris": ["http://localhost"]}` in the Microsoft Graph manifest format. Without that entry, use `--device-code` on a tenant that permits it.
 
 ### When a token exchange fails
 
@@ -55,7 +55,7 @@ Microsoft says why in `error_description`, keyed by an `AADSTS` code, and the sc
 | Code | Means | What actually fixes it |
 |---|---|---|
 | `AADSTS65001` | The consented scope does not cover what was asked | `login <email>`, with `--shared` if a shared mailbox routes through it, or a tenant admin grants the permission to the app |
-| `AADSTS500113` | The app has no reply address, so the browser sign-in has nowhere to return to. Lands on Microsoft's error page and never reaches the script | Register `http://localhost` as above, then `login <email>` again |
+| `AADSTS500113` | The app has no reply address, so the browser sign-in has nowhere to return to. Shows only in the browser, on a personal account as a `redirect_uri` that is not valid | Ctrl+C, then `--device-code`, or register `http://localhost` as above |
 | `AADSTS530035` | Security defaults block the sign-in, almost always device code flow | `login <email>` on the **default browser flow**, which they do not block - no admin needed. Failing that, an admin turns security defaults off (they are on or off, with no per-app exception), or adds Entra ID P1 and writes a Conditional Access policy whose *Authentication flows* condition permits the app |
 | `AADSTS700082` / `70008` | The stored refresh token expired or was invalidated | `login <email>` |
 | `AADSTS50076` / `50079` | The tenant wants an interactive MFA or CA challenge | `login <email>` |
