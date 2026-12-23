@@ -204,6 +204,8 @@ class Preconditions(VaultCase):
         write(self.root, "triage/.gitkeep", "")
         pre = self.run_scan("1")["preconditions"]
         self.assertEqual(pre["triage_loose"], ["note.md"])
+        write(self.root, "triage/scans/a.pdf", "x")
+        self.assertEqual(self.run_scan("1")["preconditions"]["triage_loose"], ["note.md", "scans/"])
         self.assertTrue(pre["triage_readme"])
 
     def test_no_clone_anywhere_is_not_found_never_unverified(self):

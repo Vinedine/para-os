@@ -51,7 +51,7 @@ try:
         over_grown_briefs, parse_date, read_json, read_lines, read_text, reference_shape, rel_posix,
         registry, resolve_entity, resolve_link, same_place, snapshot, split_lines, strip_code,
         table_cells,
-        triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
+        triage_folders, triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
         waiting_on,
     )
     from paraos_runs import load_tasks  # noqa: E402
@@ -200,7 +200,8 @@ def contact_cards(vault):
 
 def triage_precondition(vault):
     items = triage_items(vault)
-    return {"triage_loose": sorted(i for i in items if i != "README.md"),
+    return {"triage_loose": sorted(i for i in items if i != "README.md")
+            + [f"{d['name']}/" for d in triage_folders(vault)],
             "triage_readme": "README.md" in items}
 
 

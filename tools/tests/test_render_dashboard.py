@@ -397,6 +397,19 @@ class Mechanical(DashboardCase):
         self.assertIn("this vault's contact cards hold none", text)
         self.assertNotIn("archive hygiene", text)
 
+    def test_a_deep_clean_already_run_and_a_never_folder_are_worded(self):
+        write(self.home, "data/deep-clean/vault.txt", "2026-09-14\n")
+        write(self.root, "CLAUDE.md", "# BelFoot Vault Conventions\n\n"
+              "### Where a checkbox may live\n\n| Bucket | `actions.md` | State |\n|---|---|---|\n"
+              "| `areas/support/` | never | mirrored from the ticket tracker |\n")
+        write(self.root, "areas/support/actions.md", "# s\n\n- [ ] Ticket 1\n")
+        write(self.root, "areas/ops/actions.md", "# o\n\n- [ ] Deep clean this vault\n")
+        flags = self.page()["flags"]
+        text = " ".join(f["rich"] for f in flags)
+        self.assertIn("**A deep clean ran on 2026-09-14, and ops:3 still asks for one**", text)
+        self.assertIn("the work of `areas/support/` is tracked elsewhere", text)
+        self.assertTrue(all(f["tasks"] or f["rows"] for f in flags), flags)
+
 
 class SilentSource(DashboardCase):
 

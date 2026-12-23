@@ -1772,14 +1772,15 @@ def misplaced_checkboxes(vault, with_closed=False):
 def other_checkbox_paths(vault):
     """Every `.md` under `projects/` and `areas/` that is not an action file, a contact file
     (action_files() already covers both) or a record, and carries at least one open
-    checkbox: the boxes no brief counts, in a log, a plan or a meeting note."""
+    checkbox: the boxes no brief counts, in a log, a plan or a meeting note. Never in a folder
+    the vault declares `never`, whose boxes `misplaced_checkboxes` reports."""
     vault = Path(vault)
-    action_set = set(action_files(vault))
+    action_set, never = set(action_files(vault)), never_folders(vault)
     out = []
     for bucket in ("projects", "areas"):
         for path in vault_paths(vault, "*.md", (), bucket):
             if path in action_set or path.name == "actions.md" or \
-                    is_record(path.relative_to(vault)):
+                    is_record(path.relative_to(vault)) or under_any(rel_posix(vault, path), never):
                 continue
             if open_tasks(path):
                 out.append(path)
@@ -1982,6 +1983,17 @@ def triage_items(vault):
              and p.name.lower() not in ("desktop.ini", "thumbs.db")]
     pdfs = {p.stem for p in files if p.suffix.lower() == ".pdf"}
     return [p.name for p in files if not (p.suffix.lower() == ".md" and p.stem in pdfs)]
+
+
+def triage_folders(vault):
+    """`{name, files}` for each folder in triage/ holding a file that is not hidden: what
+    `triage_items` leaves out."""
+    base = Path(vault) / "triage"
+    out = [{"name": d.name, "files": sum(1 for p in d.rglob("*")
+                                         if p.is_file() and not p.name.startswith("."))}
+           for d in sorted(base.iterdir()) if d.is_dir() and not d.name.startswith(".")] \
+        if base.is_dir() else []
+    return [r for r in out if r["files"]]
 
 
 def triage_proposals(proposals_dir, vault):

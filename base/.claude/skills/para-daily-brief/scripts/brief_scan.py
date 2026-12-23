@@ -40,7 +40,8 @@ try:
         entity_candidates, entity_doc, extract_links, field_ci, file_dates, header_fields, headline,
         is_under, iso, lifecycles, link_labels, link_spans, live_lines, misplaced_checkboxes,
         never_folders, open_tasks, over_grown_briefs, parse_date, read_lines, register_rows, resolve_entity,
-        resolve_link, scope_of, stage_line, stage_of, stage_parts, stray_checkboxes, triage_items,
+        resolve_link, scope_of, stage_line, stage_of, stage_parts, stray_checkboxes, triage_folders,
+        triage_items,
         unticked_tasks, utf8_stdout, waiting_on,
     )
     from paraos_vault import (  # noqa: E402
@@ -272,10 +273,13 @@ def revisit_sentence(brief):
 def triage_preview(vault, names):
     """Who sent each triage item and its subject, read from the file's head: an .eml's
     headers, a note's `From:` field and H1. A PDF reads through its extracted markdown twin;
-    any other format has no preview. An item whose head, first prose lines included, holds a
+    any other format has no preview, and a folder (`name/`) has its file count. An item whose head, first prose lines included, holds a
     sign-in or security code is `{"auth": True}` and nothing else."""
-    out = {}
+    out = {f"{d['name']}/": {"subject": f"{d['files']} file{'s' * (d['files'] > 1)}"}
+           for d in triage_folders(vault)}
     for name in names:
+        if name in out:
+            continue
         if AUTH_RE.search(name):
             out[name] = {"auth": True}
             continue
@@ -502,18 +506,34 @@ def deep_clean_due(vault, today, paraos_home=None):
 
 
 def triage_age(vault, names, today):
-    """Days the oldest loose item has sat in `triage/`, from when it arrived: `st_ctime`, its
+    """Days the oldest item has sat in `triage/`, a folder by its oldest file, from when it arrived: `st_ctime`, its
     creation on Windows and its last status change elsewhere. Never its modified date, which a
     copied file brings from wherever it was, nor macOS's birth time, which follows an older
     modified date back. None where `triage/` holds nothing."""
     days = []
     for name in names:
-        try:
-            st = (Path(vault) / "triage" / name).stat()
-        except OSError:
-            continue
-        days.append((today - date.fromtimestamp(st.st_ctime)).days)
+        path = Path(vault) / "triage" / name
+        for p in path.rglob("[!.]*") if name.endswith("/") else [path]:
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            days.append((today - date.fromtimestamp(st.st_ctime)).days)
     return max(days) if days else None
+
+
+DEEP_CLEAN_ACTION_RE = re.compile(r"deep[ -]clean", re.IGNORECASE)
+
+
+def deep_clean_asked(vault, today, tasks, paraos_home=None):
+    """The open actions, due by today or undated, that still ask for a deep clean a recent pass
+    already did: `{"last", "items"}`, or None. A recurring one waits for its own date."""
+    last = last_deep_clean(vault, paraos_home)
+    if not last or (today - last).days > DEEP_CLEAN_DUE_DAYS:
+        return None
+    items = [{"file": t["file"], "line": t["line"]} for t in tasks if not t["recurring"]
+             and (t["days"] or 0) <= 0 and DEEP_CLEAN_ACTION_RE.search(t["text"])]
+    return {"last": iso(last), "items": items} if items else None
 
 
 @clone_session()
@@ -536,9 +556,22 @@ def level(value, bounds):
     return "care" if value >= bounds[1] else "watch" if value >= bounds[0] else "ok"
 
 
+# What to do about each signal of the health card, as words the operator can type.
+HEALTH_FIX = {
+    "last_edit": 'Type "what should I work on today?".',
+    "triage": "Type `/para-triage`.",
+    "auto_triage": "Type `/para-triage` to go through the waiting proposal.",
+    "deep_clean": "Type `/para-deep-clean`, once a month.",
+    "template": "Type `/para-upgrade`.",
+    "waits": 'Type "who am I waiting on?", then chase or drop each one.',
+    "skills": "Type `/para-upgrade` for a kit skill; review one of your own, then set its "
+              "`<!-- reviewed with: <model id> -->` line.",
+}
+
+
 def health(vault, today, report, paraos_home=None, model=None):
     """The vault's health card: one entry per signal with its `level` (`ok`, `watch`, `care`,
-    or `unknown` where nothing could be read) and the figures behind it, and `level` overall,
+    or `unknown` where nothing could be read), the figures behind it and its `fix`, and `level` overall,
     the worst of every signal but `auto_triage` and `skills`, which inform. Thresholds are
     paraos_vault.py's. `model` is the running model's id: a skill reviewed against another
     one reads watch; with none given, only unrecorded reviews do."""
@@ -571,6 +604,8 @@ def health(vault, today, report, paraos_home=None, model=None):
     other = [r["skill"] for r in reviews if r["model"] and model and r["model"] != model]
     signals["skills"] = {"level": "watch" if unrecorded or other else "ok", "model": model,
                          "skills": len(reviews), "not_recorded": unrecorded, "other_model": other}
+    for key, signal in signals.items():
+        signal["fix"] = HEALTH_FIX[key]
     counted = [s["level"] for k, s in signals.items() if k not in ("auto_triage", "skills")]
     return {"level": max(counted, key=LEVELS.index), "signals": signals}
 
@@ -1000,6 +1035,7 @@ def scan(vault, today, entity=None, paraos_home=None, review=None, model=None):
         else silent_sources(vault, today, paraos_home)
     report["flags"]["deep_clean_due"] = None if report["scope"] == "entity" \
         else deep_clean_due(vault, today, paraos_home)
+    report["flags"]["deep_clean_asked"] = deep_clean_asked(vault, today, scoped_tasks, paraos_home)
     report["flags"]["unticked"] = [] if resolution and not entity_path \
         else unticked(vault, files, entity_path + "/" if entity_path else "")
     if report["scope"] == "vault":
@@ -1011,7 +1047,7 @@ def scan(vault, today, entity=None, paraos_home=None, review=None, model=None):
         annotate_owed_to(vault, tasks)
         report["pipeline_items"] = pipeline_items(vault, tasks)
         report["people"] = people(vault, tasks, report["pipeline_items"])
-        report["triage"] = triage_items(vault)
+        report["triage"] = triage_items(vault) + [f"{d['name']}/" for d in triage_folders(vault)]
         report["triage_preview"] = triage_preview(vault, report["triage"])
         report["unattended"] = unattended(vault, paraos_home)
         report["lifecycles"] = lifecycle_counts(vault)
