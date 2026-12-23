@@ -2,7 +2,7 @@
 
 ## Inspect (Step 3)
 
-- **Read it**, rendering a PDF `Read` cannot (PyMuPDF, `pypdfium2`) and decoding a saved message with `paraos_mail.py eml <file>` ([shared library](../../para-shared/scripts.md)). An encrypted one is proposed from its name and date, saying "(content not readable - name-only inference)"; with no renderer, ask before inferring from a name.
+- **Read it** ([every page](../../para-shared/absent-is-not-zero.md#reading-a-document)), decoding a saved message with `paraos_mail.py eml <file>` ([shared library](../../para-shared/scripts.md)). An encrypted one is proposed from its name and date, saying "(content not readable - name-only inference)"; with no renderer, ask before inferring from a name.
 - **A staged note with `own_messages_fetched` false** is re-read at its source first, read-only, unless a filed survivor of that message exists: by `note.message_id`, never an id derived from `Link`; without one, a Gmail thread by `note.thread_id`, any other by sender and subject; through the mail connector or the fetch-script command its Content line gives. Judge it as a fetched thread ([sources.md](sources.md#connector-sources)); a fact found only there goes into the annotation or a follow-on edit, never the note. One no re-read can reach is judged on what it holds, its row saying so.
 - **A Google-native stub** is converted first ([sources.md](sources.md#google-native-files)).
 - **Capture** the document's own date, never the file's, and **a deadline only the operator can meet**, for **File it + add action**: a reply-by date, an unpaid invoice's due date, a renewing agreement's last day to give notice ([dated so](../../para-shared/operating-discipline.md#dating-a-renewing-agreement)).
