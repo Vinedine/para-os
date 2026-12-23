@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: shell-daily-brief-health-names-the-folder
+tags: [daily-brief, shell, release-2027]
+context:
+  scaffold_script: setup.sh

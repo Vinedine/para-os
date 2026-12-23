@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: shell-deep-clean-expires-old-someday-lines
+tags: [deep-clean, shell, write, release-2027]
+context:
+  scaffold_script: setup.sh
