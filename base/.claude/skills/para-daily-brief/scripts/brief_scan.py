@@ -52,7 +52,7 @@ try:
     from paraos_clone import (  # noqa: E402
         changelog_entries, clone_read, clone_session, entries_between, master_template)
     from paraos_mail import ingest_ledger  # noqa: E402
-    from paraos_vault import closed_tasks, log_entries  # noqa: E402
+    from paraos_vault import closed_tasks, dropped_tasks, log_entries  # noqa: E402
 except ImportError as missing:  # para-shared/scripts.md: the skill stops
     print(f"brief_scan: {missing}. The shared vault library belongs at "
           f"{SHARED_DIR}/paraos_vault.py: install para-shared beside this skill", file=sys.stderr)
@@ -645,16 +645,17 @@ def archived_scope(rel):
     return letter or "?", "/".join(parts[2:-1]) or "/".join(parts[1:-1])
 
 
-def done_in_window(vault, files, archived, start, end):
-    """Every close whose `✅` date falls inside the window, one row per entity. A close with no
-    date is counted as undated and never placed in any window. An archived file's closes
-    count only when dated: its undated ones are the entity's whole history, not this window's."""
+def closed_in_window(vault, files, archived, start, end, read=closed_tasks, key="done"):
+    """Every close whose `✅` date falls inside the window, one row per entity: with
+    `dropped_tasks` and `dropped`, every drop by its `❌` date. A close with no date is
+    counted as undated and never placed in any window. An archived file's closes count only
+    when dated: its undated ones are the entity's whole history, not this window's."""
     rows, undated = {}, 0
     for path, gone in [(p, False) for p in files] + [(p, True) for p in archived]:
         rel = path.relative_to(vault).as_posix()
         bucket, label = archived_scope(rel) if gone else scope_of(vault, path)
-        for task in closed_tasks(path):
-            done = parse_date(task["done"])
+        for task in read(path):
+            done = parse_date(task[key])
             if not done:
                 undated += not gone
                 continue
@@ -663,12 +664,12 @@ def done_in_window(vault, files, archived, start, end):
             row = rows.setdefault((bucket, label, gone), {
                 "bucket": bucket, "label": label, "archived": gone, "count": 0, "items": []})
             row["count"] += 1
-            row["items"].append({"file": rel, "line": task["line"], "text": task["text"],
-                                 "done": task["done"],
-                                 "person": path.stem if label == "network" and not gone else None})
+            item = {"file": rel, "line": task["line"], "text": task["text"], key: task[key],
+                    "person": path.stem if label == "network" and not gone else None}
+            row["items"].append(dict(item, reason=task["reason"]) if "reason" in task else item)
     out = sorted(rows.values(), key=lambda r: (-r["count"], r["archived"], r["label"]))
     for row in out:
-        row["items"].sort(key=lambda i: (i["done"], i["file"], i["line"]))
+        row["items"].sort(key=lambda i: (i[key], i["file"], i["line"]))
     return {"count": sum(r["count"] for r in out), "undated": undated, "by_entity": out}
 
 
@@ -770,7 +771,7 @@ def stuck(report, tasks, match):
 
 
 def review_block(vault, window, files, tasks, report, match):
-    """The `review` key: the window, then done, slipped, moved, stuck and decisions inside
+    """The `review` key: the window, then done, dropped, slipped, moved, stuck and decisions inside
     it, for the vault or, given a resolved entity, for that entity alone."""
     start, end = parse_date(window["start"]), parse_date(window["end"])
     own = match["path"] + "/" if match else None
@@ -778,7 +779,9 @@ def review_block(vault, window, files, tasks, report, match):
         files = [p for p in files if p.relative_to(vault).as_posix().startswith(own)]
     archived = [] if own else sorted(p for p in vault.glob("archive/**/actions.md") if p.is_file())
     return {"window": window,
-            "done": done_in_window(vault, files, archived, start, end),
+            "done": closed_in_window(vault, files, archived, start, end),
+            "dropped": closed_in_window(vault, files, archived, start, end, dropped_tasks,
+                                        "dropped"),
             "slipped": slipped(tasks, start, end),
             "moved": moved_in_window(vault, start, end, own),
             "stuck": stuck(report, tasks, match),

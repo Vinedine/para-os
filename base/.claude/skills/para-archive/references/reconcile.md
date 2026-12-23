@@ -2,7 +2,7 @@
 
 ## Step 2 - Reconcile open actions
 
-**Open is every `actions.open` checkbox and every `actions.backlog` item not `settled`.** `actions.other_checkbox_files` names the entity's other files still holding open checkboxes, reconciled the same way.
+**Open is every `actions.open` checkbox and every `actions.backlog` item, `## Someday` lines among them, not `settled`.** `actions.other_checkbox_files` names the entity's other files still holding open checkboxes, reconciled the same way.
 
 An idea skips this step unless `actions.file` is set. Where it is null for a project or area, settle the next steps its brief states in prose the same way, record survivors as prose, and create no `actions.md`.
 
@@ -10,7 +10,7 @@ One question per open item:
 
 - **Done already**: tick it.
 - **Survives**: name the destination where it is obvious (`Route to areas/business/actions.md`); otherwise Step 4 asks.
-- **Drop**: the record keeps the line `Dropped: <reason>`.
+- **Drop**: mark the checkbox as the vault's `writing-actions.md` says, `- [-]` with its date and reason; a prose item keeps the line `Dropped: <reason>`.
 
 A recurring item survives into the recurring section of the area taking the work over, or is dropped. A resolved Backlog item stays as a prose line stating its disposition and reason, undated.
 

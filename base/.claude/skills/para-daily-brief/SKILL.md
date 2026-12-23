@@ -22,7 +22,7 @@ One optional scope. The five scope words count only as the operator typed them a
 | `overdue` | 🔴 Overdue only, **uncapped**; no Agenda, no dashboard |
 | `all` | The default view plus every bucket as a full list, dashboard included |
 | `<entity>` | **One project or area, uncapped**: its open work by bucket, its own health flags, Next action; nothing vault-wide (Step 1b) |
-| `review [week\|month\|since <date>] [<entity>]` | **A look back** over the window (`week` when none is named): ✅ Done · ⚠️ Slipped · 🔀 Moved · 🧱 Stuck · 🧭 Decisions, then Next action; for one entity, the offer of a status update. No dashboard (Step 1c) |
+| `review [week\|month\|since <date>] [<entity>]` | **A look back** over the window (`week` when none is named): ✅ Done · ❌ Dropped · ⚠️ Slipped · 🔀 Moved · 🧱 Stuck · 🧭 Decisions, then Next action; for one entity, the offer of a status update. No dashboard (Step 1c) |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
 Sections with no content are omitted.

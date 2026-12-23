@@ -761,6 +761,9 @@ def build_review_vault(root):
         "- [x] Closed on the first day ✅ 2026-09-15",
         "- [x] Closed the day before ✅ 2026-09-14",
         "- [x] Closed with no date",
+        "- [-] Dropped this week 🔼 📅 2026-09-30 ❌ 2026-09-17 (dropped: the client declined)",
+        "- [-] Dropped before it ❌ 2026-09-14 (dropped: too late)",
+        "- [-] Dropped with no date",
         "", "```markdown", "- [x] A sample close ✅ 2026-09-18", "```", "",
     ]) + "\n")
     write(root, "areas/network/jan-janssen.md",
@@ -829,6 +832,15 @@ class Review(VaultCase):
         got = self.review()["done"]
         self.assertEqual(got["undated"], 1)
         self.assertNotIn("Closed with no date", self.done_texts(self.review()))
+
+    def test_a_drop_is_counted_apart_from_a_close_with_its_reason(self):
+        got = self.review()["dropped"]
+        self.assertEqual((got["count"], got["undated"]), (1, 1))
+        item = got["by_entity"][0]["items"][0]
+        self.assertEqual((item["text"], item["dropped"], item["reason"]),
+                         ("Dropped this week", "2026-09-17", "the client declined"))
+        self.assertNotIn("Dropped this week", self.done_texts(self.review()))
+        self.assertNotIn("Dropped this week", [t["text"] for t in scan(self.root, TODAY)["tasks"]])
 
     def test_done_groups_by_entity_and_an_archived_entity_says_so(self):
         rows = {(r["bucket"], r["label"]): r for r in self.review()["done"]["by_entity"]}

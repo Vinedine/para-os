@@ -1930,6 +1930,16 @@ class StaleUndated(VaultCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("unmeasurable", rows[0])
 
+    def test_a_wait_is_reported_here_only_without_its_since(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        path = write(self.root, "projects/acme/actions.md",
+                     "# Acme\n\n- [ ] Waiting on Jan: the permit (since 2026-01-01)\n"
+                     "- [ ] Waiting on Ann: the key\n- [ ] Old item\n")
+        old = time.time() - (STALE_FILE_DAYS + 1) * 86400
+        os.utime(path, (old, old))
+        rows = self.run_scan("3", today=date.today())["phase3"]["stale_undated"]["projects/acme/actions.md"]
+        self.assertEqual([r["text"] for r in rows], ["Waiting on Ann: the key", "Old item"])
+
     def test_dated_item_is_never_reported_here(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/actions.md", "# Acme\n\n- [ ] Dated 📅 2026-01-01\n")
