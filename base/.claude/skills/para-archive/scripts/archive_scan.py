@@ -274,7 +274,7 @@ TOP_CHECKBOX_RE = re.compile(r"^[-*+] \[[ xX-]\] ")
 
 
 def backlog_items(path, vault):
-    """Every item under a `## Backlog` heading in one file, subheadings inside it included: a
+    """Every item under a `## Backlog` or `## Someday` heading in one file, subheadings inside it included: a
     top-level non-checkbox bullet with its continuation lines, and a paragraph where prose
     stands outside any bullet. A checkbox or a subheading ends the item above it and is never
     one. Fenced content is never an item (live_lines)."""
@@ -286,9 +286,9 @@ def backlog_items(path, vault):
     for lineno, text in live_lines(lines):
         m = H2_RE.match(text)
         if m:
+            in_section = m.group(1).strip().lower() in ("backlog", "someday")
             if in_section:
-                break
-            in_section = m.group(1).strip().lower() == "backlog"
+                section.append((lineno, text))
             continue
         if in_section and H1_RE.match(text):
             break

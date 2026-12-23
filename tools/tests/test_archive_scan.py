@@ -561,6 +561,14 @@ class Actions(VaultCase):
         self.assertTrue(settled["settled"])
         self.assertFalse(open_one["settled"])
 
+    def test_a_someday_line_is_asked_about_like_a_backlog_item(self):
+        write(self.root, "projects/acme/brief.md", "# Acme\n")
+        write(self.root, "projects/acme/actions.md",
+              "# Acme - Actions\n\n## Backlog\n- Rebuild the site.\n\n## Notes\n- Not one.\n\n"
+              "## Someday\n- A podcast (someday since 2026-06-12)\n")
+        self.assertEqual([(b["line"], b["text"]) for b in self.plan("acme")["actions"]["backlog"]],
+                         [(4, "Rebuild the site."), (10, "A podcast (someday since 2026-06-12)")])
+
     def test_a_dropped_checkbox_is_no_backlog_item(self):
         write(self.root, "projects/acme/brief.md", "# Acme\n")
         write(self.root, "projects/acme/actions.md",
