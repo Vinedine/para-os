@@ -369,35 +369,28 @@ def pkce_login(cfg, email):
         webbrowser.open(url)
     except Exception:
         pass                          # headless is fine: the URL is printed above
-    # Printed every time, because the failure it warns about lands in the BROWSER and
-    # never reaches this process: an app with no reply address shows AADSTS500113 on
-    # Microsoft's own error page, no redirect is ever sent, and all this side sees is
-    # silence until the timeout. Naming it up front costs a line and saves five minutes.
-    print(f"  App {client_id} must have  http://localhost  registered as a redirect URI")
-    print("  (Entra > App registrations > Authentication > Mobile and desktop applications).")
-    print("  Waiting for the redirect...", flush=True)
+    # Printed before the wait: an app with no reply address fails on Microsoft's own page, no
+    # redirect is ever sent, and all this side sees is silence until the timeout. No command is
+    # spelled out: `--client-id` and `--authority` are saved only once a sign-in succeeds.
+    print(f"""  Waiting up to 5 minutes for the redirect. If the browser shows an error instead (AADSTS500113,
+  or a redirect_uri that is not valid), app {client_id} has no redirect URI. Press Ctrl+C, then either
+  - repeat this command with  --device-code  added, where the tenant permits it
+  - or register it once and repeat this command: Entra admin center > App registrations > the app >
+    Authentication > Add a platform > Mobile and desktop applications, with  http://localhost
+    typed into the free-text field (it is NOT one of the tick-boxes), without a port.""", flush=True)
 
     deadline = time.monotonic() + 300
-    while Handler.result is None and time.monotonic() < deadline:
-        server.handle_request()
-    server.server_close()
+    try:
+        while Handler.result is None and time.monotonic() < deadline:
+            server.handle_request()
+    except KeyboardInterrupt:
+        sys.exit("Sign-in stopped.")
+    finally:
+        server.server_close()
 
     if Handler.result is None:
-        # The likely cause is not that the operator was slow. If the browser showed an
-        # error instead of redirecting, this process was never told: the authorize step
-        # fails at Microsoft, and the commonest reason by far is a missing reply address.
-        sys.exit(
-            "No redirect arrived within 5 minutes." + chr(10) +
-            '  If the browser showed AADSTS500113 ("No reply address is registered for '
-            'the application"), that is this, and it is a one-time fix:' + chr(10) +
-            "    Entra admin center > App registrations > the app with client id" + chr(10) +
-            f"    {client_id} > Authentication > Add a platform >" + chr(10) +
-            "    Mobile and desktop applications, then type  http://localhost  into" + chr(10) +
-            "    the free-text field (it is NOT one of the tick-boxes) > Configure" + chr(10) +
-            "  Register it WITHOUT a port; Entra ignores the port on a loopback redirect."
-            + chr(10) +
-            f"  Then re-run:  outlook.py login {email}" + chr(10) +
-            f"  Or where the tenant still permits it:  outlook.py login {email} --device-code")
+        sys.exit("No redirect arrived within 5 minutes. Register the redirect URI as above, or "
+                 "repeat this command with  --device-code  added.")
     q = Handler.result
     if "error" in q:
         sys.exit(f"Sign-in failed: {q['error'][0]}: "
