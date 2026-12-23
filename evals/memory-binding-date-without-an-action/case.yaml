@@ -1,5 +1,0 @@
-schema_version: "1.1"
-name: memory-binding-date-without-an-action
-tags: [memory, native]
-context:
-  scaffold_script: setup.sh

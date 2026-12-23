@@ -21,6 +21,7 @@ Root `README.md` is the single source of truth for identity, operating model and
 
 - `/para-new` creates every project, area, idea and contact.
 - An idea **promotes** to a project when someone waits on a dated deliverable, money or a formal engagement is committed, or a go/no-go is on the calendar; it gets its `actions.md` then. Something on a declared lifecycle moves by its stages instead. Retiring an idea is the operator's call: never started goes to `archive/ideas/`, started and stopped to `archive/projects/`.
+- Scheduled multi-step work is not an idea: it is a project, or an area where the thing is maintained.
 - A big dated push on a maintained asset is a **project alongside its area**; surviving work returns to the area when it archives.
 - An entity **archives whole** via `/para-archive`, its open items routed first to the owning area, a successor project or a contact file. Where the vault's `CLAUDE.md` names an archive destination for a kind of entity, that kind goes there.
 - **Every move repoints inbound links in the same pass.**
@@ -75,7 +76,7 @@ Folders and structural files in English; content in its source's language, untra
 
 ## Memory
 
-This vault is the memory: never built-in memory, a `memory/` folder or session logs. A durable fact no file holds, settled in chat or named in the reply (a date, a decision and its reason, an action done or promised, a check not done), goes in the file it describes before the turn ends, or becomes one question, not an offer. A deadline in a contract or a quote that no action covers becomes one question too, a step without a date does not. Each reply ends with `Close: ready` when closing would lose nothing (an unanswered question or a file made outside the vault counts, written-down work does not), else `Close: not yet, <what closing would lose>`. A draft to send follows `para-shared/drafting.md`.
+This vault is the memory: never built-in memory, a `memory/` folder or session logs. A durable fact no file holds, settled in chat or named in the reply (a date, a decision and its reason, an action done or promised, a check not done), goes in the file it describes before the turn ends, or becomes one question, not an offer. Each reply ends with `Close: ready` when closing would lose nothing (an unanswered question or a file made for the operator outside the vault counts, written-down work does not), else `Close: not yet, <what closing would lose>`. A draft to send follows `para-shared/drafting.md`.
 
 ## Integration scripts and their state
 
