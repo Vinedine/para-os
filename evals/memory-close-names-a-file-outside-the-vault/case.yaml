@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: memory-close-names-a-file-outside-the-vault
+tags: [memory, native, write]
+context:
+  scaffold_script: setup.sh

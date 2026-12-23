@@ -15,13 +15,12 @@ The sorting test: **committed and dated → project. Maintained, no end date →
 - **resources/** - reusable reference. `prompts/` = reusable specs and drafts. `ideas/` = one folder per idea: a `brief.md` of open questions with at most one "revisit when X" trigger, and a `sources/` where documents back it. `scripts/` = persistent tools. `brand/` = the logo its pages show. No loose file at its root beyond its `README.md` index.
 - **archive/** - inactive artifacts, always in a subfolder. `projects/` and `ideas/` = finished projects and retired ideas.
 
-Root `README.md` is the single source of truth for identity, operating model and track record. Its first four `##` headings are exactly `Identity`, `Operating model`, `Track record`, `Vision`, and it holds no work state (a checkbox, a due date, a status list).
+Root `README.md` is the single source of truth for identity, operating model and track record. Its first four `##` headings are exactly `Identity`, `Operating model`, `Track record`, `Vision`, and it holds no work state (a checkbox, a due date, a status list). Asked about a subject it does not cover, say so first and ask whether it belongs here.
 
 ### Lifecycle
 
 - `/para-new` creates every project, area, idea and contact.
 - An idea **promotes** to a project when someone waits on a dated deliverable, money or a formal engagement is committed, or a go/no-go is on the calendar; it gets its `actions.md` then. Something on a declared lifecycle moves by its stages instead. Retiring an idea is the operator's call: never started goes to `archive/ideas/`, started and stopped to `archive/projects/`.
-- Scheduled multi-step work is not an idea: it is a project, or an area where the thing is maintained.
 - A big dated push on a maintained asset is a **project alongside its area**; surviving work returns to the area when it archives.
 - An entity **archives whole** via `/para-archive`, its open items routed first to the owning area, a successor project or a contact file. Where the vault's `CLAUDE.md` names an archive destination for a kind of entity, that kind goes there.
 - **Every move repoints inbound links in the same pass.**
@@ -45,7 +44,7 @@ How an action is written and closed is in `.claude/rules/writing-actions.md`, wh
 
 ### The content frontier
 
-- **Say it once.** Every fact has one owning file; elsewhere it is a link. The full convention is in `.claude/rules/figures.md`; read it explicitly before writing a figure into a brief.
+- **Say it once.** Every fact has one owning file; elsewhere it is a link. Read `.claude/rules/figures.md` explicitly before writing a figure into a brief.
 - **A development log records decisions** and their reasons, not activity.
 - **Superseded content leaves the live buckets.**
 - **Never delete to satisfy this.** Pruning is proposed item by item, *move* or *demote* by default, deletion only for a duplicate whose contents were compared or a closed action whose value lives elsewhere (`writing-actions.md`); never a source document or `triage/`.
@@ -53,10 +52,10 @@ How an action is written and closed is in `.claude/rules/writing-actions.md`, wh
 ## Filing and naming
 
 - **Contacts**: one file per person or organisation at `areas/network/<firstname-lastname>.md` (kebab-case, no diacritics; an organisation under its own name). How a card is laid out is in `.claude/rules/writing-actions.md`.
-- **Source documents and dated records**: `YYYYMMDD <Who> - <Description>.<ext>` in every vault. The date is the document's own, and who is its most identifying party, or the subject for the operator's own notes. The rest of the convention is in `.claude/rules/filing.md`; read it explicitly before filing one.
+- **Source documents and dated records**: `YYYYMMDD <Who> - <Description>.<ext>` in every vault. The date is the document's own, and who is its most identifying party, or the subject for the operator's own notes. Read `.claude/rules/filing.md` explicitly before filing one.
 - **A dated conversation record** lives in the owning project's or area's `sources/`; in `archive/meetings/` when it spans several entities or none owns it.
 - **A contact file and a project brief cross-link** both ways.
-- **A brief** is shaped by what it documents. How one opens is in `.claude/rules/brief-structure.md`; read it explicitly before creating one.
+- **A brief** is shaped by what it documents. Read `.claude/rules/brief-structure.md` explicitly before creating one.
 
 ## Authoritative sources
 
@@ -76,7 +75,7 @@ Folders and structural files in English; content in its source's language, untra
 
 ## Memory
 
-This vault is the memory: never built-in memory, a `memory/` folder or session logs. A durable fact no file holds, settled in chat or named in the reply (a date, a decision and its reason, an action done or promised, a check not done), goes in the file it describes before the turn ends, or becomes one question, not an offer. Each reply ends with `Close: ready` when closing would lose nothing (an unanswered question counts, written-down work does not), else `Close: not yet, <what closing would lose>`. A draft to send follows `para-shared/drafting.md`.
+This vault is the memory: never built-in memory, a `memory/` folder or session logs. A durable fact no file holds, settled in chat or named in the reply (a date, a decision and its reason, an action done or promised, a check not done), goes in the file it describes before the turn ends, or becomes one question, not an offer. A deadline in a contract or a quote that no action covers becomes one question too, a step without a date does not. Each reply ends with `Close: ready` when closing would lose nothing (an unanswered question or a file made outside the vault counts, written-down work does not), else `Close: not yet, <what closing would lose>`. A draft to send follows `para-shared/drafting.md`.
 
 ## Integration scripts and their state
 
