@@ -52,6 +52,7 @@ try:
         registry, resolve_entity, resolve_link, same_place, snapshot, split_lines, strip_code,
         table_cells,
         triage_items, under_any, utf8_stdout, vault_marker, vault_name, vault_paths,
+        waiting_on,
     )
     from paraos_runs import load_tasks  # noqa: E402
     import sensitive_scan  # noqa: E402
@@ -1309,7 +1310,8 @@ def other_checkbox_files(vault, paths):
 
 
 def stale_undated_from(vault, files, today):
-    """Each open, undated item untouched for STALE_UNDATED_DAYS, measured on its own line by
+    """Each open, undated item untouched for STALE_UNDATED_DAYS, a wait on someone else
+    aside, which carries its own `since`. Measured on its own line by
     `git blame -L`, which follows the line's content through history rather than its
     current line number - a `git log -L` query loses a more recent edit once something
     else in the file shifts where the item sits - where the file is tracked, else the
@@ -1324,7 +1326,7 @@ def stale_undated_from(vault, files, today):
         tracked = rel in listed
         items = []
         for t in open_tasks(f):
-            if t["due"] or t["scheduled"] or t["start"]:
+            if t["due"] or t["scheduled"] or t["start"] or waiting_on(t["text"]):
                 continue
             entry = {"line": t["line"], "text": t["text"]}
             stamp, reason = line_date(vault, f, t["line"], tracked)

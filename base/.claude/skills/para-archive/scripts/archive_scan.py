@@ -269,8 +269,8 @@ def settled(text):
     return any(pattern.search(text) for pattern in SETTLE_PATTERNS) or bool(MOVED_RE.search(text))
 
 
-TOP_BULLET_RE = re.compile(r"^- (?!\[[ xX]\])(.*)$")
-TOP_CHECKBOX_RE = re.compile(r"^[-*+] \[[ xX]\] ")
+TOP_BULLET_RE = re.compile(r"^- (?!\[[ xX-]\])(.*)$")
+TOP_CHECKBOX_RE = re.compile(r"^[-*+] \[[ xX-]\] ")
 
 
 def backlog_items(path, vault):

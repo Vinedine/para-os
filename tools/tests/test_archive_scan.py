@@ -561,6 +561,14 @@ class Actions(VaultCase):
         self.assertTrue(settled["settled"])
         self.assertFalse(open_one["settled"])
 
+    def test_a_dropped_checkbox_is_no_backlog_item(self):
+        write(self.root, "projects/acme/brief.md", "# Acme\n")
+        write(self.root, "projects/acme/actions.md",
+              "# Acme - Actions\n\n## Backlog\n- Rebuild the site.\n"
+              "- [-] Print the flyer ❌ 2026-09-01 (no budget)\n")
+        self.assertEqual([b["text"] for b in self.plan("acme")["actions"]["backlog"]],
+                         ["Rebuild the site."])
+
     def test_a_lowercase_done_inside_a_sentence_is_not_settled(self):
         # reconcile.md Step 2: the match is a capitalised Done, Decided, Dropped or Resolved
         # as a whole word, case-sensitive - a lowercase "done" inside a condition is not a

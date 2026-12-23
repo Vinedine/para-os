@@ -28,7 +28,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 from paraos_vault import (
     abspath, action_files, add_months, amount_of, arrived, cadence_days, cap_count, changed, closed_tasks,
-    contact_card_level, contact_names, dangling_links, declarations, drive_of, duplicates, extract_links,
+    contact_card_level, contact_names, dangling_links, declarations, drive_of, dropped_tasks, duplicates, extract_links,
     field_ci, file_dates, find_clone, first_link, git, git_blame_line_date, git_bytes,
     git_last_commit_date, git_modified, git_untracked, hashes, header_fields, headline,
     inbound_references, inbound_references_by_name, integration_markers, lifecycles, listed_once, live_lines, locale, main,
@@ -330,6 +330,16 @@ class ClosedTasks(VaultCase):
         got = unticked_tasks(path)
         self.assertEqual([(t["line"], t["text"], t["done"]) for t in got],
                          [(3, "Send the signed offer", "2026-10-14")])
+
+    def test_a_dropped_checkbox_gives_its_date_and_reason_and_is_neither_open_nor_closed(self):
+        path = write(self.root, "projects/x/actions.md", "# x\n\n"
+                     "- [-] Print the flyer 🔽 📅 2026-10-01 ❌ 2026-09-01 (dropped: no budget (yet))\n"
+                     "- [-] Bare date ❌ 2026-09-02\n- [-] No date\n- [-] Bad date ❌ 2026-13-45\n")
+        self.assertEqual([(t["text"], t["dropped"], t["reason"]) for t in dropped_tasks(path)],
+                         [("Print the flyer", "2026-09-01", "no budget (yet)"),
+                          ("Bare date", "2026-09-02", None), ("No date", None, None),
+                          ("Bad date", None, None)])
+        self.assertEqual(open_tasks(path) + closed_tasks(path), [])
 
     def test_open_tasks_shape_is_unchanged_by_sharing_the_reader_with_closed_tasks(self):
         path = write(self.root, "projects/x/actions.md",
@@ -953,7 +963,9 @@ class EndOfWork(VaultCase):
     def test_open_items_are_gathered_per_entity_a_file_belongs_to(self):
         write(self.root, "projects/acme/actions.md",
               "# a\n\n- [ ] Send the deck 📅 2026-10-09\n- [x] Call ✅ 2026-10-01\n\n"
-              "## Backlog\n\n- Rebuild the site, once the host replies\n")
+              "## Backlog\n\n- Rebuild the site, once the host replies\n"
+              "- [-] Print the flyer ❌ 2026-10-02 (dropped: no budget)\n\n"
+              "## Someday\n\n- A second language (someday since 2026-10-02)\n")
         write(self.root, "projects/acme/sources/20261007 Call.md", "# Call\n")
         write(self.root, "areas/network/ann-smet.md", "# Ann\n\n## Next actions\n\n- [ ] Thank Ann\n")
         write(self.root, "resources/playbook.md", "# p\n")

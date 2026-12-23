@@ -72,6 +72,7 @@ WAITS_PAST_FLAG = (1, 3)        # waits older than WAITING_FLAG_DAYS
 
 TASK_RE = re.compile(r"^- \[ \] (.*)$")
 CLOSED_TASK_RE = re.compile(r"^- \[[xX]\] (.*)$")
+DROPPED_TASK_RE = re.compile(r"^- \[-\] (.*)$")
 H1_RE = re.compile(r"^# (.*)$")
 H2_RE = re.compile(r"^## (.*)$")
 FENCE_TOKEN_RE = re.compile(r"^\s*(`{3,}|~{3,})")
@@ -86,6 +87,7 @@ MARKERS_RE = re.compile(r"\s*[📅🛫⏳🔁🔺🔼🔽⏬✅][^|]*$")
 LEADING_MARKERS_RE = re.compile(r"^(?:\s*(?:[🔺🔼🔽⏬]|[📅🛫⏳✅]️?\s*\d\S*))+")
 LINK_TITLE_RE = re.compile(r"""\s+(?:"[^"]*"|'[^']*')$""")
 DONE_RE = re.compile(r"✅️?\s*(\d{4}-\d{2}-\d{2})")
+DROPPED_RE = re.compile(r"❌️?\s*(\d{4}-\d{2}-\d{2})(.*)$")
 
 # --- what a table and a header line look like ---------------------------------------------
 
@@ -560,7 +562,7 @@ def is_separator_row(cells):
 
 def _tasks(path, pattern, extra=None, keep=None):
     """Every checkbox `pattern` matches in one file, with the heading it sits under and its
-    markers. Shared by `open_tasks`, `unticked_tasks` and `closed_tasks`, so what counts as
+    markers. Shared by the four readers below, so what counts as
     a checkbox and which heading owns it is one rule stated once rather than kept in step by
     hand.
 
@@ -621,6 +623,21 @@ def closed_tasks(path):
     reads `open_tasks`'s own section and marker logic rather than a second copy of it.
     """
     return _tasks(path, CLOSED_TASK_RE, extra=_done_date)
+
+
+def _drop(raw):
+    found = DROPPED_RE.search(raw)
+    text = parse_markers(raw[:found.start()] if found else raw)["text"]
+    why = re.sub(r"^\((.*)\)$", r"\1", found.group(2).strip()) if found else ""
+    return {"text": text, "reason": re.sub(r"^dropped:\s*", "", why, flags=re.IGNORECASE) or None,
+            "dropped": found.group(1) if found and parse_date(found.group(1)) else None}
+
+
+def dropped_tasks(path):
+    """Every dropped checkbox (`- [-]`) in one file, the shape `open_tasks` returns, plus
+    `dropped` and `reason`, from the `❌ YYYY-MM-DD (dropped: <why>)` the line ends on, each
+    None where it carries none."""
+    return _tasks(path, DROPPED_TASK_RE, extra=_drop)
 
 
 # --- where things live --------------------------------------------------------------------
@@ -1834,7 +1851,7 @@ def backlog_bullets(path):
         if heading:
             inside = heading.group(2).strip().lower() == "backlog"
             continue
-        if inside and re.match(r"^[-*] (?!\[[ xX]\])", line):
+        if inside and re.match(r"^[-*] (?!\[[ xX-]\])", line):
             out.append({"line": n, "text": line[2:].strip()})
     return out
 
