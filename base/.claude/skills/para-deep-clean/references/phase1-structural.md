@@ -46,7 +46,7 @@ Against the checkbox table:
 - **Drop**, the default: the kit already says it, or it is a general way of working, true of no vault in particular. It leaves this file: to `.claude/rules/working-preferences.md` where it is how the operator likes to work, else to nowhere, named in the report for the kit's maintainer where the operator wants it for every vault.
 - **Keep**: it is true of this vault only: its folders, its sources, its people, a lifecycle of its own.
 
-Report `words` and `start_words`. Nothing leaves the file without the operator's yes for that line.
+Report `words` and `start_words`; past 2,000 words the file is a finding of its own (`own_file_over_cap`), fixed in Phase 2 Step 2.4 with what is left here. Nothing leaves the file without the operator's yes for that line.
 
 ## Step 1.3 - Issues table
 

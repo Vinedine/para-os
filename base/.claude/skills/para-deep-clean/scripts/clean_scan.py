@@ -66,6 +66,7 @@ except ImportError as missing:  # para-shared/scripts.md: the skill stops
 DEFAULT_DATED_PATTERN = r"^\d{8} "
 SOMEDAY_DAYS = 90        # a `## Someday` line nobody brought back by then is let go
 SOMEDAY_SINCE_RE = re.compile(r"\(someday since (\d{4}-\d{2}-\d{2})\)\s*$")
+OWN_FILE_CAP = 2000      # words a vault's own CLAUDE.md may hold: every request loads it whole
 REVIEW_MONTH_DAYS = 30   # `/para-daily-brief review month`: the days a close must stay visible to it
 DEFAULT_NEXT_STEPS_HEADINGS = ("Next steps", "Open items")
 ENTITY_BASES = ("projects", "areas", "resources/ideas")
@@ -1164,6 +1165,16 @@ def tables_of(lines):
     return out
 
 
+def over_own_cap(own):
+    """The vault's own `CLAUDE.md` past OWN_FILE_CAP words, as one finding: `words`, `cap` and
+    the five `largest` of its sections. A file that imports no fixed file still holds the
+    kit's own rules, which an upgrade takes out: nothing to report before it."""
+    if not own["kit_words"] or own["words"] <= OWN_FILE_CAP:
+        return []
+    return [{"words": own["words"], "cap": OWN_FILE_CAP,
+             "largest": sorted(own["sections"], key=lambda s: -s["words"])[:5]}]
+
+
 def own_rules(vault):
     """What the vault's own `CLAUDE.md` holds beside the kit files it has installed, the
     fixed files it imports and its rule files: candidates for a return to the standard, never
@@ -1281,6 +1292,7 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, 
     pages = module_pages(vault, declarations(vault), clone, ref)
     touched |= {vault / f for f in (pages or {}).get("pages", [])}
 
+    own = own_rules(vault)
     walked = sensitive_scan.walk(vault, sensitive_patterns)
     sensitive = walked["findings"]
     touched |= {vault / f["file"] for f in sensitive}
@@ -1290,7 +1302,8 @@ def phase1(vault, templates_dirs, dated_pattern, generated_dirs=(), clone=None, 
             "uncited_exempt": uncited_exempt, "inline_contact_details": inline_details,
             "duplicates": dup, "figure_pairs": figs, "archive": archive,
             "resources_loose": res_loose, "stale_drafts": drafts,
-            "conflict_copies": conflicts, "scripts": scripts, "own_rules": own_rules(vault),
+            "conflict_copies": conflicts, "scripts": scripts, "own_rules": own,
+            "own_file_over_cap": over_own_cap(own),
             "module_pages": pages, "sensitive": sensitive,
             "sensitive_unread": walked["unread"],
             "snapshot": snapshot(sorted(touched | {vault / "CLAUDE.md"}, key=str))}

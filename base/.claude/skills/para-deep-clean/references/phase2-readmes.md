@@ -20,3 +20,7 @@ Use the archived-entity shape `CLAUDE.md` or its rule files document; with none,
 Do the first README as a worked example and pause for approval before batching the rest. Facts stay verbatim, per [Preserve, don't rewrite](../../para-shared/operating-discipline.md#preserve-dont-rewrite). Promote inline bold blocks (Ownership, Notary) to `##` sections unless the shape uses bold labels there, and add `_n/a_` for sections that do not apply. Where a status or cost-basis table makes no sense for the entity type, put one domain-appropriate table near the top that answers "where do we stand" in one look.
 
 Apply to each brief only what its shape file names and to each contact file only what the vault's rules fix: no promoted bold blocks and no `_n/a_` lines the shape does not require.
+
+## Step 2.4 - A `CLAUDE.md` over its cap
+
+Every request loads the vault's own `CLAUDE.md` whole. Where Phase 1 found it past 2,000 words (`own_file_over_cap`), go through its `largest` sections and propose moving their detail out, item by item and verbatim, to the file that owns it: a connection's history to the connections page, as `.claude/rules/it-pages.md` says where the vault declares `it`; an entity's to its brief; a convention's to a rule file, per [rule-files.md](../../para-shared/rule-files.md). One line and a link stay, and the links in what moves are repointed. Nothing is deleted, and what a script reads stays in place: a `script_read` section's heading and rows, a lifecycle's table, the checkbox rows and the `**Locale:**` line.
