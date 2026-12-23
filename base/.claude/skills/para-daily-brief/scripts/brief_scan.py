@@ -273,9 +273,11 @@ def revisit_sentence(brief):
 def triage_preview(vault, names):
     """Who sent each triage item and its subject, read from the file's head: an .eml's
     headers, a note's `From:` field and H1. A PDF reads through its extracted markdown twin;
-    any other format has no preview, and a folder (`name/`) has its file count. An item whose head, first prose lines included, holds a
-    sign-in or security code is `{"auth": True}` and nothing else."""
-    out = {f"{d['name']}/": {"subject": f"{d['files']} file{'s' * (d['files'] > 1)}"}
+    any other format has no preview, and a folder (`name/`) has its name and file count. An
+    item whose head, first prose lines included, holds a sign-in or security code is
+    `{"auth": True}` and nothing else."""
+    out = {f"{d['name']}/": {"subject": f"{d['name']}/ ({len(d['files'])} file"
+                                       f"{'s' * (len(d['files']) > 1)})"}
            for d in triage_folders(vault)}
     for name in names:
         if name in out:
@@ -506,21 +508,18 @@ def deep_clean_due(vault, today, paraos_home=None):
 
 
 def triage_age(vault, names, today):
-    """Days the oldest item has sat in `triage/`, a folder by its oldest file, from when it arrived: `st_ctime`, its
-    creation on Windows and its last status change elsewhere. Never its modified date, which a
+    """Days the oldest item has sat in `triage/`, a folder by its oldest file, from when it
+    arrived: `st_ctime`, its creation on Windows and its last status change elsewhere. Never its modified date, which a
     copied file brings from wherever it was, nor macOS's birth time, which follows an older
     modified date back. None where `triage/` holds nothing."""
     days = []
-    for name in names:
-        path = Path(vault) / "triage" / name
-        for p in path.rglob("[!.]*") if name.endswith("/") else [path]:
-            if p.is_dir():
-                continue
-            try:
-                st = p.stat()
-            except OSError:
-                continue
-            days.append((today - date.fromtimestamp(st.st_ctime)).days)
+    for path in [Path(vault) / "triage" / n for n in names if not n.endswith("/")] + \
+            [p for d in triage_folders(vault) for p in d["files"]]:
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        days.append((today - date.fromtimestamp(st.st_ctime)).days)
     return max(days) if days else None
 
 
@@ -529,12 +528,13 @@ DEEP_CLEAN_ACTION_RE = re.compile(r"deep[ -]clean", re.IGNORECASE)
 
 def deep_clean_asked(vault, today, tasks, paraos_home=None):
     """The open actions, due by today or undated, that still ask for a deep clean a recent pass
-    already did: `{"last", "items"}`, or None. A recurring one waits for its own date."""
+    already did: `{"last", "items"}`, or None. A recurring one waits for its own date, one not
+    started for its start, and a wait asks for something else."""
     last = last_deep_clean(vault, paraos_home)
     if not last or (today - last).days > DEEP_CLEAN_DUE_DAYS:
         return None
-    items = [{"file": t["file"], "line": t["line"]} for t in tasks if not t["recurring"]
-             and (t["days"] or 0) <= 0 and DEEP_CLEAN_ACTION_RE.search(t["text"])]
+    items = [{"file": t["file"], "line": t["line"]} for t in tasks
+             if t["lane"] not in ("recurring", "waiting", "waiting_on") and (t["days"] or 0) <= 0 and DEEP_CLEAN_ACTION_RE.search(t["text"])]
     return {"last": iso(last), "items": items} if items else None
 
 
@@ -560,7 +560,7 @@ def level(value, bounds):
 
 # What to do about each signal of the health card, as words the operator can type.
 HEALTH_FIX = {
-    "last_edit": 'Type "what should I work on today?".',
+    "last_edit": 'Type "go through my open actions with me".',
     "triage": "Type `/para-triage`.",
     "auto_triage": "Type `/para-triage` to go through the waiting proposal.",
     "deep_clean": "Type `/para-deep-clean`, once a month.",
