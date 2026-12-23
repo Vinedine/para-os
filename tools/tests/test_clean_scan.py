@@ -2039,6 +2039,11 @@ class SomedayExpired(VaultCase):
             {"line": 7, "end": 8, "text": "A podcast (someday since 2026-06-24)",
              "since": "2026-06-24"}]})
 
+    def test_an_open_checkbox_under_the_line_is_named(self):
+        got = self.rows("# Acme\n\n## Someday\n\n- A podcast (someday since 2026-01-01)\n"
+                        "  - with Ann\n  - [ ] Ask for the microphone\n")
+        self.assertEqual(got["projects/acme/actions.md"][0]["holds_open"], [7])
+
     def test_a_line_with_no_since_is_measured_on_its_line(self):
         rel = "areas/network/ann-smet.md"
         self.rows("# Ann\n\n## Someday\n\n- Lunch in Ghent\n", rel)

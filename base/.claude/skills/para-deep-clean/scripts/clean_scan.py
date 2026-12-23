@@ -1399,12 +1399,7 @@ def closed_past_window_from(vault, files, today):
             if latest and t["done"] == latest:
                 latest = None
                 continue
-            end = item_end(lines, t["line"])
-            entry = {"line": t["line"], "end": end, "text": t["text"]}
-            nested = [n for n in range(t["line"] + 1, end + 1)
-                      if lines[n - 1].lstrip().startswith("- [ ]")]
-            if nested:
-                entry["holds_open"] = nested
+            entry = removable(lines, t)
             if t["done"]:
                 stamp, key, reason = t["done"], "done", None
             else:
@@ -1421,16 +1416,16 @@ def closed_past_window_from(vault, files, today):
 
 
 def someday_expired_from(vault, files, today):
-    """Each `## Someday` bullet that has waited SOMEDAY_DAYS, with `end` as a closed item has
-    it: by its `(someday since <date>)`, else measured on its own line, as a closed item with
-    no `✅` is."""
+    """Each `## Someday` bullet that has waited SOMEDAY_DAYS, with `end` and `holds_open`
+    as a closed item has them: by its `(someday since <date>)`, else measured on its own
+    line, as a closed item with no `✅` is."""
     listed = tracked_paths(vault)
     out = {}
     for f in files:
         rel = f.relative_to(vault).as_posix()
         lines, items = read_lines(f), []
         for b in section_bullets(f, "someday"):
-            entry = {"line": b["line"], "end": item_end(lines, b["line"]), "text": b["text"]}
+            entry = removable(lines, b)
             m = SOMEDAY_SINCE_RE.search(b["text"])
             stamp, reason = (m.group(1), None) if m and parse_date(m.group(1)) else \
                 line_date(vault, f, b["line"], rel in listed)
@@ -1442,6 +1437,16 @@ def someday_expired_from(vault, files, today):
         if items:
             out[rel] = items
     return out
+
+
+def removable(lines, item):
+    """The entry of a line a removal takes with its sub-bullets: `end`, the last of them, and
+    `holds_open`, the open checkboxes among them, only where there are any."""
+    end = item_end(lines, item["line"])
+    entry = {"line": item["line"], "end": end, "text": item["text"]}
+    nested = [n for n in range(item["line"] + 1, end + 1)
+              if lines[n - 1].lstrip().startswith("- [ ]")]
+    return dict(entry, holds_open=nested) if nested else entry
 
 
 def item_end(lines, line):
