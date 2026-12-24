@@ -2691,7 +2691,7 @@ def integration_markers(vault):
     return out
 
 
-REVIEW_MARKER_RE = re.compile(r"<!--\s*reviewed with:\s*([A-Za-z0-9._:-]+)\s*-->")
+REVIEW_MARKER_RE = re.compile(r"<!--\s*reviewed with:\s*([A-Za-z0-9._:-]+)(?:\[\w+\])?\s*-->")
 SHIPPED_SKILLS = ("para-", "property-dealsheet", "property-reconcile", "property-underwrite")
 
 
