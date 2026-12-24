@@ -14,7 +14,8 @@ measures against), never from its working tree. Run again, an install changes no
                   `**Type:**` where there is none, and `@.claude/para-os/activity.md` after the
                   last `@.claude/para-os/` import from the core's on. Nothing else.
   files           `.claude/para-os/activity.md` and `resources/scripts/activity.py`, the ref's
-                  bytes, compared with line endings and a byte-order mark normalised.
+                  bytes, compared with line endings and a byte-order mark normalised. They go
+                  in first, so no hook is wired before its script is there.
   settings        In `.claude/settings.json`, each event of `pipeline/hooks.json` holds the
                   shipped group once: any hook naming `resources/scripts/activity.py` is
                   dropped and the shipped group appended. Only the `hooks` value is rewritten,
@@ -424,14 +425,14 @@ def main(argv=None):
             writes.append((README, None, row))
     else:
         report["readme"] = "no scripts README"
-    changed = written(vault, writes)
+    changed = []
     for rel, data in masters.items():
         path = vault / rel
         if not path.is_file() or normalised(path.read_bytes()) != normalised(data):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
             changed.append(rel)
-    report.update(changed=changed, py=install_py(vault),
+    report.update(changed=changed + written(vault, writes), py=install_py(vault),
                   proof=prove(shipped["SessionStart"][0]["hooks"][0], masters[SCRIPT]),
                   elsewhere=elsewhere(vault))
     emit(report, indent=2)
