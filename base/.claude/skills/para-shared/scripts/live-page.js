@@ -5,8 +5,9 @@
 //   skill                    the skill whose run brings the data
 //   built(data)              when the data was built, in ms
 //   reader(fs)               a function resolving to the files' data, or to null while nothing moved since its last call
+//   follows                  whether to ask for access to those files; an app that has it reads them either way
 //   show(data, here, copy)   draws it: `here` when it came from the files, `copy` the last run's data, or null
-const followPage = ({line, skill, built, reader, show}) => {
+const followPage = ({line, skill, built, reader, follows, show}) => {
   const EVERY = 5000;
   let files = null, copy = null;
   // one line for both sources, each clearing only its own words: the files' come first
@@ -67,6 +68,7 @@ const followPage = ({line, skill, built, reader, show}) => {
     if (!desktop || !desktop.fs) return;
     const access = desktop.permissions, state = await access.state('full-access');
     if (state === 'granted') return followFiles(desktop.fs);
+    if (!follows && (state === 'prompt' || state === 'denied')) return;
     if (state === 'prompt') return say('files', 'You are looking at the last run\'s copy, not at the files on this computer. To follow them, the app needs full access: there is no read-only choice, and it only reads its own data files.',
       'Follow this computer', () => access.request(['full-access']).then(connect, connect));
     if (state === 'denied') return say('files', 'You are looking at the last run\'s copy: file access is turned off for this app.', 'Change permissions', () => access.manage().then(connect, connect));
@@ -138,8 +140,9 @@ const showLogo = async (src) => {
   if (desktop && desktop.app) await desktop.app.dock.setIcon(logoTile(image, 1).url);
 };
 
-// ---- the offer to install the page as an app: `box` holds a span, the `.do` button and the `.later` button
-const offerInstall = async (box) => {
+// ---- the offer to install the page as an app: `box` holds a span, the `.do` button and the `.later` button; `follows`
+// says whether the app has files to follow
+const offerInstall = async (box, follows) => {
   const KEY = 'paraos-install-later', WAIT = 14 * 864e5;
   const [text, act, later] = ['span', '.do', '.later'].map((q) => box.querySelector(q));
   const say = (words, button) => { text.textContent = words; act.hidden = !button; box.hidden = false; };
@@ -148,14 +151,14 @@ const offerInstall = async (box) => {
   const desktop = window.claude && await window.claude.use('desktop');
   const state = desktop && desktop.install && await desktop.install.state();
   if (state === 'available') {
-    say('As an app it has its own window and icon, and follows your files where they are on this computer.', true);
+    say('As an app it has its own window and icon' + (follows ? ', and follows your files where they are on this computer.' : '.'), true);
     const done = (answer) => {
       if (answer === 'cancelled') return;
-      say(answer === 'installed' ? 'Claude is installing it. Open it from your apps and press Follow this computer there.'
+      say(answer === 'installed' ? 'Claude is installing it. Open it from your apps' + (follows ? ' and press Follow this computer there.' : '.')
         : 'Claude could not install it from here. In the Claude desktop app, choose Install as app in this page\'s menu.', false);
     };
     act.onclick = () => desktop.install.request().then(done, done);
   } else if (state === 'unavailable' && !desktop.fs && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    say('Open this page in the Claude desktop app to install it as an app, with its own window and icon, that follows the files on your computer.', false);
+    say('Open this page in the Claude desktop app to install it as an app, with its own window and icon' + (follows ? ', that follows the files on your computer.' : '.'), false);
   }
 };

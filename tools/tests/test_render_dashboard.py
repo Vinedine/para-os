@@ -531,10 +531,19 @@ class Cli(DashboardCase):
         self.assertEqual(code, 0)
         return printed, Path(printed["out"]).read_text(encoding="utf-8")
 
-    def test_a_claude_page_holds_no_data_and_names_the_local_page_its_app_follows(self):
+    def test_a_claude_page_offers_following_the_local_page_only_where_one_is_kept(self):
+        here = home_path(local_page(self.root, PAGE))
+        first, page = self.claude()
+        self.assertIn('{"data": "%s", "follows": false, "name": "BelFoot"}' % here, page)
+        remember(self.root, PAGE, "https://example.invalid/b", first["title"], shell=first["shell"])
+        write_local(local_page(self.root, PAGE), self.report())
+        printed, page = self.claude()
+        self.assertIn('{"data": "%s", "follows": true, "name": "BelFoot"}' % here, page)
+        self.assertTrue(printed["publish_page"])
+
+    def test_a_claude_page_holds_no_data(self):
         printed, page = self.claude()
         self.assertIsNone(data(page))
-        self.assertIn('{"data": "%s", "name": "BelFoot"}' % home_path(local_page(self.root, PAGE)), page)
         self.assertNotIn("__PARAOS_", page)
         document = json.loads(Path(printed["data"]).read_text(encoding="utf-8"))
         held = json.loads(gzip.decompress(base64.b64decode(document["gz"])))

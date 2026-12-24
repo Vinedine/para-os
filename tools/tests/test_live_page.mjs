@@ -17,7 +17,7 @@ const packed = async (data) => {
 
 const { pageData, logoBox } = new Function(SOURCE + '\nreturn { pageData, logoBox };')();
 
-async function open({ access = 'granted', db = true, app = true, claude = true, file = null } = {}) {
+async function open({ access = 'granted', db = true, app = true, claude = true, file = null, follows = true } = {}) {
   const timers = [], span = { textContent: '' }, button = {};
   const line = { hidden: true, querySelector: (q) => (q === 'span' ? span : button) };
   const page = { file, access, shown: null, reads: 0, line, button, text: () => (line.hidden ? '' : span.textContent) };
@@ -34,7 +34,7 @@ async function open({ access = 'granted', db = true, app = true, claude = true, 
   const followPage = new Function('window', 'setTimeout', 'clearTimeout', SOURCE + '\nreturn followPage;')(
     window, later, (t) => { if (timers.includes(t)) timers.splice(timers.indexOf(t), 1); });
   followPage({ line, skill: '/a-skill', built: (d) => d.built,
-    reader: (fs) => { let last = null; return async () => { const d = await fs.read(); if (d === last) return null; last = d; return d; }; },
+    follows, reader: (fs) => { let last = null; return async () => { const d = await fs.read(); if (d === last) return null; last = d; return d; }; },
     show: (data, here, copy) => { page.shown = { ...data, here, copy: copy && copy.built }; } });
   page.copy = async (data) => { snapshot({ exists: Boolean(data), metadata: { fromCache: false }, data: () => data }); await settle(); };
   page.arrive = async (data) => page.copy({ gz: await packed(data) });
@@ -77,6 +77,14 @@ test('the line says why there is no data', async () => {
   assert.match(bad.text(), /could not be read/);
   assert.match((await open({ app: false, db: false })).text(), /Sign in to claude\.ai/);
   assert.match((await open({ claude: false })).text(), /on claude\.ai and in its installed app/);
+});
+
+test('a page last built where no file is kept asks for no access, and an app that has it follows on', async () => {
+  const on = await open({ follows: false, file: { built: 10 } }); assert.deepEqual(on.shown, { built: 10, here: true, copy: null });
+  const p = await open({ follows: false, access: 'prompt' });
+  await p.arrive({ built: 5 }); assert.deepEqual(p.shown, { built: 5, here: false, copy: 5 });
+  await p.wait(3000); await p.wait(5000);
+  assert.equal(p.text(), ''); assert.equal(p.reads, 0);
 });
 
 test('a half-written file keeps what is shown and is read again', async () => {
@@ -127,14 +135,14 @@ test('a badge fills the icon to its edges, and a picture with no ground of its o
   assert.deepEqual(boxOf('  ', '  '), { x: 0, y: 0, w: 2, h: 2, ground: '#fff', pad: false });
 });
 
-async function offer({ state = 'available', answer = 'installed', app = true, fs = false, computer = true, later = null } = {}) {
+async function offer({ state = 'available', answer = 'installed', app = true, fs = false, computer = true, later = null, follows = true } = {}) {
   const part = () => ({ hidden: false, textContent: '' });
   const parts = { span: part(), '.do': part(), '.later': part() }, kept = { 'paraos-install-later': later };
   const box = { hidden: true, querySelector: (q) => parts[q] }, page = { box, parts, kept, asked: 0 };
   const desktop = { ...(fs && { fs: {} }), install: { state: async () => state, request: async () => { page.asked++; if (answer === 'throws') throw new Error('EPERM: no click'); return answer; } } };
   const window = { claude: { use: async () => (app ? desktop : null) }, matchMedia: () => ({ matches: computer }) };
   const storage = { getItem: (k) => kept[k], setItem: (k, v) => { kept[k] = v; } };
-  await new Function('window', 'localStorage', SOURCE + '\nreturn offerInstall;')(window, storage)(box);
+  await new Function('window', 'localStorage', SOURCE + '\nreturn offerInstall;')(window, storage)(box, follows);
   return page;
 }
 
@@ -143,6 +151,15 @@ test('the install is offered with a button where Claude can do it', async () => 
   assert.equal(p.box.hidden, false); assert.equal(p.parts['.do'].hidden, false);
   await p.parts['.do'].onclick();
   assert.equal(p.asked, 1); assert.equal(p.parts['.do'].hidden, true); assert.match(p.parts.span.textContent, /Follow this computer/);
+});
+
+test('the offer says that the app follows files only where it does', async () => {
+  for (const follows of [true, false]) {
+    const p = await offer({ follows }), said = [p.parts.span.textContent];
+    await p.parts['.do'].onclick(); said.push(p.parts.span.textContent);
+    said.push((await offer({ follows, state: 'unavailable' })).parts.span.textContent);
+    for (const text of said) assert.equal(/follow/i.test(text), follows, text);
+  }
 });
 
 test('a no keeps the button, and an install that cannot be done from here says where', async () => {

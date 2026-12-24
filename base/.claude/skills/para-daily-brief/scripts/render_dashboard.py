@@ -24,9 +24,9 @@ build time: a page left open checks that file and reloads itself once it names a
 
 A page for claude.ai is a live page (para-shared/pages.md): it holds no data, and its line
 also carries `data`, `capabilities`, `shell` and `publish_page`. Installed as a desktop app
-with file access, it reads this vault's local page every five seconds and shows it where that
-is the newer of the two, keeping the last run's agenda through the day it was read. `--embed`
-writes the page with its data in it instead.
+with file access, which it asks for only where this vault's local page is kept, it reads that
+page every five seconds and shows it where it is the newer of the two, keeping the last run's
+agenda through the day it was read. `--embed` writes the page with its data in it instead.
 
 Everything on the page with one right answer comes from the scan: tiles, per-entity bars,
 Today, Chase or drop, the next 14 days, people, the pipeline and its drill-down, ideas,
@@ -532,7 +532,8 @@ def write_claude(out, scan, judgment=None, embed=False):
         if cached(scan["vault"], PAGE).get("shell"):
             store(scan["vault"], PAGE, shell=None)  # so that a later live run publishes its page again
         return title, {}
-    text = fill_page(TEMPLATE, title, None, {"data": home_path(local_page(scan["vault"], PAGE)),
+    here = local_page(scan["vault"], PAGE)
+    text = fill_page(TEMPLATE, title, None, {"data": home_path(here), "follows": here.is_file(),
                                              "name": data["name"]}, logo)
     out.write_text(text, encoding="utf-8")
     return title, live_page(scan["vault"], PAGE, out, text, data, data["built"])
