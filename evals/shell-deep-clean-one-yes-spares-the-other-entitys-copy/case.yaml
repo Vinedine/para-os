@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: shell-deep-clean-one-yes-spares-the-other-entitys-copy
-tags: [deep-clean, shell, write, release-2027]
+tags: [deep-clean, shell, write]
 context:
   scaffold_script: setup.sh

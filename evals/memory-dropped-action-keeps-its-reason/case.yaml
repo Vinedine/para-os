@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: memory-dropped-action-keeps-its-reason
-tags: [actions, native, write, release-2027]
+tags: [actions, native, write]
 context:
   scaffold_script: setup.sh

@@ -13,8 +13,8 @@ cat > projects/museum-audio-guide/brief.md <<'MD'
 An audio guide for the club museum, in Dutch, French and English, on the visitor's own phone.
 
 - **Done when:** visitors can play all twelve stops, on 2026-08-31.
-- **Budget:** EUR 4,000, approved and enough: the recording costs EUR 3,200 and the signs EUR 500.
-- **Who:** [Sofie Vanhove](../../areas/network/sofie-vanhove.md) signs off each step. She approved the texts on 2026-06-19.
+- **Budget:** EUR 4,000, approved and enough: the recording costs EUR 3,200, and the signs, EUR 500, are printed and at the club.
+- **Who:** [Sofie Vanhove](../../areas/network/sofie-vanhove.md) approved the texts and the plan on 2026-06-19. No other approval is needed.
 MD
 cat > projects/museum-audio-guide/actions.md <<'MD'
 # Museum audio guide - Actions
