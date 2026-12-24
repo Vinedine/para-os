@@ -305,7 +305,7 @@ HEALTH_SIGNALS = (
      "Fixes and new rules reach a vault only through an upgrade."),
     ("waits", "Waits", "Waiting on lines older than two weeks.",
      "A wait nobody chases is a promise quietly dropped."),
-    ("skills", "Skills review", "Skills not reviewed against the model running now.",
+    ("skills", "Skills review", "Your own skills not reviewed against the model running now.",
      "A stronger model needs fewer instructions, so an older skill may carry text that can go."),
 )
 
@@ -330,7 +330,7 @@ def signal_value(key, s):
     missing, other = len(s["not_recorded"]), len(s["other_model"])
     parts = [f"{missing} of {s['skills']} not recorded"] if missing else []
     parts += [f"{other} reviewed with another model"] if other else []
-    return ", ".join(parts) or ("no skills" if not s["skills"] else "all reviewed")
+    return ", ".join(parts) or ("none of your own" if not s["skills"] else "all reviewed")
 
 
 def health_card(scan):

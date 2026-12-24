@@ -1257,7 +1257,12 @@ class Health(VaultCase):
                          ("watch", ["beta"], ["alpha"]))
         write(self.vault, ".claude/skills/beta/SKILL.md",
               "---\nname: beta\n---\n<!-- reviewed with: model-one -->\n")
-        self.assertEqual(self.card(model="model-one")["signals"]["skills"]["level"], "ok")
+        for stamped in ("model-one", "model-one[1m]"):
+            write(self.vault, ".claude/skills/beta/SKILL.md",
+                  f"---\nname: beta\n---\n<!-- reviewed with: {stamped} -->\n")
+            for running in ("model-one", "model-one[1m]"):
+                with self.subTest(stamped=stamped, running=running):
+                    self.assertEqual(self.card(model=running)["signals"]["skills"]["level"], "ok")
 
     def test_the_overall_level_leaves_out_skills_and_auto_triage(self):
         write(self.home, "data/deep-clean/vault.txt", self.today.isoformat() + "\n")

@@ -78,7 +78,7 @@ Last, unless the run was `audit`, run Step 0's script with `--stamp` in place of
 
 **Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.** Specific to this skill:
 
-- **Lossless changes batch** on the issues table: demotions, link repoints, renames, README normalisation. **Anything that closes, removes, strips a marker or deletes is one question per item**, per [para-shared/asking.md](../para-shared/asking.md), never a batch approval, [copies of the same bytes](../para-shared/operating-discipline.md#approval-discipline) aside.
+- **Lossless changes batch** on the issues table: demotions, link repoints, renames, README normalisation. **Anything that closes, removes, strips a marker or deletes is one question per item**, per [para-shared/asking.md](../para-shared/asking.md), but for copies of the same bytes and the per-file lists of [phase 3](references/phase3-open-items.md).
 - **Read every README, and the source document a proposal rests on**, before proposing.
 - **Never write a sensitive value** a scan finds, in chat, a file or a commit message: name its file, line and kind.
 - **Respect the vault's "do not add" rules**: no per-entity templates, no derived outputs that drift from their source.
