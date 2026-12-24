@@ -2692,16 +2692,19 @@ def integration_markers(vault):
 
 
 REVIEW_MARKER_RE = re.compile(r"<!--\s*reviewed with:\s*([A-Za-z0-9._:-]+)\s*-->")
+SHIPPED_SKILLS = ("para-", "property-dealsheet", "property-reconcile", "property-underwrite")
 
 
 def skill_reviews(vault):
-    """Every skill in the vault's `.claude/skills/`, bundled or its own, as {skill, model}:
-    the model its SKILL.md was last reviewed against, from a `<!-- reviewed with: <model id>
-    -->` line in its first MARKER_HEADER_LINES lines, else None. A stronger model needs fewer
-    instructions, so a skill reviewed against another model may carry text that can go."""
+    """Every skill of the vault's own in its `.claude/skills/`, none that para-os ships, as
+    {skill, model}: the model its SKILL.md was last reviewed against, from a `<!-- reviewed
+    with: <model id> -->` line in its first MARKER_HEADER_LINES lines, else None. A stronger
+    model needs fewer instructions, so an older review may leave text that can go."""
     folder = Path(vault) / ".claude" / "skills"
     out = []
     for path in sorted(folder.glob("*/SKILL.md")) if folder.is_dir() else []:
+        if path.parent.name.startswith(SHIPPED_SKILLS):
+            continue
         m = REVIEW_MARKER_RE.search("\n".join(read_lines(path)[:MARKER_HEADER_LINES]))
         out.append({"skill": path.parent.name, "model": m.group(1) if m else None})
     return out

@@ -1427,6 +1427,12 @@ class SkillReviews(VaultCase):
         self.assertEqual(skill_reviews(self.root), [
             {"skill": "alpha", "model": "claude-opus-5-5"}, {"skill": "beta", "model": None}])
 
+    def test_a_skill_para_os_ships_is_reviewed_by_its_maintainers(self):
+        for folder in [*ROOT.glob("base/.claude/skills/*/SKILL.md"), *ROOT.glob("multi-vault/*/SKILL.md"),
+                       *ROOT.glob("addons/*/.claude/skills/*/SKILL.md")]:
+            write(self.root, f".claude/skills/{folder.parent.name}/SKILL.md", "---\nname: x\n---\n")
+        self.assertEqual(skill_reviews(self.root), [])
+
     def test_a_vault_with_no_skills_folder_has_none(self):
         self.assertEqual(skill_reviews(self.root), [])
 

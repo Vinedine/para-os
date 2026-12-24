@@ -566,8 +566,8 @@ HEALTH_FIX = {
     "deep_clean": "Type `/para-deep-clean`, once a month.",
     "template": "Type `/para-upgrade`.",
     "waits": 'Type "who am I waiting on?", then chase or drop each one.',
-    "skills": "Type `/para-upgrade` for a kit skill; review one of your own, then set its "
-              "`<!-- reviewed with: <model id> -->` line.",
+    "skills": 'Type "review my own skills for the model you run, then set the '
+              '`<!-- reviewed with: <model id> -->` line of each".',
 }
 
 
@@ -575,8 +575,9 @@ def health(vault, today, report, paraos_home=None, model=None):
     """The vault's health card: one entry per signal with its `level` (`ok`, `watch`, `care`,
     or `unknown` where nothing could be read), the figures behind it and its `fix`, and `level` overall,
     the worst of every signal but `auto_triage` and `skills`, which inform. Thresholds are
-    paraos_vault.py's. `model` is the running model's id: a skill reviewed against another
-    one reads watch; with none given, only unrecorded reviews do."""
+    paraos_vault.py's. `model` is the running model's id, a `[1m]` after it ignored: a skill
+    reviewed against another one reads watch; with none given, only unrecorded reviews do."""
+    model = model and model.split("[")[0]
     signals = {}
     edited = max((d for d in report["file_dates"].values() if d), default=None)
     quiet = (today - parse_date(edited)).days if edited else None
