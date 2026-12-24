@@ -4,7 +4,8 @@
 //   line                     where its messages go: an element holding a span and a button
 //   skill                    the skill whose run brings the data
 //   built(data)              when the data was built, in ms
-//   reader(fs)               a function resolving to the files' data, or to null while nothing moved since its last call
+//   reader(fs)               a function resolving to the files' data, or to null while nothing moved since its last call;
+//                            null where the page has no file to follow, and then asks for no access
 //   show(data, here, copy)   draws it: `here` when it came from the files, `copy` the last run's data, or null
 const followPage = ({line, skill, built, reader, show}) => {
   const EVERY = 5000;
@@ -75,7 +76,7 @@ const followPage = ({line, skill, built, reader, show}) => {
 
   if (!window.claude) return say('copy', 'This page shows its data on claude.ai and in its installed app.');
   followCopy().catch((e) => say('copy', 'The data could not be read: ' + e.message));
-  connect().catch(() => {});
+  if (reader) connect().catch(() => {});
 };
 // the data in the local page of the vault `name`, from that page's text. The file is named for the vault's folder, so it
 // may be that of another vault whose folder has the same name: that one counts as no file
@@ -138,8 +139,9 @@ const showLogo = async (src) => {
   if (desktop && desktop.app) await desktop.app.dock.setIcon(logoTile(image, 1).url);
 };
 
-// ---- the offer to install the page as an app: `box` holds a span, the `.do` button and the `.later` button
-const offerInstall = async (box) => {
+// ---- the offer to install the page as an app: `box` holds a span, the `.do` button and the `.later` button; `follows`
+// says whether the app has files to follow
+const offerInstall = async (box, follows) => {
   const KEY = 'paraos-install-later', WAIT = 14 * 864e5;
   const [text, act, later] = ['span', '.do', '.later'].map((q) => box.querySelector(q));
   const say = (words, button) => { text.textContent = words; act.hidden = !button; box.hidden = false; };
@@ -148,14 +150,14 @@ const offerInstall = async (box) => {
   const desktop = window.claude && await window.claude.use('desktop');
   const state = desktop && desktop.install && await desktop.install.state();
   if (state === 'available') {
-    say('As an app it has its own window and icon, and follows your files where they are on this computer.', true);
+    say('As an app it has its own window and icon' + (follows ? ', and follows your files where they are on this computer.' : '.'), true);
     const done = (answer) => {
       if (answer === 'cancelled') return;
-      say(answer === 'installed' ? 'Claude is installing it. Open it from your apps and press Follow this computer there.'
+      say(answer === 'installed' ? 'Claude is installing it. Open it from your apps' + (follows ? ' and press Follow this computer there.' : '.')
         : 'Claude could not install it from here. In the Claude desktop app, choose Install as app in this page\'s menu.', false);
     };
     act.onclick = () => desktop.install.request().then(done, done);
   } else if (state === 'unavailable' && !desktop.fs && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    say('Open this page in the Claude desktop app to install it as an app, with its own window and icon, that follows the files on your computer.', false);
+    say('Open this page in the Claude desktop app to install it as an app, with its own window and icon' + (follows ? ', that follows the files on your computer.' : '.'), false);
   }
 };

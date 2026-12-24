@@ -287,9 +287,22 @@ class Logo(PagesCase):
         self.assertEqual((code, printed["error"]), (0, None))
         self.assertEqual(Path(printed["logo"]), (self.root / "resources/brand/logo.png").resolve())
         self.assertTrue(page_logo(self.root).startswith("data:image/png;base64,"))
+        self.assertEqual(printed["kept"], [])
         self.save("new.svg", self.SVG)
-        self.assertEqual(self.kept(self.root / "resources/brand"), ["logo.svg"])
         self.assertTrue(page_logo(self.root).startswith("data:image/svg+xml;base64,"))
+
+    def test_a_logo_another_replaces_stays_beside_it_and_is_named(self):
+        brand = self.root / "resources/brand"
+        master = self.SVG + b"<!-- the artwork -->"
+        brand.mkdir(parents=True)
+        (brand / "logo.svg").write_bytes(master)
+        self.assertEqual(self.save("a.png", self.PNG)[1]["kept"], ["logo-old.svg"])
+        self.assertEqual((brand / "logo-old.svg").read_bytes(), master)
+        self.assertEqual(self.save("b.png", self.PNG + b"1")[1]["kept"], ["logo-old.png"])
+        self.assertEqual(self.save("c.png", self.PNG + b"2")[1]["kept"], ["logo-old-2.png"])
+        self.assertEqual(self.save("c.png", self.PNG + b"2")[1]["kept"], [])
+        self.assertEqual(self.kept(brand), ["logo-old-2.png", "logo-old.png", "logo-old.svg", "logo.png"])
+        self.assertTrue(page_logo(self.root).startswith("data:image/png;base64,"))
 
     def test_an_svg_may_open_with_what_a_drawing_program_writes(self):
         opening = (b'\xef\xbb\xbf<?xml version="1.0"?>\n<!-- ' + b"made > here " * 500 + b'-->\n<!DOCTYPE svg PUBLIC '

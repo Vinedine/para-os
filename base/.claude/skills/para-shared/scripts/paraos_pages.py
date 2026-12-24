@@ -51,7 +51,8 @@ no listed title is the same page.
 `logo` makes a picture the logo the kit's pages show, and their installed app's icon: the one
 file `logo.<ending>` in the vault's `resources/brand/`, or in `brand/` of the para-os home for
 the page of no vault. An svg, png, jpg or webp, told by its content, of at most LOGO_MAX bytes;
-it replaces the one there, never the artwork in another format. It prints `logo`, the file written, and `error`, why the picture was
+one it replaces stays beside it as `logo-old.<ending>`, numbered from the second. It prints
+`logo`, the file written, `kept`, the names of what it replaced, and `error`, why the picture was
 refused, which changes nothing and exits 1. `page_logo` reads it, one put there by hand too.
 
 A live page (pages.md) is imported, not run from here: `fill_page` puts its data, or the files
@@ -68,6 +69,7 @@ import json
 import re
 import subprocess
 import sys
+from itertools import count
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -237,17 +239,24 @@ def page_logo(vault, paraos_home=None):
 
 
 def save_logo(vault, picture, paraos_home=None):
+    """The logo written, and the names under which what it replaced is kept."""
     raw = Path(picture).read_bytes()
     folder = brand_dir(vault, paraos_home)
     if folder.parent.name == "resources" and not Path(vault).is_dir():
         raise ValueError(f"there is no vault at {vault}")
     path = folder / f"logo.{logo_kind(raw)}"
     folder.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(raw)
+    kept = []
     for old in logo_files(folder):
-        if not old.samefile(path):
-            old.unlink()
-    return path.resolve()
+        if old.read_bytes() != raw:
+            names = (f"logo-old{f'-{n}' if n > 1 else ''}{old.suffix.lower()}" for n in count(1))
+            kept.append(next(name for name in names if not (folder / name).exists()))
+            old.rename(folder / kept[-1])
+    path.write_bytes(raw)
+    for twin in logo_files(folder):   # the same picture under another ending
+        if not twin.samefile(path):
+            twin.unlink()
+    return path.resolve(), kept
 
 
 # ----------------------------------------------------------------------- a live page
@@ -458,12 +467,14 @@ def main(argv=None):
                          ensure_ascii=False))
         return 0 if retired else 1
     elif args.cmd == "logo":
+        out = {"logo": None, "kept": [], "error": None}
         try:
-            path, error = save_logo(args.vault, args.picture).as_posix(), None
+            path, out["kept"] = save_logo(args.vault, args.picture)
+            out["logo"] = path.as_posix()
         except (OSError, ValueError) as wrong:
-            path, error = None, str(wrong)
-        print(json.dumps({"logo": path, "error": error}, ensure_ascii=False))
-        return 1 if error else 0
+            out["error"] = str(wrong)
+        print(json.dumps(out, ensure_ascii=False))
+        return 1 if out["error"] else 0
     elif args.cmd == "match":
         print(json.dumps({"match": match(args.title, args.listed)}, ensure_ascii=False))
     elif args.cmd == "refresh":

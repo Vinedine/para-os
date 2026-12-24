@@ -547,10 +547,10 @@ const watchMarker = (built) => {
 // a logo that cannot be drawn leaves the page as it is without one
 showLogo(JSON.parse(document.getElementById("logo").textContent)).catch(() => {});
 if (LIVE) {
-  offerInstall(document.getElementById("install")).catch(() => {});
+  offerInstall(document.getElementById("install"), LIVE.data).catch(() => {});
   const line = document.getElementById("live-line");
   line.hidden = false; line.querySelector("span").textContent = "Getting the data.";
-  followPage({line, skill: "/para-daily-brief", built: (data) => Date.parse(data.built) || 0, reader,
+  followPage({line, skill: "/para-daily-brief", built: (data) => Date.parse(data.built) || 0, reader: LIVE.data && reader,
     show: (data, here, copy) => show(here ? fromFiles(data, copy) : data)});
 } else {
   const data = JSON.parse(document.getElementById("data").textContent);

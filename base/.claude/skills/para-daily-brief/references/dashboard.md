@@ -18,4 +18,4 @@
 
 ## Without a brief run
 
-`scripts/refresh_dashboard.py`, run from an end-of-turn hook its docstring gives, keeps the local page current under `$PARAOS_HOME/cache/daily-brief/` with no model run, if the operator wires it. The claude.ai page installed as a desktop app follows that file, so it too stays current between runs.
+`scripts/refresh_dashboard.py`, run from an end-of-turn hook its docstring gives, keeps the local page current under `$PARAOS_HOME/cache/daily-brief/` with no model run, if the operator wires it. From the next brief on, the claude.ai page offers its installed app to follow that file, so it too stays current between runs.
