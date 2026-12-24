@@ -34,7 +34,7 @@ async function open({ access = 'granted', db = true, app = true, claude = true, 
   const followPage = new Function('window', 'setTimeout', 'clearTimeout', SOURCE + '\nreturn followPage;')(
     window, later, (t) => { if (timers.includes(t)) timers.splice(timers.indexOf(t), 1); });
   followPage({ line, skill: '/a-skill', built: (d) => d.built,
-    reader: follows && ((fs) => { let last = null; return async () => { const d = await fs.read(); if (d === last) return null; last = d; return d; }; }),
+    follows, reader: (fs) => { let last = null; return async () => { const d = await fs.read(); if (d === last) return null; last = d; return d; }; },
     show: (data, here, copy) => { page.shown = { ...data, here, copy: copy && copy.built }; } });
   page.copy = async (data) => { snapshot({ exists: Boolean(data), metadata: { fromCache: false }, data: () => data }); await settle(); };
   page.arrive = async (data) => page.copy({ gz: await packed(data) });
@@ -79,7 +79,8 @@ test('the line says why there is no data', async () => {
   assert.match((await open({ claude: false })).text(), /on claude\.ai and in its installed app/);
 });
 
-test('a page with no file to follow asks for no access and shows the copy', async () => {
+test('a page last built where no file is kept asks for no access, and an app that has it follows on', async () => {
+  const on = await open({ follows: false, file: { built: 10 } }); assert.deepEqual(on.shown, { built: 10, here: true, copy: null });
   const p = await open({ follows: false, access: 'prompt' });
   await p.arrive({ built: 5 }); assert.deepEqual(p.shown, { built: 5, here: false, copy: 5 });
   await p.wait(3000); await p.wait(5000);

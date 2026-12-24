@@ -4,10 +4,10 @@
 //   line                     where its messages go: an element holding a span and a button
 //   skill                    the skill whose run brings the data
 //   built(data)              when the data was built, in ms
-//   reader(fs)               a function resolving to the files' data, or to null while nothing moved since its last call;
-//                            null where the page has no file to follow, and then asks for no access
+//   reader(fs)               a function resolving to the files' data, or to null while nothing moved since its last call
+//   follows                  whether to ask for access to those files; an app that has it reads them either way
 //   show(data, here, copy)   draws it: `here` when it came from the files, `copy` the last run's data, or null
-const followPage = ({line, skill, built, reader, show}) => {
+const followPage = ({line, skill, built, reader, follows, show}) => {
   const EVERY = 5000;
   let files = null, copy = null;
   // one line for both sources, each clearing only its own words: the files' come first
@@ -68,6 +68,7 @@ const followPage = ({line, skill, built, reader, show}) => {
     if (!desktop || !desktop.fs) return;
     const access = desktop.permissions, state = await access.state('full-access');
     if (state === 'granted') return followFiles(desktop.fs);
+    if (!follows && (state === 'prompt' || state === 'denied')) return;
     if (state === 'prompt') return say('files', 'You are looking at the last run\'s copy, not at the files on this computer. To follow them, the app needs full access: there is no read-only choice, and it only reads its own data files.',
       'Follow this computer', () => access.request(['full-access']).then(connect, connect));
     if (state === 'denied') return say('files', 'You are looking at the last run\'s copy: file access is turned off for this app.', 'Change permissions', () => access.manage().then(connect, connect));
@@ -76,7 +77,7 @@ const followPage = ({line, skill, built, reader, show}) => {
 
   if (!window.claude) return say('copy', 'This page shows its data on claude.ai and in its installed app.');
   followCopy().catch((e) => say('copy', 'The data could not be read: ' + e.message));
-  if (reader) connect().catch(() => {});
+  connect().catch(() => {});
 };
 // the data in the local page of the vault `name`, from that page's text. The file is named for the vault's folder, so it
 // may be that of another vault whose folder has the same name: that one counts as no file
