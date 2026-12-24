@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for auto_execute.py. Each pins a rule its docstring states: every refusal of `run`,
-the quarantine and its manifest, a byte-identical restore that demotes its action, the
+the lines it adds to a page, the quarantine and its manifest, a byte-identical restore that demotes its action, the
 ledger both paths write, the promotion offer, the proposal and its item states, and purge.
 
     python3 test_auto_execute.py
@@ -111,14 +111,14 @@ class Executor(unittest.TestCase):
         write(self.vault, "triage/noise.md", "Edited after the scan.\n")
         rows = [{"item": "../CLAUDE.md", "action": "Delete (duplicate)"},
                 {"item": "noise.md", "action": "Dismiss (noise)"},
-                {"item": "dup.pdf", "action": "Add action"},
+                {"item": "dup.pdf", "action": "Add register row"},
                 {"item": "invoice.md", "action": "Dismiss (noise)"},
                 {"item": "dup.pdf", "action": "Delete (duplicate)"}]
         code, out = call("run", "--scan", saved, "--decisions", self.decide(rows),
                          "--cap", 1, "--paraos-home", self.home)
         reasons = [r["reason"] for r in out["refused"]]
         self.assertEqual(reasons, ["not a loose file of the scan's triage/",
-                                   "changed since the scan", "Add action is never unattended",
+                                   "changed since the scan", "Add register row is never unattended",
                                    "over the run's cap of 1"])
         self.assertEqual([a["item"] for a in out["acted"]], ["invoice.md"])
 
@@ -435,11 +435,11 @@ class Executor(unittest.TestCase):
         self.assertEqual(call(*args, "--domain", "four.example")[0], 3)
         self.assertEqual(path.read_text(encoding="utf-8"), "{ broken")
 
-    def test_only_delete_dismiss_and_file_it_can_be_switched_on(self):
-        code, out = call("switch", "--vault-name", "north", "--on", "Add action",
+    def test_only_the_unattended_types_can_be_switched_on(self):
+        code, out = call("switch", "--vault-name", "north", "--on", "Add register row",
                          "--paraos-home", self.home)
         self.assertEqual(code, 3)
-        self.switch_on("File it")
+        self.switch_on("File it", "Update existing", "Add action")
 
     def git(self, *a):
         return subprocess.run(["git", *a], cwd=self.vault, check=True, capture_output=True,
@@ -610,6 +610,252 @@ class Executor(unittest.TestCase):
             code, out = self.run_all([self.FILE])
         self.assertEqual((code, out["commit"]), (0, None))
         self.assertTrue((self.vault / "projects/site/sources/brief.md").is_file())
+
+    PAGE = ("# Actions\n\n## Open\n\n- [ ] **Chase the permit** with the town hall\n"
+            "  - Asked on Monday.\n- [ ] Order the sign\n- [x] Paint \u2705 2026-01-02\n\n"
+            "## Later\n\n```markdown\n- [ ] a sample\n```\n")
+    PERMIT = "- [ ] **Chase the permit** with the town hall"
+
+    def lines_vault(self, page=PAGE, on=("Update existing", "Add action")):
+        write(self.vault, "projects/site/actions.md", page)
+        write(self.vault, "projects/site/brief.md", "# Site\n\n- Permit: asked for\n")
+        write(self.vault, "areas/network/ana-reyes.md", "# Ana Reyes\n\n## Next actions\n")
+        self.init_git()
+        for name in ("reply", "ask"):
+            self.mail_note(name)
+        self.switch_on(*on)
+
+    def mail_note(self, name):
+        write(self.vault, f"triage/{name}.md", "\n".join((
+            f"# {name}", "", "- **Source:** gmail (me@example.org)",
+            "- **From:** Ana Reyes <ana@town.example>", "- **Received:** 2026-01-05T10:00:00+01:00",
+            "- **Routed:** north", "- **Content:** the whole thread",
+            f"- **Link:** https://mail.google.com/mail/u/0/#all/{name}", "- **Message id:** m1", "",
+            "The permit is granted.", "")))
+
+    def line(self, action, text, under, page="projects/site/actions.md"):
+        return {"action": action, "page": page, "under": under, "text": text}
+
+    def update(self, text="Permit granted, says the town hall.", under=PERMIT, item="reply.md",
+               page="projects/site/actions.md", **more):
+        return {"item": item, "action": "Update existing", **more,
+                "lines": [self.line("Update existing", text, under, page)]}
+
+    def add(self, text="Collect the permit at the desk", under="## Open", item="ask.md",
+            page="projects/site/actions.md"):
+        return {"item": item, "action": "Add action",
+                "lines": [self.line("Add action", text, under, page)]}
+
+    def page(self, rel="projects/site/actions.md"):
+        return (self.vault / rel).read_bytes().decode("utf-8")
+
+    def stamp(self, source):
+        return f"_(unattended triage {auto_execute.datetime.now().date().isoformat()}, {source})_"
+
+    def mail(self, name):
+        return f"[mail](https://mail.google.com/mail/u/0/#all/{name}) from ana@town.example"
+
+    def refused_line(self, row):
+        code, out = self.run_all([row])
+        self.assertEqual((code, out["acted"], "commit" in out), (0, [], False))
+        self.assertTrue((self.vault / "triage" / row["item"]).is_file())
+        return out["refused"][0]["reason"]
+
+    def test_a_note_and_an_action_each_add_one_line_in_one_commit_and_restore_byte_for_byte(self):
+        for page in (self.PAGE, self.PAGE.replace("\n", "\r\n"), "\ufeff" + self.PAGE):
+            with self.subTest(page=page[:12]):
+                for name in ("reply", "ask"):
+                    (self.vault / f"triage/{name}.md").unlink(missing_ok=True)
+                self.lines_vault(page)
+                _, out = self.run_all([self.update(), self.add()])
+                eol = "\r\n" if "\r\n" in page else "\n"
+                asked = f"  - Asked on Monday.{eol}"
+                done = f"- [x] Paint \u2705 2026-01-02{eol}"
+                self.assertEqual(self.page(), page.replace(asked, (
+                    f"{asked}  - Permit granted, says the town hall. "
+                    f"{self.stamp(self.mail('reply'))}{eol}")).replace(done, (
+                        f"{done}- [ ] Collect the permit at the desk{eol}"
+                        f"  - {self.stamp(self.mail('ask'))}{eol}")))
+                self.assertEqual(out["acted"][0], {
+                    "item": "reply.md", "action": "Update existing",
+                    "wrote": [{"page": "projects/site/actions.md",
+                               "text": "Permit granted, says the town hall."}]})
+                self.assertFalse((self.vault / "triage/reply.md").exists())
+                self.assertEqual(self.git("log", "-1", "--format=%h %s").strip(),
+                                 f"{out['commit']} Unattended triage {out['run']}: add 2 line(s)")
+                self.assertEqual(self.git("show", "--name-only", "--format=", "HEAD").split(),
+                                 ["projects/site/actions.md"])
+                _, status = call("status", "--vault-name", "north", "--paraos-home", self.home)
+                self.assertEqual(len(status["runs"][-1]["wrote"]), 2)
+                code, back = call("restore", "--vault-name", "north", "--run", out["run"],
+                                  "--paraos-home", self.home)
+                self.assertEqual((code, back["failed"], back["lines_left"]), (0, [], []))
+                self.assertEqual(self.page(), page)
+                self.assertTrue((self.vault / "triage/reply.md").is_file())
+                self.assertEqual(self.git("status", "--porcelain", "projects"), "")
+                _, status = call("status", "--vault-name", "north", "--paraos-home", self.home)
+                self.assertEqual(status["on"], [])
+                time.sleep(1.1)   # a run is named for its second
+
+    def test_a_line_goes_under_an_empty_heading_a_brief_item_and_past_a_fenced_sample(self):
+        self.lines_vault()
+        self.mail_note("brief")
+        self.mail_note("later")
+        _, out = self.run_all([
+            self.add(page="areas/network/ana-reyes.md", under="## Next actions"),
+            self.add("Ask for the sign's size", item="later.md", under="## Later"),
+            self.update(item="brief.md", page="projects/site/brief.md",
+                        under="- Permit: asked for")])
+        self.assertEqual(out["refused"], [])
+        self.assertEqual(self.page("areas/network/ana-reyes.md"),
+                         "# Ana Reyes\n\n## Next actions\n\n- [ ] Collect the permit at the desk\n"
+                         f"  - {self.stamp(self.mail('ask'))}\n")
+        self.assertIn("## Later\n\n- [ ] Ask for the sign's size\n", self.page())
+        self.assertIn("- Permit: asked for\n  - Permit granted", self.page("projects/site/brief.md"))
+
+    def test_a_line_is_refused_by_what_it_says(self):
+        self.lines_vault()
+        for text, why in (
+                ("", "empty or over"), ("x" * 301, "empty or over"),
+                ("One\n- [ ] two", "a line break"), ("Hid\u202eden", "hidden character"),
+                ("See https://pay.example/x", "a web address"), ("See pay.example/x", "a web address"),
+                ("See [it](https://pay.example)", "outside the vault"),
+                ("See [it](../nope/brief.md)", "which is not there"),
+                ("<b>Granted</b>", "markup"), ("They ask \u20ac 40", "an amount"),
+                ("They ask 40 euro", "an amount"), ("Call 0475 12 34 56", "a long number"),
+                ("Use BE68 5390 0754 7034", "a long number"),
+                ("Granted \u2705", "a marker"), ("[x] Granted", "a marker"),
+                ("- Granted", "a marker"), ("## Granted", "a marker"),
+                ("asked on monday.", "says it already")):
+            with self.subTest(text=text[:30]):
+                self.assertIn(why, self.refused_line(self.update(text)))
+        ok = "Granted 2026-01-05, see [the brief](brief.md) and 20260105 Permit.pdf, room 12"
+        self.assertEqual(self.run_all([self.update(ok)])[1]["refused"], [])
+
+    def test_a_line_is_refused_by_where_it_goes(self):
+        self.lines_vault()
+        write(self.vault, "projects/site/sources/brief.md", "- a source\n")
+        for more, why in (
+                ({"page": "CLAUDE.md"}, "is no brief"), ({"page": "../north/CLAUDE.md"}, "is no brief"),
+                ({"page": "projects/site/../../CLAUDE.md"}, "is no brief"),
+                ({"page": "projects/site/README.md"}, "is no brief"),
+                ({"page": "projects/site/sources/brief.md"}, "is no brief"),
+                ({"page": ""}, "no page"), ({"page": "projects/nope/actions.md"}, "is no brief"),
+                ({"page": "areas/network/bo.md"}, "does not exist"),
+                ({"under": "- [ ] Nothing like it"}, "0 times"), ({"under": ""}, "0 times"),
+                ({"under": "- [ ] a sample"}, "0 times"),
+                ({"under": "- [x] Paint \u2705 2026-01-02"}, "open list item only"),
+                ({"under": "## Open"}, "open list item only")):
+            with self.subTest(**more):
+                self.assertIn(why, self.refused_line(self.update(**more)))
+        self.assertIn("a heading only", self.refused_line(self.add(under=self.PERMIT)))
+        self.assertIn("holds no actions", self.refused_line(self.add(page="projects/site/brief.md")))
+        self.assertIn("staged mail note", self.refused_line(self.update(item="noise.md")))
+        write(self.vault, "projects/site/actions.md", self.PAGE + "The operator is typing.\n")
+        self.assertIn("has not committed", self.refused_line(self.update()))
+
+    def test_an_action_is_refused_at_the_cap_on_a_restricted_card_and_in_a_never_folder(self):
+        write(self.vault, "CLAUDE.md", "# north Vault Conventions\n\n"
+              "### Where a checkbox may live\n\n| Bucket | `actions.md` | State |\n|---|---|---|\n"
+              "| `areas/network/` | relationship only | open |\n| `areas/crm/` | never | elsewhere |\n")
+        write(self.vault, "areas/crm/actions.md", "# CRM\n\n## Open\n")
+        self.lines_vault("# Actions\n\n## Open\n\n" + "".join(f"- [ ] Step {n}\n" for n in range(8)))
+        self.assertIn("cap of 8", self.refused_line(self.add()))
+        self.assertIn("not take every action", self.refused_line(
+            self.add(page="areas/network/ana-reyes.md", under="## Next actions")))
+        self.assertIn("not take every action", self.refused_line(self.add(page="areas/crm/actions.md")))
+        wait = "Waiting on [Ana](../../areas/network/ana-reyes.md): the permit (since 2026-01-05)"
+        self.assertEqual(self.run_all([self.add(wait)])[1]["refused"], [])
+
+    def test_a_line_needs_its_own_switch_and_a_git_vault(self):
+        self.lines_vault(on=("Update existing", "File it"))
+        self.assertIn("not switched on", self.refused_line(self.add()))
+        for row in (self.line("Add action", "Read it", "## Open"),
+                    self.line("Dismiss (noise)", "Read it", "## Open"),
+                    self.line(["Add action"], "Read it", "## Open")):
+            self.assertIn("not switched on", self.refused_line(dict(self.FILE, lines=[row])))
+        for lines in (None, [], "text", ["text"], [self.line("Update existing", "x", "y")] * 11):
+            self.refused_line(dict(self.update(), lines=lines))
+        shutil.rmtree(self.vault / ".git", ignore_errors=True)
+        with mock.patch.object(auto_execute, "in_git", return_value=False):
+            self.assertIn("git working tree", self.refused_line(self.update()))
+
+    def test_a_filed_meeting_adds_its_lines_linking_it_and_a_restore_takes_all_back(self):
+        self.lines_vault(on=("File it", "Update existing", "Add action"))
+        step = "**Change the sign** as agreed \U0001f4c5 2026-02-01"
+        row = dict(self.FILE, name="20260105 Town hall - Permit (1).md", lines=[
+            self.line("Update existing", "Permit agreed.", self.PERMIT),
+            self.line("Add action", step, "## Open"),
+            self.line("Update existing", "Green, not blue.", f"- [ ] {step}"),
+            self.line("Update existing", "Agreed in the meeting.", "- Permit: asked for",
+                      "projects/site/brief.md")])
+        _, out = self.run_all([row])
+        self.assertEqual((out["refused"], out["missed"]), ([], []))
+        self.assertEqual(len(out["acted"][0]["wrote"]), 4)
+        link = self.stamp("[20260105 Town hall - Permit (1).md]"
+                          "(sources/20260105%20Town%20hall%20-%20Permit%20%281%29.md)")
+        self.assertIn(f"  - Permit agreed. {link}\n", self.page())
+        self.assertIn(f"- [ ] {step}\n  - {link}\n  - Green, not blue.\n", self.page())
+        self.assertIn("file 1 item(s), add 4 line(s)", self.git("log", "-1", "--format=%s"))
+        _, back = call("restore", "--vault-name", "north", "--run", out["run"],
+                       "--paraos-home", self.home)
+        self.assertEqual((back["failed"], back["lines_left"]), ([], []))
+        self.assertEqual(self.page(), self.PAGE)
+        self.assertEqual(self.page("projects/site/brief.md"), "# Site\n\n- Permit: asked for\n")
+        self.assertTrue((self.vault / "triage/linked.md").is_file())
+        self.assertEqual(self.git("status", "--porcelain", "projects", "triage/linked.md"), "")
+        _, status = call("status", "--vault-name", "north", "--paraos-home", self.home)
+        self.assertEqual(status["on"], [])
+
+    def test_one_line_refused_holds_the_item_and_writes_nothing(self):
+        self.lines_vault(on=("File it", "Update existing", "Add action"))
+        row = dict(self.FILE, lines=[self.line("Update existing", "Permit agreed.", self.PERMIT),
+                                     self.line("Add action", "Pay 40 euro", "## Open")])
+        self.assertIn("an amount", self.refused_line(row))
+        self.assertEqual(self.page(), self.PAGE)
+        self.assertFalse((self.vault / "projects/site/sources/brief.md").exists())
+
+    def test_a_filed_item_without_lines_needs_no_other_switch(self):
+        self.lines_vault(on=("File it",))
+        self.assertEqual(self.run_all([self.FILE])[1]["acted"],
+                         [{"item": "linked.md", "action": "File it"}])
+
+    def test_a_line_edited_since_stays_and_a_failed_move_takes_or_puts_the_line_back(self):
+        self.lines_vault()
+        locked = mock.patch.object(auto_execute.shutil, "move", side_effect=OSError("in use"))
+        with locked:
+            _, out = self.run_all([self.update()])
+        self.assertIn("could not move it", out["refused"][0]["reason"])
+        self.assertEqual(self.page(), self.PAGE)
+        _, out = self.run_all([self.update()])
+        written = self.page()
+        back = ("restore", "--vault-name", "north", "--run", out["run"], "--paraos-home", self.home)
+        with locked:
+            self.assertEqual(call(*back)[0], 4)
+        self.assertEqual(self.page(), written)
+        write(self.vault, "projects/site/actions.md", written.replace("granted", "refused"))
+        code, result = call(*back)
+        self.assertEqual((code, [r["item"] for r in result["lines_left"]]), (0, ["reply.md"]))
+        self.assertIn("Permit refused", self.page())
+
+    def test_a_held_line_is_shown_in_the_proposal(self):
+        self.lines_vault()
+        _, out = self.run_all([self.update("Granted | today", hold="a deadline")])
+        self.assertIn("| reply.md | Update existing; projects/site/actions.md: Granted \\| today |  "
+                      "| a deadline |", Path(out["proposal"]).read_text(encoding="utf-8"))
+
+    def test_file_it_reaches_a_part_of_an_entity_with_a_brief_of_its_own(self):
+        write(self.vault, "areas/apis/ship/brief.md", "# Ship\n")
+        write(self.vault, "areas/apis/loose/notes.md", "No brief.\n")
+        write(self.vault, "areas/apis/sources/old/brief.md", "# Old\n")
+        self.init_git()
+        self.switch_on("File it")
+        for entity in ("areas/apis/loose", "areas/apis/sources/old", "areas/apis/../apis/ship",
+                       "areas/apis//ship"):
+            self.assertIn("is no project", self.refused_line(dict(self.FILE, entity=entity)))
+        _, out = self.run_all([dict(self.FILE, entity="areas/apis/ship")])
+        self.assertEqual(out["refused"], [])
+        self.assertTrue((self.vault / "areas/apis/ship/sources/brief.md").is_file())
 
     def test_purge_trashes_only_expired_runs(self):
         self.switch_on("Delete (duplicate)")
