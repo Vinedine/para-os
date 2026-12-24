@@ -8,6 +8,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }
@@ -22,6 +25,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }
@@ -36,6 +42,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }
@@ -50,6 +59,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }
@@ -64,6 +76,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }
@@ -78,6 +93,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }
@@ -92,6 +110,9 @@
             "command": "py",
             "args": [
               "-3",
+              "-I",
+              "-c",
+              "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p,run_name='__main__')",
               "${CLAUDE_PROJECT_DIR}/resources/scripts/activity.py"
             ]
           }

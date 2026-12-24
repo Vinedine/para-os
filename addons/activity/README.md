@@ -38,7 +38,7 @@ It earns nothing on a vault nobody else touches and nobody is improving. Skip it
    python3 <clone>/addons/activity/pipeline/activity_install.py --vault <vault> --commit <commit>
    ```
 
-   It adds the module to the vault's `CLAUDE.md`, copies `para-os/activity.md` and `activity.py`, merges [`pipeline/hooks.json`](pipeline/hooks.json) into `.claude/settings.json`, adds a row to the scripts README's file table where the vault keeps one, and proves the hook records on this machine. Every hook starts `py -3` itself, with no shell, so it needs neither Git Bash nor PowerShell, and no session opens on a warning that a hook ran in one. Run again, the installer changes nothing; with `--check` it lists what an installed vault has drifted from, an older hook form among it, and writes nothing.
+   It adds the module to the vault's `CLAUDE.md`, copies `para-os/activity.md` and `activity.py`, merges [`pipeline/hooks.json`](pipeline/hooks.json) into `.claude/settings.json`, adds a row to the scripts README's file table where the vault keeps one, and proves the hook records on this machine. Every hook starts `py -3` itself, with no shell, so it needs neither Git Bash nor PowerShell, and one whose script is missing or not synced yet does nothing. Run again, the installer changes nothing; with `--check` it lists what an installed vault has drifted from, an older hook form among it, and writes nothing.
 
 2. Each person accepts the **workspace trust prompt** once, the first time they open the folder. Project hooks do not run before that. It is stored per folder per machine, so it is a first-open step, not a recurring one. Say so in the walkthrough or it reads as a security warning about your own vault.
 

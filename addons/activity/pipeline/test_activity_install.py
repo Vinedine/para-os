@@ -90,6 +90,13 @@ class InstallCase(unittest.TestCase):
                                        PATH=path))
         return done.returncode, json.loads(done.stdout)
 
+    def start(self, args, root, cwd=None):
+        """A shipped hook, started as Claude Code starts it, with no shell."""
+        path = os.pathsep.join([str(self.tmp / "home" / ".local" / "bin"), os.environ["PATH"]])
+        return subprocess.run(["py", *(a.replace("${CLAUDE_PROJECT_DIR}", str(root)) for a in args)],
+                              input='{"hook_event_name": "SessionStart"}', capture_output=True,
+                              text=True, timeout=120, cwd=cwd, env=dict(os.environ, PATH=path))
+
     @staticmethod
     def text(root, rel):
         return (root / rel).read_bytes().decode("utf-8")
@@ -116,6 +123,28 @@ class InstallCase(unittest.TestCase):
         self.assertIn("| `activity.py` |", self.text(root, "resources/scripts/README.md"))
         self.assertEqual(out["readme"], "row added")
         self.assertEqual(out["proof"], [{"shell": "none", "recorded": True}], out)
+
+        self.assertLess(out["changed"].index(installer.SCRIPT), out["changed"].index(
+            installer.SETTINGS), "no hook is wired before the script it starts is there")
+
+    def test_a_hook_whose_script_is_missing_or_not_synced_yet_says_nothing_and_exits_0(self):
+        # Claude Code reads Python's own exit 2 for a missing file as a refusal of the prompt.
+        root = self.vault()
+        self.run_installer(root)   # brings the `py` where this system has none
+        (root / installer.SCRIPT).unlink()
+        for args in {tuple(h["args"]) for g in self.shipped.values() for h in g[0]["hooks"]}:
+            done = self.start(args, root)
+            self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
+
+    def test_a_hook_runs_no_module_of_the_folder_the_session_is_in(self):
+        here = Path(tempfile.mkdtemp(prefix="cwd ", dir=self.tmp))
+        for name in ("os", "runpy", "json", "tempfile"):
+            (here / f"{name}.py").write_text("raise SystemExit(7)\n", encoding="utf-8")
+        root = self.vault()
+        self.run_installer(root)
+        done = self.start(self.shipped["SessionStart"][0]["hooks"][0]["args"], root, cwd=here)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(len(list((root / "resources/logs/sessions").glob("*.jsonl"))), 1)
 
     def test_a_second_run_changes_nothing(self):
         root = self.vault()

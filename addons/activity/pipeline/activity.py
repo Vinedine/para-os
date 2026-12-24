@@ -527,7 +527,7 @@ def append_line(path, line):
         held = lock is not None and take_lock(lock)
         try:
             with open(path, "ab") as fh:
-                fh.write(line.encode("utf-8"))
+                fh.write(line.encode("utf-8", "replace"))   # half an emoji costs only itself
         finally:
             if held:
                 release_lock(lock)
@@ -630,7 +630,7 @@ def interpreter(executable, version):
 def main():
     if sys.stdin.isatty():   # no piped event, e.g. someone running this by hand - nothing to log
         return
-    raw = sys.stdin.read()
+    raw = sys.stdin.buffer.read().decode("utf-8", "replace")   # never the system's code page
     event = json.loads(raw) if raw.strip() else {}
     if not isinstance(event, dict):
         return

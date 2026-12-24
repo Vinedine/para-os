@@ -476,9 +476,11 @@ def scaffold_vault(tmp):
 
 
 def fire(script, event):
-    """One hook invocation, the way Claude Code makes it: the event as JSON on stdin."""
-    subprocess.run([sys.executable, str(script)], input=json.dumps(event),
-                   capture_output=True, text=True, check=False)
+    """One hook invocation, the way Claude Code makes it: the event as UTF-8 JSON on stdin,
+    whatever code page the system reads text with, here Windows' own."""
+    subprocess.run([sys.executable, str(script)], check=False, capture_output=True,
+                   input=json.dumps(event, ensure_ascii=False).encode("utf-8", "surrogatepass"),
+                   env=dict(os.environ, PYTHONIOENCODING="cp1252"))
 
 
 def session_lines(root):
@@ -1045,7 +1047,8 @@ class TestHookInProcess(unittest.TestCase):
 
     def run_hook(self, event, user="Ann Smith"):
         with mock.patch.object(ledger, "__file__", str(self.script)), \
-                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), \
+                mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(
+                    json.dumps(event).encode("utf-8")))), \
                 mock.patch.dict(os.environ, {"USERNAME": user}):
             ledger.main()
 
@@ -1189,10 +1192,26 @@ class TestFailOpen(unittest.TestCase):
         with mock.patch.object(sys, "stdin") as fake_stdin:
             fake_stdin.isatty.return_value = True
             ledger.main()
-            fake_stdin.read.assert_not_called()
+            fake_stdin.buffer.read.assert_not_called()
 
 
 class TestEndToEnd(unittest.TestCase):
+    def test_a_prompt_is_recorded_as_typed_whatever_the_systems_code_page(self):
+        for typed in ("the \u201cnew\u201d plan", "\u00c1rea, caf\u00e9, \u0141\u00f3d\u017a", "done \U0001f389"):
+            with self.subTest(typed=ascii(typed)), tempfile.TemporaryDirectory() as tmp:
+                root, script = scaffold_vault(tmp)
+                fire(script, {"hook_event_name": "UserPromptSubmit", "session_id": "abcdef1234",
+                              "prompt": typed})
+                self.assertEqual([r["prompt"] for r in session_lines(root)], [typed])
+
+    def test_half_an_emoji_costs_that_character_and_not_the_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, script = scaffold_vault(tmp)
+            subprocess.run([sys.executable, str(script)], capture_output=True, input=(
+                b'{"hook_event_name": "UserPromptSubmit", "session_id": "abcdef1234", '
+                b'"prompt": "cut \\ud83d"}'))
+            self.assertEqual([r["prompt"] for r in session_lines(root)], ["cut ?"])
+
     def test_a_real_event_lands_as_one_jsonl_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, script = scaffold_vault(tmp)
