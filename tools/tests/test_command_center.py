@@ -424,7 +424,7 @@ class WholePage(unittest.TestCase):
 
     def test_every_part_is_built_from_the_files(self):
         data = self.build()
-        self.assertEqual(sorted(data), ["agenda", "details", "edges", "flows", "funnel", "health", "meta", "nodes",
+        self.assertEqual(sorted(data), ["agenda", "details", "done", "edges", "flows", "funnel", "health", "meta", "nodes",
                                         "repos", "sites", "tasks", "vaults"])
         self.assertEqual(data["meta"]["hub"], "run:ingest")
         self.assertEqual(data["meta"]["today"], "2026-03-10")
@@ -436,6 +436,21 @@ class WholePage(unittest.TestCase):
         self.assertEqual([(f["address"], f["dest"], f["kind"], f["count"]) for f in data["flows"]],
                          [("a@x.test", "", "excluded", 1), ("a@x.test", "", "unrouted", 1), ("a@x.test", "alpha", "vault", 2),
                           ("a@x.test", "beta", "vault", 1), ("b@x.test", "ghost", "vault", 1)])
+
+    def test_what_ran_by_itself_is_listed_newest_first_with_its_undo(self):
+        write(self.home, "quarantine/beta/20260310-080000/manifest.json", json.dumps({"vault": "beta", "items": [
+            {"item": "a `b`.md", "action": "File it", "filed": "areas/x/sources/a.md", "reason": "Fits.",
+             "wrote": [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}]},
+            {"item": "back.md", "action": "Dismiss (noise)", "restored": True}, {"action": "File it"}]}))
+        write(self.home, "quarantine/beta/20260310-090000/manifest.json", "{broken")
+        rows = self.build()["done"]
+        self.assertEqual([(r["date"], r["time"], r["vault"], r["item"], r["undone"]) for r in rows], [
+            ("2026-03-10", "08:00", "beta", "a `b`.md", False), ("2026-03-10", "08:00", "beta", "back.md", True),
+            ("2026-03-09", "06:00", "alpha", "x.md", False)])
+        self.assertEqual((rows[0]["filed"], rows[0]["lines"], rows[0]["reason"]),
+                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call"}], "Fits."))
+        self.assertIn('run 20260310-080000: the item named "a `b`.md"', rows[0]["prompt"])
+        self.assertEqual(rows[1]["prompt"], "")
 
     def test_each_vault_carries_its_place_its_counts_and_its_card(self):
         data = self.build()
@@ -669,7 +684,7 @@ class WholePage(unittest.TestCase):
 
         Rows().feed(cc.TEMPLATE.read_text(encoding="utf-8"))
         self.assertEqual(open_tags, [])
-        self.assertEqual(rows, ["cc-head", "cc-view", "cc-view", "cc-view"])
+        self.assertEqual(rows, ["cc-head", "cc-view", "cc-view", "cc-view", "cc-view"])
 
     def test_a_local_page_needs_no_out(self):
         code, out, _ = self.run_main("--publish", "local")

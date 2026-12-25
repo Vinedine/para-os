@@ -149,6 +149,10 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-tab[aria-selected="true"]{color:var(--color-fg);border-color:var(--color-fg);font-weight:var(--font-weight-medium)}
 .cc-tab:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
 .cc-view{min-width:0}
+.cc-doneday{margin:var(--gap-md) 0 0;font-size:var(--font-size-heading);font-weight:var(--font-weight-medium)}
+.cc-done p{margin:2px 0 0;overflow-wrap:anywhere}
+.cc-done b{font-weight:var(--font-weight-medium)}
+.cc-undone{color:var(--color-fg-muted)}.cc-undone b{text-decoration:line-through}
 #view-today{display:grid;gap:var(--gap-md);align-content:start}
 .cc-days{grid-template-columns:repeat(7,minmax(0,1fr))}
 .cc-day.cc-weekend{background:var(--color-bg)}
@@ -236,6 +240,7 @@ body{box-sizing:border-box;overflow:hidden}
       <div class="cc-name"><i class="logo" aria-hidden="true"></i><h1 class="cc-title">Command center</h1></div>
       <nav class="cc-tabs" role="tablist" aria-label="Views">
         <button type="button" class="cc-tab" role="tab" id="tab-today" aria-controls="view-today" data-view="today">Today</button>
+        <button type="button" class="cc-tab" role="tab" id="tab-done" aria-controls="view-done" data-view="done">Done by itself</button>
         <button type="button" class="cc-tab" role="tab" id="tab-vaults" aria-controls="view-vaults" data-view="vaults">Vaults</button>
         <button type="button" class="cc-tab" role="tab" id="tab-portfolio" aria-controls="view-portfolio" data-view="portfolio">Portfolio</button>
       </nav>
@@ -262,6 +267,14 @@ body{box-sizing:border-box;overflow:hidden}
     <h2>This week and the next two</h2>
     <p class="cc-note">Meetings and dated actions, day by day. An action for a meeting is folded into that meeting.</p>
     <div class="cc-days" data-draw="week" data-source="agenda tasks"></div>
+  </section>
+  </div>
+
+  <div class="cc-view" id="view-done" role="tabpanel" aria-labelledby="tab-done" hidden>
+  <section class="cc-card">
+    <h2>Done by itself</h2>
+    <p class="cc-note">What the scheduled runs filed, added or set aside over the last days, newest first. To undo one, copy its prompt into a new Claude Code session: the item goes back to triage, and in that vault Claude asks you again before it does that kind of thing.</p>
+    <div data-draw="done" data-source="done"></div>
   </section>
   </div>
 
@@ -420,6 +433,26 @@ dash.draw('due-list', (ul) => {
     ul.append(li);
   }
   if (!rows.length) ul.append(make('li', 'cc-note', 'Nothing late or due today'));
+});
+const DID = {'File it': 'Filed', 'Update existing': 'Page updated', 'Add action': 'Action added'};
+dash.draw('done', (box) => {
+  const d = dash.data('done');
+  box.replaceChildren();
+  if (d.status !== 'ok') return;
+  let day = '', ul = null;
+  for (const r of d.data) {
+    if (r.date !== day) { day = r.date; ul = make('ul', 'cc-list'); box.append(make('h3', 'cc-doneday', dayFmt(asDay(day))), ul); }
+    const li = make('li', r.undone ? 'cc-undone' : null), s = make('div', 'cc-done');
+    li.append(make('span', 'cc-when', r.time));
+    s.append(make('b', null, r.undone ? 'Undone' : DID[r.action] || 'Set aside'), ': ' + r.item, make('span', 'cc-chip', r.vault));
+    if (r.filed) s.append(make('p', 'cc-note', 'In ' + r.filed));
+    for (const l of r.lines) s.append(make('p', null, l.page + ': ' + l.text));
+    if (r.reason) s.append(make('p', 'cc-note', r.reason));
+    li.append(s);
+    if (r.prompt) li.append(copyButton(r.prompt));
+    ul.append(li);
+  }
+  if (!d.data.length) box.append(make('p', 'cc-note', 'Nothing ran by itself these days'));
 });
 dash.draw('week', (box) => {
   const a = dash.data('agenda'), t = dash.data('tasks');
@@ -1464,7 +1497,7 @@ const fitMap = () => {
 window.addEventListener('resize', () => { if (!document.getElementById('view-portfolio').hidden) dash.draw('cmap'); fitMap(); });
 for (const b of document.querySelectorAll('.cc-view-p, .cc-view-w')) b.addEventListener('click', fitMap);
 // the menu shows one view at a time, named in the address so a link opens it; the map is drawn again once its view has a size
-const VIEWS = ['today', 'vaults', 'portfolio'];
+const VIEWS = ['today', 'done', 'vaults', 'portfolio'];
 const showView = (name) => {
   const v = VIEWS.includes(name) ? name : 'today';
   for (const t of document.querySelectorAll('.cc-tab')) t.setAttribute('aria-selected', String(t.dataset.view === v));

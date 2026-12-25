@@ -67,6 +67,10 @@ What the data holds, and where each part comes from:
   scheduled run held for the operator is counted once, however many proposals list it, and
   only while it is still in the vault's triage folder. A recording
   source's notes are counted from its sync script's own ledger in each vault.
+- `done`: what unattended triage did over the same days, newest first, one row per item from
+  each run's manifest in `<para-os home>/quarantine/`: `date`, `time`, `vault`, `item`,
+  `action`, `reason`, `filed`, the `lines` it added (`page`, `text`), whether it was `undone`,
+  and `prompt`, which undoes that one item in a new Claude Code session.
 - `repos` and `sites`: the `owned` rows of each vault's code-repos table
   (`paraos_repos.py`), each repo looked for under `--code-root` (repeatable; default
   `~/Code`), then `git fetch`, `git status` and, for a GitHub remote, `gh` for open issues and
@@ -108,7 +112,7 @@ sys.path.insert(0, str(HERE.parents[1] / "para-ingest" / "scripts"))
 try:
     from audit_scan import SKILLS_ROOT  # noqa: E402
     sys.path.insert(0, str(SKILLS_ROOT / "para-daily-brief" / "scripts"))
-    from funnel_page import gather as funnel_gather  # noqa: E402
+    from funnel_page import EXECUTOR, gather as funnel_gather  # noqa: E402
     from global_scan import build_report, calendars_only  # noqa: E402
     from paraos_connections import gather as connections_gather, key as connection_key  # noqa: E402
     from paraos_pages import (  # noqa: E402
@@ -366,13 +370,50 @@ def inbound(home, days, today, labels, entries=()):
         ("route", "Routed to a vault", "model", led["routed"], f"{led['unrouted']} belonged to no vault"),
         ("stage", "Staged in triage", "code", f["staged"], "notes written to triage folders"),
         ("classify", "Decided in triage", "model", decided, f"{accepted} took the recommendation"),
-        ("execute", "Acted on unattended", "code", f["acted"], "moved to quarantine, nothing deleted"),
+        ("execute", "Acted on unattended", "code", f["acted"], "filed, added or set aside, each with an undo"),
         ("operator", "Waiting for you", "you", sum(held.values()), "held by a scheduled run and still in triage"),
     ]
     return {"funnel": [{"stage": s, "order": i + 1, "label": label, "who": who, "value": value,
                         "detail": detail} for i, (s, label, who, value, detail) in enumerate(stages)],
             "flows": flow_rows(home, f["since"], labels), "held": held, "acted": acted,
             "routed": led["routed_per_vault"], "since": f["since"]}
+
+
+RUN_RE = re.compile(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)")
+
+
+def done_rows(home, since):
+    """What unattended triage did from `since` on, newest first. A manifest that cannot be read
+    or names no vault is skipped, as an item with no name is. An item's name comes from the
+    mail it was made of, so the undo prompt quotes it and puts it in no command."""
+    rows = []
+    for path in sorted((Path(home) / "quarantine").glob("*/*/manifest.json"), reverse=True):
+        man, run = read_json(path, {}), path.parent.name
+        when = RUN_RE.match(run)
+        if not when or not isinstance(man, dict):
+            continue
+        y, m, d, hour, minute = when.groups()
+        if f"{y}-{m}-{d}" < since:
+            continue
+        vault = man.get("vault") or path.parents[1].name
+        for item in man.get("items") or []:
+            if not item.get("item"):
+                continue
+            undone = bool(item.get("restored"))
+            rows.append({
+                "date": f"{y}-{m}-{d}", "time": f"{hour}:{minute}", "vault": vault,
+                "item": item["item"], "action": item.get("action") or "",
+                "reason": item.get("reason") or "", "filed": item.get("filed") or "",
+                "lines": [{"page": ln.get("page", ""), "text": ln.get("text", "")}
+                          for ln in item.get("wrote") or [] if isinstance(ln, dict)],
+                "undone": undone,
+                "prompt": "" if undone else (
+                    f"Undo one item that unattended triage handled in the vault {vault}, run {run}: "
+                    f"the item named {json.dumps(item['item'], ensure_ascii=False)}. Use "
+                    f"`{EXECUTOR.as_posix()} restore` with --vault-name, --run and --item, then "
+                    "tell me what came back, any line it left on a page, and which action it "
+                    "set back to asking.")})
+    return sorted(rows, key=lambda r: (r["date"], r["time"]), reverse=True)
 
 
 def synced_counts(entries, since):
@@ -827,7 +868,8 @@ def build(entries, today, now, paraos_home=None, events=None, note="", days=DAYS
     return {"meta": {"today": iso(today), "generated_at": now.isoformat(timespec="seconds"),
                      "days": days, "hub": hub, "notes": notes},
             "tasks": task_rows(scan, today, entries), "agenda": agenda, "vaults": vaults, "health": health,
-            "funnel": feed["funnel"], "flows": feed["flows"], "repos": repos, "sites": sites,
+            "funnel": feed["funnel"], "flows": feed["flows"],
+            "done": done_rows(home, feed["since"]), "repos": repos, "sites": sites,
             "nodes": nodes, "edges": edges, "details": details}
 
 
