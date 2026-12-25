@@ -68,13 +68,13 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-map .dim{opacity:.15}
 .cc-map .edim{opacity:.05}
 .cc-panel{position:sticky;top:8px;border:1px solid var(--color-border-line);border-radius:var(--radius);padding:var(--pad-md);display:grid;gap:var(--gap-sm);font-size:var(--font-size-caption);max-height:80vh;overflow:auto;min-width:0}
-.cc-panel h3{margin:0;font-size:var(--font-size-body);font-weight:var(--font-weight-medium);overflow-wrap:anywhere}
+.cc-panel h3{margin:0;font-size:var(--font-size-body);font-weight:var(--font-weight-medium)}
 .cc-panel h4{margin:var(--gap-xs) 0 0;font-size:var(--font-size-caption);font-weight:var(--font-weight-medium);color:var(--color-fg-muted)}
-.cc-panel p{margin:0;overflow-wrap:anywhere}
+.cc-panel p{margin:0}
 .cc-panel .kv{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:2px var(--gap-sm)}
 .cc-panel .kv span:nth-child(odd){color:var(--color-fg-muted)}
 .cc-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.cc-panel li{overflow-wrap:anywhere}
+.cc-panel :is(h3,p,li,.kv){overflow-wrap:anywhere}
 .cc-panel .lv::before{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:50%;margin-right:.35rem;background:var(--color-ok)}
 .cc-panel .lv.watch::before,.cc-panel .lv.warn::before{background:var(--color-warn)}
 .cc-panel .lv.care::before,.cc-panel .lv.bad::before{background:var(--color-bad)}
@@ -663,7 +663,7 @@ function renderPanel(panel, n, ctx) {
   } else if (n.kind === 'mailbox') {
     const rows = ctx.flows.filter((f) => String(f.address).toLowerCase() === n.ref);
     panel.append(kv([['Address', n.ref], ['Threads in 7 days', rows.reduce((s, f) => s + Number(f.count), 0)]]));
-    if (rows.length) { panel.append(make('h4', null, 'Where it went')); const u = make('ul'); for (const f of rows.sort((a, b) => Number(b.count) - Number(a.count))) u.append(make('li', null, f.dest + ': ' + f.count)); panel.append(u); }
+    if (rows.length) { panel.append(make('h4', null, 'Where it went')); const u = make('ul'); for (const f of rows.sort((a, b) => b.count - a.count)) u.append(make('li', null, `${f.dest || (f.kind === 'excluded' ? 'Excluded' : 'No vault')}: ${f.count}`)); panel.append(u); }
   } else if (n.kind === 'task') {
     if (n.id === HUB_ID && ctx.funnel && ctx.funnel.length) {
       panel.append(make('h4', null, 'Triage funnel, last 7 days'));
