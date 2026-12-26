@@ -441,16 +441,16 @@ class WholePage(unittest.TestCase):
         write(self.home, "quarantine/beta/20260310-080000/manifest.json", json.dumps({"vault": "beta", "items": [
             {"item": "a `b`.md", "action": "File it", "filed": "areas/x/sources/a.md", "reason": "Fits.",
              "wrote": [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}]},
-            {"item": "back.md", "action": "Dismiss (noise)", "restored": True}, {"action": "File it"}]}))
+            {"item": "back.md", "action": "Delete (duplicate)", "survivor": "areas/x/sources/a.md", "restored": True}, {"action": "File it"}]}))
         write(self.home, "quarantine/beta/20260310-090000/manifest.json", "{broken")
         rows = self.build()["done"]
         self.assertEqual([(r["date"], r["time"], r["vault"], r["item"], r["undone"]) for r in rows], [
             ("2026-03-10", "08:00", "beta", "a `b`.md", False), ("2026-03-10", "08:00", "beta", "back.md", True),
             ("2026-03-09", "06:00", "alpha", "x.md", False)])
         self.assertEqual((rows[0]["filed"], rows[0]["lines"], rows[0]["reason"]),
-                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call"}], "Fits."))
+                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}], "Fits."))
         self.assertIn('run 20260310-080000: the item named "a `b`.md"', rows[0]["prompt"])
-        self.assertEqual(rows[1]["prompt"], "")
+        self.assertEqual((rows[0]["kept"], rows[1]["kept"], rows[1]["prompt"]), ("", "areas/x/sources/a.md", ""))
 
     def test_each_vault_carries_its_place_its_counts_and_its_card(self):
         data = self.build()

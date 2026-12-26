@@ -152,7 +152,9 @@ body{padding:16px clamp(16px,3vw,40px)}
 .cc-doneday{margin:var(--gap-md) 0 0;font-size:var(--font-size-heading);font-weight:var(--font-weight-medium)}
 .cc-done p{margin:2px 0 0;overflow-wrap:anywhere}
 .cc-done b{font-weight:var(--font-weight-medium)}
-.cc-undone{color:var(--color-fg-muted)}.cc-undone b{text-decoration:line-through}
+.cc-undone{color:var(--color-fg-muted)}
+.cc-key{list-style:none;margin:var(--gap-sm) 0 0;padding:0;display:grid;gap:2px;font-size:var(--font-size-body)}
+.cc-key b{font-weight:var(--font-weight-medium)}
 #view-today{display:grid;gap:var(--gap-md);align-content:start}
 .cc-days{grid-template-columns:repeat(7,minmax(0,1fr))}
 .cc-day.cc-weekend{background:var(--color-bg)}
@@ -273,7 +275,7 @@ body{box-sizing:border-box;overflow:hidden}
   <div class="cc-view" id="view-done" role="tabpanel" aria-labelledby="tab-done" hidden>
   <section class="cc-card">
     <h2>Done by itself</h2>
-    <p class="cc-note">What the scheduled runs filed, added or set aside over the last days, newest first. To undo one, copy its prompt into a new Claude Code session: the item goes back to triage, and in that vault Claude asks you again before it does that kind of thing.</p>
+    <p class="cc-note">What the scheduled runs did over the last days, newest first. Nothing here waits for a decision: a removed item was judged of no use and is out of triage, and any mail it came from is still in your mailbox. To undo one, copy its prompt into a new Claude Code session: the item goes back to triage, and in that vault Claude asks you again before it does that kind of thing.</p>
     <div data-draw="done" data-source="done"></div>
   </section>
   </div>
@@ -434,18 +436,36 @@ dash.draw('due-list', (ul) => {
   }
   if (!rows.length) ul.append(make('li', 'cc-note', 'Nothing late or due today'));
 });
-const DID = {'File it': 'Filed', 'Update existing': 'Page updated', 'Add action': 'Action added'};
+// each action `auto_execute.py` can take: what the list calls it, and what the key says it means
+const DID = {
+  'File it': ['Filed', 'moved to its place in the vault'],
+  'Update existing': ['Page updated', 'what it said was added to a page you already had'],
+  'Add action': ['Action added', 'it gave you something to do, which is on a page now'],
+  'Dismiss (noise)': ['Removed as noise', 'nothing in it for you, such as advertising or an automatic notification'],
+  'Delete (duplicate)': ['Removed as a duplicate', 'the same file is kept elsewhere'],
+  'Delete (redundant scan)': ['Removed as a second scan', 'another scan of the same paper is kept'],
+  'Delete (no lasting value)': ['Removed, no longer needed', 'already dealt with, or what it said is kept elsewhere'],
+  'Dismiss (other vault)': ['Removed, for another vault', 'it is about something another vault keeps'],
+};
+const didWhat = (r) => (DID[r.action] || [r.action || 'Handled'])[0];
 dash.draw('done', (box) => {
   const d = dash.data('done');
   box.replaceChildren();
   if (d.status !== 'ok') return;
+  const key = make('ul', 'cc-key');
+  for (const [action, [label, means]] of Object.entries(DID)) {
+    const n = d.data.filter((r) => !r.undone && (r.action === action || r.lines.some((l) => l.action === action))).length, li = make('li');
+    if (n) { li.append(make('b', null, label), ' (' + n + '): ' + means); key.append(li); }
+  }
+  box.append(key);
   let day = '', ul = null;
   for (const r of d.data) {
     if (r.date !== day) { day = r.date; ul = make('ul', 'cc-list'); box.append(make('h3', 'cc-doneday', dayFmt(asDay(day))), ul); }
     const li = make('li', r.undone ? 'cc-undone' : null), s = make('div', 'cc-done');
     li.append(make('span', 'cc-when', r.time));
-    s.append(make('b', null, r.undone ? 'Undone' : DID[r.action] || 'Set aside'), ': ' + r.item, make('span', 'cc-chip', r.vault));
+    s.append(make('b', null, r.undone ? 'Undone (' + didWhat(r).toLowerCase() + ')' : didWhat(r)), ': ' + r.item, make('span', 'cc-chip', r.vault));
     if (r.filed) s.append(make('p', 'cc-note', 'In ' + r.filed));
+    if (r.kept) s.append(make('p', 'cc-note', 'Kept: ' + r.kept));
     for (const l of r.lines) s.append(make('p', null, l.page + ': ' + l.text));
     if (r.reason) s.append(make('p', 'cc-note', r.reason));
     li.append(s);
