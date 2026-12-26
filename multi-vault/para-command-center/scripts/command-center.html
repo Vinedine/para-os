@@ -454,7 +454,7 @@ dash.draw('done', (box) => {
   if (d.status !== 'ok') return;
   const key = make('ul', 'cc-key');
   for (const [action, [label, means]] of Object.entries(DID)) {
-    const n = d.data.filter((r) => r.action === action && !r.undone).length, li = make('li');
+    const n = d.data.filter((r) => !r.undone && (r.action === action || r.lines.some((l) => l.action === action))).length, li = make('li');
     if (n) { li.append(make('b', null, label), ' (' + n + '): ' + means); key.append(li); }
   }
   box.append(key);

@@ -448,7 +448,7 @@ class WholePage(unittest.TestCase):
             ("2026-03-10", "08:00", "beta", "a `b`.md", False), ("2026-03-10", "08:00", "beta", "back.md", True),
             ("2026-03-09", "06:00", "alpha", "x.md", False)])
         self.assertEqual((rows[0]["filed"], rows[0]["lines"], rows[0]["reason"]),
-                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call"}], "Fits."))
+                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}], "Fits."))
         self.assertIn('run 20260310-080000: the item named "a `b`.md"', rows[0]["prompt"])
         self.assertEqual((rows[0]["kept"], rows[1]["kept"], rows[1]["prompt"]), ("", "areas/x/sources/a.md", ""))
 

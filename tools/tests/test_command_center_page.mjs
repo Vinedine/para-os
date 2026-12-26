@@ -25,7 +25,8 @@ test('what ran by itself says what was done, with a key for each kind of it', ()
   const actions = ['File it', 'Update existing', 'Add action', ...new Set(APPROVAL.match(/(Delete|Dismiss) \([a-z ]+\)/g))];
   for (const name of actions.slice(0, 3)) assert.ok(EXECUTOR.includes(`"${name}"`), name);
   const row = (action, more) => ({ date: '2026-03-10', time: '08:00', vault: 'alpha', item: 'a.md', action, reason: '', filed: '', kept: '', lines: [], undone: false, prompt: '', ...more });
-  const data = [...actions.map((a) => row(a)), row('Dismiss (noise)'), row('Delete (duplicate)', { kept: 'areas/x/a.md', undone: true }), row('Something new')];
+  const data = [...actions.map((a) => row(a)), row('Dismiss (noise)'), row('Delete (duplicate)', { kept: 'areas/x/a.md', undone: true }), row('Something new'),
+    row('File it', { lines: [{ page: 'p.md', text: 'One', action: 'Add action' }, { page: 'p.md', text: 'Two', action: 'Add action' }] })];
   let draw;
   new Function('make', 'dash', 'copyButton', 'dayFmt', 'asDay', PAGE.match(/^const DID = [\s\S]*?^}\);$/m)[0])(
     make, { draw: (_, fn) => { draw = fn; }, data: () => ({ status: 'ok', data }) }, () => make('button'), String, String);
@@ -37,11 +38,12 @@ test('what ran by itself says what was done, with a key for each kind of it', ()
   const labels = list.kids.map(label);
   assert.equal(new Set(labels.slice(0, actions.length)).size, actions.length);
   assert.ok(!labels.slice(0, actions.length).some((l) => actions.includes(l)), labels.join(', '));
-  assert.deepEqual(labels.slice(-2), ['Undone (removed as a duplicate)', 'Something new']);
-  assert.match(flat(list.kids.at(-2)), /Kept: areas\/x\/a\.md/);
+  assert.deepEqual(labels.slice(-3), ['Undone (removed as a duplicate)', 'Something new', 'Filed']);
+  assert.match(flat(list.kids.at(-3)), /Kept: areas\/x\/a\.md/);
   assert.deepEqual(key.kids.map((li) => li.kids[0].text).sort(), labels.slice(0, actions.length).sort());
   assert.match(key.kids.map(flat).join('\n'), /^Removed as noise \(2\): .+$/m);
   assert.match(key.kids.map(flat).join('\n'), /^Removed as a duplicate \(1\): .+$/m);
+  assert.match(key.kids.map(flat).join('\n'), /^Action added \(2\): .+$/m, 'an action a filed item added counts, once per item');
 });
 
 test('in dark mode the browser draws its own parts dark too, the scrollbars among them', () => {

@@ -69,8 +69,9 @@ What the data holds, and where each part comes from:
   source's notes are counted from its sync script's own ledger in each vault.
 - `done`: what unattended triage did over the same days, newest first, one row per item from
   each run's manifest in `<para-os home>/quarantine/`: `date`, `time`, `vault`, `item`,
-  `action`, `reason`, `filed`, the copy `kept`, the `lines` it added (`page`, `text`), whether
-  it was `undone`, and `prompt`, which undoes that one item in a new Claude Code session.
+  `action`, `reason`, `filed`, the copy `kept`, the `lines` it added (`page`, `text`,
+  `action`), whether it was `undone`, and `prompt`, which undoes that one item in a new Claude
+  Code session.
 - `repos` and `sites`: the `owned` rows of each vault's code-repos table
   (`paraos_repos.py`), each repo looked for under `--code-root` (repeatable; default
   `~/Code`), then `git fetch`, `git status` and, for a GitHub remote, `gh` for open issues and
@@ -405,7 +406,8 @@ def done_rows(home, since):
                 "item": item["item"], "action": item.get("action") or "",
                 "reason": item.get("reason") or "", "filed": item.get("filed") or "",
                 "kept": item.get("survivor") or "",
-                "lines": [{"page": ln.get("page", ""), "text": ln.get("text", "")}
+                "lines": [{"page": ln.get("page", ""), "text": ln.get("text", ""),
+                           "action": ln.get("action", "")}
                           for ln in item.get("wrote") or [] if isinstance(ln, dict)],
                 "undone": undone,
                 "prompt": "" if undone else (
