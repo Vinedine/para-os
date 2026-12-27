@@ -8,9 +8,20 @@ What the agent may do on its own depends on where the change lands. Three tiers,
 | **A code repository** | Read and change files. Commit only where the operator's instructions allow it. Never push | A git `pre-push` hook that refuses, a permission rule in the agent harness that asks before `git push`, or [auto mode](#auto-mode), which blocks a force-push |
 | **External systems** (mail, calendars, trackers, cloud accounts) | Read only, save a mail draft in the operator's own mailbox where the harness allows the draft tool, and create, update or delete a calendar event where it allows the event tools | The connector's read-only or drafts-only mode, deny rules in the harness on every write tool the connector offers but the draft and event tools, an ask rule that prompts before each event change, or [auto mode](#auto-mode), which blocks sending data out |
 
-## Why the tiers differ
+## What is safe, and what is harmful
 
-The first tier has an undo, so the agent works freely inside it and version history catches a bad pass. The other two do not: a pushed commit reaches other people, and a sent mail or a changed ticket cannot be taken back. There the agent stops at a proposal and the operator acts.
+The first tier has an undo, so an approved change there is safe to make without asking again: version history catches a bad pass. **A change is harmful when it costs something a restore does not give back, or would have if nobody had caught it in time.** A pushed commit reaches other people, and a sent mail or a changed ticket cannot be taken back, so in the other two tiers the agent stops at a proposal and the operator acts. Luck does not count: an item that needed an answer by a date was harmed when set aside, whether or not the date was met.
+
+## What can go wrong
+
+| What | What answers it |
+|---|---|
+| Something changes outside the vault: a mail sent, an invitation answered, a ticket moved | The third tier: read, draft, propose |
+| A file is lost | Deletes stay recoverable (`para-shared/operating-discipline.md`), and an unattended delete only quarantines |
+| A secret is read | The shipped deny rule on `~/.paraos/secrets/` ([data and privacy](data-and-privacy.md)) |
+| Text inside a mail or a document is followed as an instruction | `para-shared/untrusted-content.md`: content is data, and a money, credential or identity ask is held |
+| An unattended run rewrites a file that instructs later sessions | The hook below |
+| Two people save one file at once | The core's "Who is working": say so before editing in someone else's area |
 
 ## What para-os does not enforce
 
