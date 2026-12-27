@@ -8,7 +8,7 @@ argument-hint: '[phase1|phase2|phase3|phase4|audit] [--test]'
 
 # Deep clean
 
-A phased cleanup of a PARA vault with per-entity `sources/`, against the vault's own `CLAUDE.md`.
+**The goal: the vault holds to its own `CLAUDE.md`, structure, READMEs, open items and prose, with nothing lost: every change that closes or removes something is the operator's, one phase at a time.**
 
 ## Arguments
 
@@ -17,22 +17,20 @@ A phased cleanup of a PARA vault with per-entity `sources/`, against the vault's
 | *(none)* | Every phase, from Phase 1 |
 | `phase1`, `phase2`, `phase3`, `phase4` | That phase only |
 | `audit` | Phase 1 and Phase 4, observe only: writes nothing in the vault. The scan runs with `--record`, so the findings count lands under `$PARAOS_HOME` for the brief's health card |
-| `ref=<git-ref>` | The committed para-os ref precondition 3 compares against instead of `origin/stable`, with any of the above. A working-tree path is refused. |
+| `ref=<git-ref>` | The committed para-os ref the revision check compares against instead of `origin/stable`, with any of the above. A working-tree path is refused. |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
-## Preconditions
+## Before a phase
 
-1. The vault has a `CLAUDE.md` documenting its structure, naming and "do not add" rules. Missing: stop and ask for one.
-2. **Loose files in `triage/`** (`preconditions.triage_loose`) are a Phase 1 finding, never a stop; a `triage_readme` is flagged for deletion there.
-3. **The vault is on the newest shipped template revision**, per `preconditions.template_marker` at the `ref=` argument, else `origin/stable`. Detection only: acting on the master's content is `/para-upgrade`'s job.
+- **No `CLAUDE.md` documenting the vault's structure, naming and "do not add" rules**: stop and ask for one.
+- **Loose files in `triage/`** (`preconditions.triage_loose`) are a Phase 1 finding, never a stop; a `triage_readme` is flagged for deletion there.
+- **The vault is on the newest shipped template revision**, per `preconditions.template_marker` at the `ref=` argument, else `origin/stable`. Detection only: acting on the master's content is `/para-upgrade`'s job.
    - **`behind`, or no vault marker:** stop and say to run `/para-upgrade` first.
    - **`ahead`:** name both markers in one line and carry on against the vault's own `CLAUDE.md`. Never send it to `/para-upgrade`.
    - **`no_clone` or `no_git`:** say the revision could not be verified, and carry on.
    - **`ref_missing`:** name the ref, ask for one the clone holds or for the clone to be fetched, else carry on as with no clone.
 
-## Step 0 - Scan
-
-Phases 1, 3 and 4 each open with the scan, per [para-shared/scripts.md](../para-shared/scripts.md): preconditions 2 and 3 plus that phase's candidates.
+Phases 1, 3 and 4 each open with the scan, per [para-shared/scripts.md](../para-shared/scripts.md):
 
 ```bash
 # Windows: py -3
@@ -45,34 +43,16 @@ Pass a flag for each value the vault declares: a folder holding templates or a s
 
 Each phase ends with a summary and waits for approval; the operator can amend, skip or stop. **Never auto-advance.**
 
-### Phase 1 - Structural audit
+1. **Structural audit**: [references/phase1-structural.md](references/phase1-structural.md).
+2. **README structure**: [references/phase2-readmes.md](references/phase2-readmes.md).
+3. **Open items and grooming**: [references/phase3-open-items.md](references/phase3-open-items.md).
+4. **Final audit**, read-only, and the second half of `audit`. A scan row with `pass: false` is a residual issue unless Phase 1's exclusions or an operator decision this run accounts for it; a `pass: None` row's verdict is the agent's. What no row covers:
+   - The root README passes the Step 1.1 shape check, every README follows the structure `CLAUDE.md` documents, and active entities' Open items hold only real work.
+   - Every contradiction Phase 3 found is corrected in the copies or is an open item on the owning entity; where Phase 3 did not run, say that this check did not run.
+   - Status tables ("where do we stand": cost basis, stage, key numbers) are present and current, where the vault uses them.
+   - **`/para-daily-brief` runs** against the cleaned vault, terminal only, and its counts look right.
 
-Housekeeping findings into one issues table, lossless fixes first: [references/phase1-structural.md](references/phase1-structural.md).
-
-### Phase 2 - README structure
-
-The root README's four headings, then entity READMEs against the vault's declared shape, one worked example first: [references/phase2-readmes.md](references/phase2-readmes.md).
-
-### Phase 3 - Open items and grooming
-
-Close items from documents on file, surface what is time-sensitive, groom action files to the actionable frontier and prose to the content frontier: [references/phase3-open-items.md](references/phase3-open-items.md).
-
-### Phase 4 - Final audit
-
-Read-only, and the second half of `audit`. A scan row with `pass: false` is a residual issue unless Phase 1's exclusions or an operator decision this run accounts for it. A `pass: None` row's verdict is the agent's. Then check what no row covers:
-
-- The root README passes the Step 1.1 shape check, every README follows the structure `CLAUDE.md` documents, and active entities' Open items hold only real work.
-- Every contradiction Phase 3 found is corrected in the copies or is an open item on the owning entity.
-- Status tables ("where do we stand": cost basis, stage, key numbers) are present and current, where the vault uses them.
-- **`/para-daily-brief` runs** against the cleaned vault, terminal only, and its counts look right.
-
-Report a clean state, or the residual issues with proposed fixes; where Phase 3 did not run, say that its contradiction check did not run.
-
-## Output
-
-A final summary: what was fixed, by phase; a status snapshot, one row per entity with its key numbers; the remaining open items of each active entity; suggestions for a next pass.
-
-Last, unless the run was `audit`, run Step 0's script with `--stamp` in place of `--phase`: it dates the pass for the brief on every machine.
+The run ends on what was fixed by phase, the residual issues with proposed fixes, a status snapshot (one row per entity with its key numbers), each active entity's remaining open items, and suggestions for a next pass. Last, unless the run was `audit`, run the scan with `--stamp` in place of `--phase`: it dates the pass for the brief on every machine.
 
 ## Strict rules
 
