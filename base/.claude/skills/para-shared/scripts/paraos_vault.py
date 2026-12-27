@@ -2462,9 +2462,10 @@ def vault_path(vault, path):
 
 # --- deleting a file -------------------------------------------------------------------------
 
-def trash(path):
+def trash(path, wait=None):
     """Send a file or a folder to the system trash, per operating-discipline.md; False where
-    none is reachable. The path goes in the environment: no escape covers PowerShell's quotes."""
+    none is reachable, or none answers within `wait` seconds. The path goes in the environment:
+    no escape covers PowerShell's quotes."""
     path = abspath(path)
     if sys.platform == "win32":
         method = "DeleteDirectory" if path.is_dir() else "DeleteFile"
@@ -2478,9 +2479,9 @@ def trash(path):
     else:
         cmd = ["gio", "trash", str(path)]
     try:
-        return subprocess.run(cmd, capture_output=True,
+        return subprocess.run(cmd, capture_output=True, timeout=wait,
                               env=dict(os.environ, PARAOS_TRASH_PATH=str(path))).returncode == 0
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         return False
 
 
