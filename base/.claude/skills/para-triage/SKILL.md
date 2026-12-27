@@ -51,9 +51,14 @@ Print the manifest per [para-shared/asking.md](../para-shared/asking.md), on the
 
 - **The run lock**: `para-shared/scripts/paraos_runs.py lock acquire --run para-triage` before the first write and `lock release` after `record`; exit 3 names a run writing now, so wait for it.
 - **[references/execute.md](references/execute.md)** for each write, then `auto_execute.py record --vault-name <name> --scan <saved_to> --decisions <file>`, a row per decided item as its docstring defines.
+
+The run ends on what moved (each linked to its new path), what was deleted and why, each source skipped or unreachable, and what is left in `triage/`, per writer where there is a roster.
+
+## Strict rules
+
+**Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.** Specific to this skill:
+
 - **Every deletion is approved on its own**: its own question, its own Delete row on the table path, or [its action switched on](references/unattended.md) for `auto`.
 - **Connector items land in `triage/`, `actions.md` or a register row**, never straight into an entity folder.
 - **A staged note with `note.own_messages_fetched` false names no reply as owed** (no action to answer the sender, no draft) unless a re-read at its source shows they have not answered.
 - **Match before creating**: contacts, projects, ideas, register rows and open `actions.md` items; a thread adding to tracked work is **Update existing**.
-
-The run ends on what moved (each linked to its new path), what was deleted and why, each source skipped or unreachable, and what is left in `triage/`, per writer where there is a roster. **Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.**
