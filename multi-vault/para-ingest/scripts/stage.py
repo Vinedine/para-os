@@ -17,7 +17,8 @@ one run's fetched and routed threads.
         "text": "preview" | "body" (what stands in for each message),
         "own_messages": whether the operator's own messages were fetched,
         "messages": [{"message_id", "from", "from_name", "received", "subject",
-                      "text" (else "preview")}, ...]
+                      "text" (else "preview"),
+                      "marked" (the mailbox's own label for its kind, where it gives one)}, ...]
      }, ...]}
 
 A fetch script's thread record passes as it is, with the routing fields added. Every fetched
@@ -49,7 +50,8 @@ conversation stages and `by_message_id` suppresses the others:
   a vault left with none is `suppressed`. A vault whose path is not a folder holding
   `CLAUDE.md`, or whose note cannot be written, is `owed`.
 - The note is `<triage>/YYYYMMDD <subject> <thread_hash>.md`, dated by its newest message in
-  local time, the subject's path-hostile characters made spaces and capped. A note already
+  local time, the subject's path-hostile characters made spaces and capped. Its header
+  holds a `Marked` line where the newest message is `marked`. A note already
   there with the same `Message id` is this one: nothing is written. Another takes ` 2`, ` 3`.
   It is never overwritten.
 - The ledger entry is written only when no vault is owed, its watermark the newest message
@@ -241,10 +243,12 @@ def reachable(entry):
 
 def render_note(thread, subject, messages, read, routed_line, content_line):
     newest = messages[-1]
+    marked = " ".join(str(newest.get("marked") or "").split())
     lines = [f"# {subject or 'no subject'}", "",
              f"- **Source:** {thread['source']} ({thread['mailbox']})",
              f"- **From:** {sender(newest)}",
              f"- **Received:** {newest['instant'].isoformat()}",
+             *([f"- **Marked:** {marked}"] if marked else []),
              f"- **Routed:** {routed_line}",
              f"- **Content:** {content_line}",
              f"- **Link:** {thread['link']}",
