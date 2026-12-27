@@ -219,6 +219,12 @@ class GrantPerCase(Repo):
         self.assertEqual(cmd[cmd.index("--tag") + 1], "shell")
         self.assertNotIn("native", cmd)
 
+    def test_the_default_judge_is_a_full_model_id(self):
+        _, harness, _ = self.run_eval("--shell")
+        cmd = harness.calls[0]["cmd"]
+        self.assertEqual(cmd[cmd.index("--judge-model") + 1], eval_tool.JUDGE)
+        self.assertRegex(eval_tool.JUDGE, r"^claude-[a-z]+-\d")
+
     def test_each_real_run_appends_one_history_line(self):
         self.run_eval("--shell")
         self.run_eval("--shell")
@@ -255,7 +261,8 @@ class History(unittest.TestCase):
         line = eval_tool.history_line(self.RESULT, "20990101T000000", "abc1234", "m", {"a"})
         self.assertEqual({k: v for k, v in line.items() if k != "cases"}, {
             "run": "20990101T000000", "startedAt": "start", "commit": "abc1234",
-            "claudeVersion": "2.1.0", "model": "m", "partial": False, "costUsd": 0.6123})
+            "claudeVersion": "2.1.0", "model": "m", "judge": None, "partial": False,
+            "costUsd": 0.6123})
         self.assertEqual(line["cases"]["a"], {
             "trials": 3, "passed": 2, "graders": {"g1": 2, "g2": 1}, "errors": 1,
             "costUsd": 0.6, "regression": True, "without": {"trials": 3, "passed": 1}})
@@ -334,6 +341,13 @@ class Summary(unittest.TestCase):
         gone = [{"tracePath": "/no/such/trace.jsonl"}]
         self.assertIn("model opus, judge", self.summary(gone, {"modelOverride": "opus"}))
         self.assertIn("model ?, judge", self.summary(gone))
+
+    def test_says_when_the_previous_run_had_another_judge(self):
+        gone = [{"tracePath": "/no/such/trace.jsonl"}]
+        earlier = dict(entry("1", {"a": stats(3)}, model="?"), judge="haiku")
+        self.assertIn("another judge (haiku)", self.summary(gone, history=[earlier]))
+        self.assertNotIn("another judge",
+                         self.summary(gone, history=[dict(earlier, judge="sonnet")]))
 
     def test_no_result_says_so(self):
         self.assertIn("No result", eval_tool.summary_markdown(None, None))
