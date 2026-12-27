@@ -51,7 +51,7 @@ conversation stages and `by_message_id` suppresses the others:
   `CLAUDE.md`, or whose note cannot be written, is `owed`.
 - The note is `<triage>/YYYYMMDD <subject> <thread_hash>.md`, dated by its newest message in
   local time, the subject's path-hostile characters made spaces and capped. Its header
-  holds a `Marked` line where the newest message is `marked`. A note already
+  holds a `Marked` line where the newest message, else the thread, is `marked`. A note already
   there with the same `Message id` is this one: nothing is written. Another takes ` 2`, ` 3`.
   It is never overwritten.
 - The ledger entry is written only when no vault is owed, its watermark the newest message
@@ -243,7 +243,8 @@ def reachable(entry):
 
 def render_note(thread, subject, messages, read, routed_line, content_line):
     newest = messages[-1]
-    marked = " ".join(str(newest.get("marked") or "").split())
+    marked = newest.get("marked") or thread.get("marked") or []
+    marked = " ".join(" ".join(map(str, marked if isinstance(marked, list) else [marked])).split())
     lines = [f"# {subject or 'no subject'}", "",
              f"- **Source:** {thread['source']} ({thread['mailbox']})",
              f"- **From:** {sender(newest)}",

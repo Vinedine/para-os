@@ -395,6 +395,8 @@ class Executor(unittest.TestCase):
         self.assertEqual(call("status", "--vault-name", "north", "--paraos-home", self.home)
                          [1]["exclusion_offers"], [])
         rows = [dict(self.noise("c", "ann@firm.example"), marked="Category_Personal"),
+                dict(self.noise("c2", "ann@firm.example"),
+                     marked="IMPORTANT, CATEGORY_PERSONAL, INBOX"),
                 dict(self.noise("d", "ann@firm.example"), marked="CATEGORY_UPDATES")]
         self.assertEqual(self.record(rows)["exclusion_offers"], [])
         [offer] = self.record([self.noise("e", "ann@firm.example")])["exclusion_offers"]
