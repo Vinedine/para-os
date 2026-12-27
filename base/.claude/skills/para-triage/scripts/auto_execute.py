@@ -145,7 +145,7 @@ ROSTER_RE = re.compile(r"^## Who writes this vault\s*$", re.MULTILINE)
 OFFER_WINDOW, OFFER_SHARE = 50, 0.95
 KEEP_DAYS, PURGE_MOST, TRASH_WAIT = 30, 5, 10    # a run's clean-up ends before its caller gives up
 NOISE, SENDER = "Dismiss (noise)", ("from", "mailbox", "marked")
-PERSONAL = ("category_personal",)       # Gmail's Primary
+PERSONAL = {"category_personal"}        # Gmail's Primary, wherever it stands in a mark
 LINE_LIMIT, LINES_PER_ITEM = 300, 10
 DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b20\d{6}\b")
 LINE_REFUSALS = [(re.compile(pattern, re.IGNORECASE), why) for pattern, why in (
@@ -333,7 +333,8 @@ def held(exclusions, mailbox, value):
 
 
 def counts(ln):
-    return ln.get("chosen") == NOISE and ln.get("from") and ln.get("marked") not in PERSONAL
+    return ln.get("chosen") == NOISE and ln.get("from") and \
+        not PERSONAL & set(re.findall(r"\w+", str(ln.get("marked") or "").lower()))
 
 
 def exclusion_offers(home, lines, triggers):

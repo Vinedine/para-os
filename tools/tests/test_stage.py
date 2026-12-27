@@ -139,6 +139,18 @@ class Write(StageCase):
         self.assertEqual(text, NOTE.replace("- **Routed:**",
                                             "- **Marked:** CATEGORY_UPDATES\n- **Routed:**"))
 
+    def test_a_mark_given_as_a_list_or_on_the_thread_is_written_too(self):
+        listed = self.thread(thread_id="18c2f0a1b2c3d4e6")
+        listed["messages"][0]["marked"] = ["IMPORTANT", "CATEGORY_UPDATES"]
+        on_thread = self.thread(thread_id="18c2f0a1b2c3d4e7", marked="CATEGORY_PERSONAL")
+        for n, message in enumerate(on_thread["messages"]):
+            message["message_id"] = f"<other{n}@example.org>"
+        self.stage(threads=[listed, on_thread])
+        texts = "".join((self.root / "alpha" / "triage" / name).read_text(encoding="utf-8")
+                        for name in self.notes())
+        self.assertIn("- **Marked:** IMPORTANT CATEGORY_UPDATES\n", texts)
+        self.assertIn("- **Marked:** CATEGORY_PERSONAL\n", texts)
+
     def test_an_empty_preview_sends_triage_to_the_source(self):
         # Two invoice requests stayed in triage as empty mails, though each had a body.
         thread = self.thread()
