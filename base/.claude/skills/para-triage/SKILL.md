@@ -28,7 +28,7 @@ argument-hint: '[preview|apply|convert|table|auto] [--test]'
 
 Run Step 2's scan now on the vault root (the path the operator named, else `pwd`). `vault.root` false (exit 3): stop with `Not a vault root: <the path you checked>.`, adding `Registered vault <name> is at <path>.` where `hint` names one.
 
-Read the vault's `CLAUDE.md` and its [rule files](../para-shared/operating-discipline.md#a-vaults-rule-files), quoting in the proposal the naming convention you apply. **No source-document naming convention stated**: propose destinations only, and ask the operator for one before any rename.
+Quote in the proposal the naming convention you apply, from the vault's `CLAUDE.md` or its [rule files](../para-shared/operating-discipline.md#a-vaults-rule-files). **None stated**: propose destinations only, and ask for one before any rename.
 
 **A `## Who writes this vault` roster**: the row running is the one the session names, else the scan's `writer`, else ask once, with the roster as the options.
 
@@ -43,13 +43,13 @@ Run it per [para-shared/scripts.md](../para-shared/scripts.md), then `auto_execu
 
 Each `sources.rows[].plan` decides whether that source runs, per [references/sources.md](references/sources.md). **Re-run the scan** after anything writes into `triage/`, and with `--threads <file>` once a local mailbox pull has its candidate threads: that folds each into a note already staged for it and counts a sent message's working days unanswered.
 
-Then read `items.loose` and `items.subdirectories`. Subdirectories are **listed, never asked**. Propose deleting a `triage/README.md` (`readme: true`).
+Subdirectories (`items.subdirectories`) are **listed, never asked**. Propose deleting a `triage/README.md` (`readme: true`).
 
 **Only now check for emptiness.** `items.empty`: `Nothing to triage in <the path you checked>.`, naming any declared source that could not be read, and stop. `items.only_subdirectories`: list them and stop with `Only subdirectories in triage/; nothing to file at top level. Subdirectories listed for your review.`
 
 ### Steps 3 and 4: Inspect, then choose a destination
 
-Read each loose file and choose its entity, name and action per [references/filing.md](references/filing.md). A meeting record filed for an entity whose shape declares `Last touch` also proposes that entity's updates and a follow-up draft ([filing.md](references/filing.md#a-meeting-record)).
+Read each loose file and choose its entity, name and action per [references/filing.md](references/filing.md).
 
 ### Steps 5 and 6: Propose, then approve
 
@@ -72,9 +72,6 @@ One line per category: moved (each linked to its new path), deleted (with the re
 **Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.** Specific to this skill:
 
 - **Every deletion is approved on its own**: its own question, its own Delete row on the table path, or [its action switched on](references/unattended.md) for `auto`.
-- **Never invent a top-level PARA folder** without asking.
-- **Mail is read-only** ([connectors.md](../para-shared/connectors.md)); a draft follows [para-shared/drafting.md](../para-shared/drafting.md).
 - **Connector items land in `triage/`, `actions.md` or a register row**, never straight into an entity folder.
 - **A staged note with `note.own_messages_fetched` false names no reply as owed** (no action to answer the sender, no draft) unless a re-read at its source shows they have not answered ([references/filing.md](references/filing.md)).
 - **Match before creating**: contacts, projects, ideas, register rows and open `actions.md` items; a thread adding to tracked work is **Update existing**.
-- **One next step per thread**: at most one new checkbox.
