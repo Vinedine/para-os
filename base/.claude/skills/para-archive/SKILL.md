@@ -8,9 +8,7 @@ argument-hint: '<name> [preview|table] [--test]'
 
 # Para archive
 
-Closes out **one finished project, retired idea, or ended area**, leaving no dangling links: a project moves from `projects/<name>/` to `archive/projects/<name>/`, an idea from `resources/ideas/<name>/` to `archive/ideas/<name>/`, and where the vault's `CLAUDE.md` names another archive destination for its kind, there instead. An area archives only where one is named for its kind.
-
-Not for a contact, an area with no named destination, or an idea becoming a project: that is a promotion, `/para-new promote <name>`.
+**The goal: one finished project, retired idea or ended area ends in the archive home its kind has, its open work settled first, with no dangling link in either direction.** An area archives only where the vault's `CLAUDE.md` names a destination for its kind. Not for a contact, or an idea becoming a project: that is `/para-new promote <name>`.
 
 ## Arguments
 
@@ -25,35 +23,24 @@ The entity name is the one to three words of the argument that could name a fold
 
 ## Procedure
 
-Each decision (an open action's disposition, the version suffix, each Step 9 part) is its own question, per [para-shared/asking.md](../para-shared/asking.md).
-
-### Step 0 - Scan
-
-Run the plan call per [para-shared/scripts.md](../para-shared/scripts.md); it answers Steps 1 to 6:
+Each decision (an open action's disposition, the version suffix, each Step 9 part) is its own question, per [para-shared/asking.md](../para-shared/asking.md). The plan call, per [para-shared/scripts.md](../para-shared/scripts.md), answers Steps 1 to 6:
 
 ```bash
 # Windows: py -3
 python3 "<this skill's base directory>/scripts/archive_scan.py" --vault . --entity <name> [--destination <path>] [--today YYYY-MM-DD] [--route <file>]... > <scan output path>
 ```
 
-### Step 1 - Confirm context and locate the entity
+### Step 1 - The entity, and whether it is done
 
-1. **The vault root is the `vault` block.** Where `root` is false (exit 3), stop, naming the path checked and, from `hint`, the registered vault that holds it.
-2. From the vault's `CLAUDE.md` and the core it imports, take the archive subfolders, any destination named per kind and the "do not add" rules.
-3. **`entity.status`**: `resolved`; `ambiguous`, ask which of `candidates`; `elsewhere`, already archived at `already_archived`, so run Steps 6 to 8 only, repairing its links; `unresolved`, list `this_vault`'s folders and which of `other_vaults` holds the name, and ask, never running against another vault until the operator names it. For an area, `destination.needs_vault_rule: true` means read the vault's destination for its kind and re-run with `--destination`. A non-null `lifecycle` is a staged entity: it archives into a home from `lifecycle.terminal_stages`, and Step 3 gates the move. The **kind** sets the source, the destination and whether Step 5 runs.
-4. **Confirm it is done**: a project's deliverable shipped, an idea genuinely shelved, never live work. Where `gate` disagrees (an `open_dated` action, a `future_dated_lines` entry), say so in one line and ask **proceed or stop**: a question of fact, with no recommendation. In the same reply, put Step 2's question for each open item. `status_line` alone is never the evidence. **Never offer a blanket disposition** such as "drop what's left".
+- **`vault.root` false** (exit 3): stop, naming the path checked and, from `hint`, the registered vault that holds it.
+- **`entity.status`**: `resolved`; `ambiguous`, ask which of `candidates`; `elsewhere`, already archived at `already_archived`, so run Steps 6 to 8 only, repairing its links; `unresolved`, list `this_vault`'s folders and which of `other_vaults` holds the name, and ask, never running against another vault until the operator names it. For an area, `destination.needs_vault_rule: true` means read the vault's destination for its kind and re-run with `--destination`. A non-null `lifecycle` is a staged entity: it archives into a home from `lifecycle.terminal_stages`, and Step 3 gates the move. The **kind** sets the source, the destination and whether Step 5 runs.
+- **Done means done**: a project's deliverable shipped, an idea genuinely shelved, never live work. Where `gate` disagrees (an `open_dated` action, a `future_dated_lines` entry), say so in one line and ask **proceed or stop**: a question of fact, with no recommendation. In the same reply, put Step 2's question for each open item. `status_line` alone is never the evidence. **Never offer a blanket disposition** such as "drop what's left".
 
-### Steps 2 to 5 - Reconcile, validate, route, version
+### Steps 2 to 9
 
-Settle each open action, validate the closed record, route survivors and living-reference files, and decide a project's version suffix: [references/reconcile.md](references/reconcile.md).
-
-### Steps 6 to 8 - Scan links, execute, verify
-
-Classify every inbound reference, move, then run the verify call and resolve every count it reports: [references/move.md](references/move.md).
-
-### Step 9 - Close out
-
-Once the verify call is clean: the Track record line, at most three lessons routed, and for a won deal the next conversation and the client's words: [references/close-out.md](references/close-out.md).
+- **2 to 5, before anything moves**: each open action settled, the closed record validated, survivors and living-reference files routed, a project's version suffix decided: [references/reconcile.md](references/reconcile.md).
+- **6 to 8**: every inbound reference classified, the move, then the verify call with every count it reports resolved: [references/move.md](references/move.md).
+- **9, once the verify call is clean**: the Track record line, at most three lessons routed, and for a won deal the next conversation and the client's words: [references/close-out.md](references/close-out.md).
 
 ## Strict rules
 
