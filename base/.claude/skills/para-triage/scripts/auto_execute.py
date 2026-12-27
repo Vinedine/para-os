@@ -97,9 +97,9 @@ vault's `auto_triage` in the registry, after a copy to `vaults.json.bak-<YYYYMMD
 and an `--on` also clears that action's demotions. `migrate` moves an older
 `auto-triage.json` into the registry and the cache, keeping each row it took in
 `auto-triage.json.migrated`; a vault the registry does not list stays in the older file.
-`purge` moves each
-quarantined run older than `--days` to the system trash, keeping one where no trash is
-reachable.
+`run` ends by moving the
+quarantined runs older than 30 days, any vault's and ten at most, to the system trash, keeping
+one where no trash is reachable; `purge` moves them all, for `--days`.
 
 Exit codes: 0 answered; 2 the library is missing; 3 refused, `refused` saying why; 4 a
 restored md5 differs.
@@ -140,6 +140,7 @@ LINES = (UPDATE, ADD)
 ENTITY_BUCKETS = ("projects", "areas", "resources/ideas")
 ROSTER_RE = re.compile(r"^## Who writes this vault\s*$", re.MULTILINE)
 OFFER_WINDOW, OFFER_SHARE = 50, 0.95
+KEEP_DAYS, PURGE_MOST = 30, 10     # a trash call takes a second: a run must not time out
 NOISE, SENDER = "Dismiss (noise)", ("from", "mailbox")
 LINE_LIMIT, LINES_PER_ITEM = 300, 10
 DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b20\d{6}\b")
@@ -711,6 +712,7 @@ def run(args):
     if held:
         report["proposal"] = str(write_proposal(state, run_id, vault_root, held))
     decisions_file.unlink()
+    report["purged"] = len(purge(args, PURGE_MOST)["trashed"])
     return report
 
 
@@ -886,13 +888,13 @@ def migrate(args):
     return {"migrated": moved, "kept": sorted(kept)}
 
 
-def purge(args):
+def purge(args, most=None):
     root = paraos_home_dir(args.paraos_home) / "quarantine"
-    cutoff = time.time() - args.days * 86400
+    cutoff = time.time() - getattr(args, "days", KEEP_DAYS) * 86400
     trashed, kept = [], []
     for manifest in sorted(root.glob("*/*/manifest.json")) if root.is_dir() else []:
         folder = manifest.parent
-        if manifest.stat().st_mtime >= cutoff:
+        if manifest.stat().st_mtime >= cutoff or len(trashed) + len(kept) == most:
             continue
         (trashed if trash(folder) else kept).append(str(folder))
     return {"trashed": trashed, "no_trash": kept}
@@ -926,7 +928,7 @@ def main(argv=None):
     way.add_argument("--on", action="store_true")
     way.add_argument("--off", action="store_true")
     parsers["switch"].add_argument("action")
-    parsers["purge"].add_argument("--days", type=int, default=30)
+    parsers["purge"].add_argument("--days", type=int, default=KEEP_DAYS)
     args = ap.parse_args(argv)
     utf8_stdout()
     try:

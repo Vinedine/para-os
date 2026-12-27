@@ -869,6 +869,22 @@ class Executor(unittest.TestCase):
                              [out["quarantine"]])
             trash.assert_called_once()
 
+    def test_a_run_clears_the_oldest_expired_runs_of_any_vault(self):
+        self.switch_on("Delete (duplicate)")
+        runs = [write(self.home, f"quarantine/south/2020010{n}-000000/manifest.json", "{}")
+                for n in (1, 2, 3)]
+        past = time.time() - 40 * 86400
+        for manifest in runs[:2]:
+            os.utime(manifest, (past, past))
+        with mock.patch.object(auto_execute, "trash",
+                               side_effect=lambda folder: not shutil.rmtree(folder)) as trash:
+            with mock.patch.object(auto_execute, "PURGE_MOST", 1):
+                self.assertEqual(self.run_all(self.ROWS[:1])[1]["purged"], 1)
+            self.assertEqual(self.run_all(self.ROWS[:1])[1]["purged"], 1)
+        self.assertEqual([c[0][0].name for c in trash.call_args_list],
+                         ["20200101-000000", "20200102-000000"])
+        self.assertTrue(runs[2].is_file())
+
 
 class RegistryPolicy(Executor):
     """#913: the policy lives in the registry entry, the demotions in the cache."""
