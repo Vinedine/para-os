@@ -8,7 +8,7 @@ argument-hint: '[today|week|overdue|all|<entity>|review [week|month|since <date>
 
 # Daily Brief
 
-Where the vault stands: which projects and areas carry the open work, what is due, what is quietly rotting, and which ideas are waiting. **Write for an operator who has not seen this skill**: plain sentences and the vault's own entity names.
+**The goal: the operator sees where the vault stands and leaves with one next action:** which projects and areas carry the open work, what is due, what is quietly rotting, and which ideas are waiting. **Write for an operator who has not seen this skill**: plain sentences and the vault's own entity names.
 
 ## Arguments
 
@@ -16,58 +16,31 @@ One optional scope. The five scope words count only as the operator typed them a
 
 | Arg | Renders |
 |---|---|
-| *(none)* | 📊 Vault state + 🗓 Agenda + 🎯 Now (max 5) + Later counts + 🚩 Health flags + 💡 Ideas + 📥 Triage + **Next action** close + the visual dashboard (Step 7) |
+| *(none)* | 📊 Vault state + 🗓 Agenda + 🎯 Now (max 5) + Later counts + 🚩 Health flags + 💡 Ideas + 📥 Triage + **Next action** close + the visual dashboard |
 | `today` | 🗓 Agenda (today) + 🎯 Now (overdue + today only, max 5) + 📥 Triage + Next action; no dashboard |
 | `week` | 🗓 Agenda (today + week) + 🎯 Now (max 5) + Later counts + 📥 Triage + Next action; no dashboard |
 | `overdue` | 🔴 Overdue only, **uncapped**; no Agenda, no dashboard |
 | `all` | The default view plus every bucket as a full list, dashboard included |
-| `<entity>` | **One project or area, uncapped**: its open work by bucket, its own health flags, Next action; nothing vault-wide (Step 1b) |
-| `review [week\|month\|since <date>] [<entity>]` | **A look back** over the window (`week` when none is named): ✅ Done · ❌ Dropped · ⚠️ Slipped · 🔀 Moved · 🧱 Stuck · 🧭 Decisions, then Next action; for one entity, the offer of a status update. No dashboard (Step 1c) |
+| `<entity>` | **One project or area, uncapped**: its open work by bucket, its own health flags, Next action; nothing vault-wide |
+| `review [week\|month\|since <date>] [<entity>]` | **A look back** over the window (`week` when none is named): ✅ Done · ❌ Dropped · ⚠️ Slipped · 🔀 Moved · 🧱 Stuck · 🧭 Decisions, then Next action; for one entity, the offer of a status update. No dashboard |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
 Sections with no content are omitted.
 
-## Procedure
+## What the brief is built from
 
-### Step 1: Scan the vault
-
-One call from the vault root, per [para-shared/scripts.md](../para-shared/scripts.md), passing `--entity` only under an entity scope and `--review` only under `review` (`since <date>` passes the date):
+One scan from the vault root, per [para-shared/scripts.md](../para-shared/scripts.md), passing `--entity` only under an entity scope and `--review` only under `review` (`since <date>` passes the date):
 
 ```bash
 # Windows: py -3
 python3 "<this skill's base directory>/scripts/brief_scan.py" --vault . --model <your own model id> [--entity <name>] [--review week|month|YYYY-MM-DD] [--today YYYY-MM-DD] > <scan output path>
 ```
 
-### Step 1b: Resolve an entity scope
-
-Only when the argument, or what follows `review` and its window, is not a scope word and reads like an entity name. The scan's `entity.status` alone decides it:
-
-- `resolved`: every count is already scoped to its `match`, with `mentioned_elsewhere` beside them.
-- `ambiguous`: list `candidates`, one per line, and ask which. **Never pick.**
-- `elsewhere`: the name is an idea or sits in `archive/`; report where it lives, with no task list.
-- `unresolved`: say so, offer `nearest`, and **never fall back to the whole vault**.
-
-### Step 1c: The review scope
-
-The scan's `review` holds every count, for the vault or the resolved entity. Render it per [references/output.md](references/output.md#the-review-scope); Steps 4c to 5c, 4e excepted, and 7 do not run.
-
-### Steps 4c to 5c: Health flags, ideas, Vision, triage, agenda
-
-The scan holds every signal computed from files; which flags are worth a line, the Vision read and the agenda are [references/signals.md](references/signals.md).
-
-### Step 5: Rank and cap
-
-Merge 🔴 + 🟠 (recurring items overdue or due today included) + 🟡 into the **Now** candidates. Sort: overdue and due-today before merely upcoming, then priority descending (🔺 to 🔼 to none to 🔽 to ⏬), then a `📅` before a `⏳` and a one-off before a recurring item, then date ascending, then **Vision alignment** as the tiebreak. Vision never overrides a real deadline.
-
-**Cap Now at five.** Everything else becomes one-line **Later** counts. If overdue and due-today items alone exceed five, they take the whole list; add `*(run /para-daily-brief overdue for the full list)*`.
-
-### Step 6: Render output
-
-Layout, line rules and the single Next action close: [references/output.md](references/output.md).
-
-### Step 7: The visual dashboard
-
-Default and `all` scopes only. Render the page with `scripts/render_dashboard.py` from the scan and a small judgment file, per [references/dashboard.md](references/dashboard.md), and publish it per [para-shared/pages.md](../para-shared/pages.md).
+- **The scan holds every count and every signal computed from files.** Which health flags are worth a line, the ideas, the Vision read, triage and the agenda: [references/signals.md](references/signals.md). Layout, line rules and the single Next action close: [references/output.md](references/output.md).
+- **An entity scope** (an argument, or what follows `review` and its window, that is not a scope word and reads like an entity name) is decided by `entity.status` alone. `resolved`: every count is already scoped to its `match`, with `mentioned_elsewhere` beside them. `ambiguous`: list `candidates`, one per line, and ask which; **never pick**. `elsewhere`: the name is an idea or sits in `archive/`; report where it lives, with no task list. `unresolved`: say so, offer `nearest`, and **never fall back to the whole vault**.
+- **`review`** renders the scan's `review`, for the vault or the resolved entity, per [output.md](references/output.md#the-review-scope); of the signals only the Vision read applies.
+- **Now** is 🔴 + 🟠 (recurring items overdue or due today included) + 🟡, sorted: overdue and due-today before merely upcoming, then priority descending (🔺 to 🔼 to none to 🔽 to ⏬), then a `📅` before a `⏳` and a one-off before a recurring item, then date ascending, then **Vision alignment** as the tiebreak; Vision never overrides a real deadline. **Capped at five**: the rest are one-line **Later** counts, and where overdue and due-today items alone exceed five they take the whole list, with `*(run /para-daily-brief overdue for the full list)*`. Fewer than five: show what exists, never pad from Undated.
+- **The visual dashboard**, default and `all` scopes only: `scripts/render_dashboard.py` from the scan and a small judgment file, per [references/dashboard.md](references/dashboard.md), published per [para-shared/pages.md](../para-shared/pages.md).
 
 ## Strict rules
 
@@ -75,11 +48,5 @@ Default and `all` scopes only. Render the page with `scripts/render_dashboard.py
 - **Do not dedupe** the same task in two files: show both.
 - **Never invent a meeting, time or attendee**: render only what the calendar or `meetings.md` holds.
 - **Leave out `**Status:**` lines** from action files.
-
-## Edge cases
-
-- **No action files:** with an empty or absent `triage/`, say `No action-bearing files found in <cwd>.` and stop; with a populated one, render only 📥 Triage.
-- **Every marker case is the scan's**: render the `lane` it returns; a task carrying `malformed_date` reads "(malformed date)".
-- **A recurring item without a date** counts in Recurring; in `all`, it shows "next: -".
-- **Fewer than five Now candidates:** show what exists; never pad from Undated.
-- **An entity with no open items:** `<entity> has no open actions.` with its file link and last-modified date, and stop.
+- **Every marker case is the scan's**: render the `lane` it returns; a task carrying `malformed_date` reads "(malformed date)". A recurring item without a date counts in Recurring; in `all`, it shows "next: -".
+- **No action files:** with an empty or absent `triage/`, say `No action-bearing files found in <cwd>.` and stop; with a populated one, render only 📥 Triage. **An entity with no open items:** `<entity> has no open actions.` with its file link and last-modified date, and stop.
