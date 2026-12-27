@@ -130,6 +130,15 @@ class Write(StageCase):
         text = (self.root / "alpha" / "triage" / NOTE_NAME).read_text(encoding="utf-8")
         self.assertEqual(text, NOTE)
 
+    def test_a_note_carries_what_the_mailbox_marked_its_newest_message(self):
+        thread = self.thread()
+        thread["messages"][0]["marked"] = " CATEGORY_UPDATES\n"
+        thread["messages"][1]["marked"] = "CATEGORY_PERSONAL"
+        self.stage(threads=[thread])
+        text = (self.root / "alpha" / "triage" / NOTE_NAME).read_text(encoding="utf-8")
+        self.assertEqual(text, NOTE.replace("- **Routed:**",
+                                            "- **Marked:** CATEGORY_UPDATES\n- **Routed:**"))
+
     def test_an_empty_preview_sends_triage_to_the_source(self):
         # Two invoice requests stayed in triage as empty mails, though each had a body.
         thread = self.thread()
