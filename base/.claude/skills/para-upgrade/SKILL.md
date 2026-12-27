@@ -70,7 +70,7 @@ Each Reaction in `revision.entries` is its own item with its own approval; one w
 
 1. **Re-run the scan.** A row the operator approved is gone from `files`; one still there names what did not land.
 2. **Copy `.claude/para-os/core.md`** once everything the operator approved has landed; a `files` row left for the operator never holds it back.
-3. **Check the result**: `paraos_vault.py links dangling --archive --anchors --vault <root>`, in `para-shared/scripts/`, finds no dangling link the run made, every `mentions` line a move returned is brought in line, and one skill runs end to end (`/para-daily-brief week` publishes nothing). An error is a regression this run fixes.
+3. **Check the result**: `paraos_vault.py links dangling --archive --anchors --vault <root>`, in `para-shared/scripts/`, finds no dangling link the run made, every `mentions` line a move returned is brought in line, one skill runs end to end (`/para-daily-brief week` publishes nothing), and `paraos_install.py`, beside it, reports no check with `ok` false: say each one's `fix`, and a null as not known. An error is a regression this run fixes.
 4. **Bring the clone to the version applied**, or the next session that opens its files reads the old kit: `git -C <clone> merge --ff-only <clone.commit>`, only for the default clone at the default ref. Where it was refused or did not apply, say that the clone was left behind, and at which version.
 5. **Report** what changed per step, what was proposed and declined, and what you did not verify.
 
