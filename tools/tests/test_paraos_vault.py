@@ -2355,6 +2355,10 @@ class Trash(VaultCase):
         self.assertEqual((code, got["not_trashed"]), (1, [str(a)]))
         with mock.patch("paraos_vault.subprocess.run", side_effect=OSError):
             self.assertFalse(trash(a))
+        late = subprocess.TimeoutExpired([], 5)
+        with mock.patch("paraos_vault.subprocess.run", side_effect=late) as run:
+            self.assertFalse(trash(a, 5))
+        self.assertEqual(run.call_args.kwargs["timeout"], 5)
 
     def test_a_missing_path_is_refused_before_anything_is_trashed(self):
         a = write(self.root, "triage/a.md", "x\n")
