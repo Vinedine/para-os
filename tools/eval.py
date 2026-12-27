@@ -65,6 +65,7 @@ GATED = ("Bash", "PowerShell", "Write", "Edit", "WebFetch")
 REGRESSION = "regression"   # the tag of a case that must pass every trial
 TRIALS = 3                  # a comparison's trials per side, and how many it adds on a difference
 HISTORY = "history.jsonl"   # beside the run folders
+JUDGE = "claude-sonnet-5-6"  # a full id: an alias moves to the next model unnoticed
 BROKEN = "0 three runs running, check it as a broken test: read its transcripts"
 # What a fixture script names when it reads the kit (evals/_fixture/kit, links into this
 # checkout) or the example vault tools/eval.py copies beside the fixtures.
@@ -241,10 +242,11 @@ def stats_by_case(result):
 
 def history_line(result, run, commit, model, regression):
     """The history entry of one run: its folder name, start, commit, Claude Code version,
-    model, whether it was partial, its cost, and each case's counts with whether it is in the
-    regression set."""
+    model and judge, whether it was partial, its cost, and each case's counts with whether it
+    is in the regression set."""
     return {"run": run, "startedAt": result.get("startedAt"), "commit": commit,
             "claudeVersion": result.get("claudeVersion"), "model": model,
+            "judge": result.get("suite", {}).get("judgeModel"),
             "partial": bool(result.get("partial")),
             "costUsd": round(result.get("costUsd", 0), 4),
             "cases": {name: dict(s, regression=name in regression)
@@ -342,6 +344,10 @@ def summary_markdown(result, line, history=()):
               f"{suite.get('judgeModel', '?')}, ablation {suite.get('ablation', '?')}, "
               f"{result.get('costUsd', 0):.2f} USD at list price, "
               f"{round(result.get('durationSeconds', 0) / 60)} min.", ""]
+    if runs and runs[-1].get("judge") != line.get("judge"):
+        lines += [f"The previous comparable run was graded by another judge "
+                  f"({runs[-1].get('judge') or 'not recorded'}): a change in an `llm` grader's "
+                  f"passes may be the judge's.", ""]
     rows = {True: [], False: []}
     for case in result.get("cases", []):
         name = case.get("name", "?")
@@ -793,9 +799,8 @@ def main(argv=None):
         claude = shutil.which("claude")
         if not claude:
             ap.error("claude is not on PATH")
-        # The harness's own default judge answers in one word with no thinking, and fails
-        # right answers that a rubric has to read closely; evals/README.md has the evidence.
-        judge = [] if given(args.rest, "--judge-model") else ["--judge-model", "sonnet"]
+        # Why not the harness's own default judge: evals/README.md has the evidence.
+        judge = [] if given(args.rest, "--judge-model") else ["--judge-model", JUDGE]
         cmd = ["--trust-plugin", "--scaffold", "--no-publish"]
         tags = args.tag + tag_values(args.rest)
         if args.compare:

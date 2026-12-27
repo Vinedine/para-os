@@ -44,7 +44,8 @@ dollar figures in the report are list-price estimates either way, and `--max-cos
 that estimate, not plan usage.
 
 Runs use the harness's default model unless `--model` names another. `tools/eval.py` has the
-`llm` graders judged by Sonnet unless `--judge-model` names another. The harness's own default
+`llm` graders judged by one pinned model version (`JUDGE`) unless `--judge-model` names another;
+move the pin in a commit of its own, with a full run before and after. The harness's own default
 is Haiku answering in one word with no thinking, which commits on its first token: on
 an archive preview case it failed four of 19 right answers in both of two runs, where
 Sonnet passed all 19 and still failed every wrong one, for about three cents more a run. A
