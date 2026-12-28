@@ -526,6 +526,15 @@ class Executor(unittest.TestCase):
         self.assertEqual(self.git("log", "-1", "--format=%s").strip(), "start")
         self.assertTrue(all((self.vault / f"triage/{n}.md").is_file() for n in names))
 
+    def test_file_it_leaves_a_record_with_an_open_box_for_the_operator(self):
+        self.init_git()
+        write(self.vault, "triage/call.md", "# Call\n\n- [ ] Send the quote\n")
+        self.switch_on("File it")
+        _, out = self.run_all([dict(self.FILE, item="call.md", name="call.md")])
+        self.assertEqual([r["reason"] for r in out["refused"]],
+                         ["it holds an open checkbox, which filing makes a plain bullet"])
+        self.assertTrue((self.vault / "triage/call.md").is_file())
+
     def test_file_it_not_switched_on_outside_git_or_in_a_repo_above_the_vault_is_refused(self):
         self.switch_on("Dismiss (noise)")
         self.assertEqual(self.run_all([self.FILE])[1]["refused"][0]["reason"],
@@ -975,6 +984,11 @@ class RegistryPolicy(Executor):
         write(self.home, "auto-triage.json", json.dumps({"north": {"on": ["Dismiss (noise)"], "demoted": []}}))
         _, status = call("status", "--vault-name", "north", "--paraos-home", self.home)
         self.assertEqual(status["on"], ["Dismiss (noise)"])
+
+
+# RegistryPolicy borrows the fixture; the inherited tests run once, in Executor.
+for name in [n for n in vars(Executor) if n.startswith("test_")]:
+    setattr(RegistryPolicy, name, None)
 
 
 if __name__ == "__main__":

@@ -404,6 +404,8 @@ def filing_refusal(root, d, item, entities):
         return f"{name or 'no name'} is not a bare file name with the item's extension"
     if (root / target).exists():
         return f"{target} exists"
+    if name.lower().endswith(".md") and open_tasks(root / "triage" / item):
+        return "it holds an open checkbox, which filing makes a plain bullet"
     return None
 
 

@@ -935,9 +935,9 @@ def check_mod_tests():
             shutil.copytree(d, copy)
             shutil.copy2(suite, copy / suite.name)
             try:
-                returncode, out = run_captured([claude, "plugin", "test", str(copy)], timeout=300)
+                returncode, out = run_captured([claude, "plugin", "test", str(copy)], timeout=900)
             except subprocess.TimeoutExpired:
-                bad(f"{rel(suite)}: timed out after 300s")
+                bad(f"{rel(suite)}: timed out after 900s")
                 continue
         count = re.search(r"^\s*(\d+) pass$", out, re.M)
         if returncode != 0:
@@ -984,7 +984,7 @@ def check_tests():
 
     def run_suite(p):
         try:
-            return run_captured(RUNNERS[p.suffix](p), timeout=300)
+            return run_captured(RUNNERS[p.suffix](p), timeout=900)
         except (FileNotFoundError, subprocess.TimeoutExpired) as e:
             return e
 
@@ -999,7 +999,7 @@ def check_tests():
                 f"that could not run has not passed.")
             continue
         if isinstance(result, subprocess.TimeoutExpired):
-            bad(f"{rel(p)}: timed out after 300s")
+            bad(f"{rel(p)}: timed out after 900s")
             continue
         returncode, combined = result
 

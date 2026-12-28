@@ -21,7 +21,8 @@ holding `taskId`, `cronExpression`, `enabled` and, where the caller added it, `r
 `status` prints `tasks`, every registry entry (or the one `--task` names) with `enabled` and
 `last`, its newest run in the app's list: `start`, `end` (its last activity), `summary` (its
 error, else its summary, on one line) and `status`, `ok`, `failed` or `running` for the app's
-`succeeded`, `failed` and `running`, and `partial` for any other word the app uses. Both are
+`succeeded`, `failed` and `running`, `ok` too for a `stopped` run that is archived (one that
+archived its own session), and `partial` for any other word the app uses. Both are
 null where the app's list was not given or does not hold the task.
 
 `check` compares the registry with the task folders on disk (each holding a `SKILL.md`, under
@@ -155,8 +156,9 @@ def last_run(task):
     run = runs[0] if isinstance(runs, list) and runs and isinstance(runs[0], dict) else None
     if run is None:
         return None
+    archived_itself = run.get("status") == "stopped" and run.get("archived") is True
     return {"start": run.get("started_at"), "end": run.get("last_activity_at") or run.get("started_at"),
-            "status": APP_STATUS.get(run.get("status"), "partial"),
+            "status": "ok" if archived_itself else APP_STATUS.get(run.get("status"), "partial"),
             "summary": " ".join(str(run.get("error") or run.get("summary") or "").split())}
 
 
