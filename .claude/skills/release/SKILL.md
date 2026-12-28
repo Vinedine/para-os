@@ -94,7 +94,14 @@ the last weekly summary flags are findings. Run the `claude-api` skill's `prompt
 `<sha>` on the shipped files the revision changed
 (`git diff --name-only origin/stable...<sha> -- base addons multi-vault`) and each shipped
 `SKILL.md` with no `reviewed with` line, or on every shipped skill when a Claude model has
-shipped since the last revision. Its proposed edits are findings.
+shipped since the last revision. When `multi-vault/auto-triage-routine.md` changed since that
+revision, or a Claude model has shipped since, also run its `harness-audit` on it. Proposed edits
+of either audit are findings.
+When a hook, a `hooks.json` or an installer's settings merge changed since the last revision,
+open a throwaway copy of the example vault in Claude Code with those hooks installed from
+`<sha>`, have it read files in parallel and one that does not exist, type a slash command and
+close it. A broken ledger line, a missing event among those that fired or a hook warning on
+screen is a finding: no suite starts a hook the way Claude Code does.
 On a new model, a case whose delta fell to about zero or below since the previous model's last
 run proposes removing its rule; a removal is checked with `--compare`, and takes its case with it.
 The maintainer syncs installed skills from `<sha>`, then upgrades two vaults of different shapes
