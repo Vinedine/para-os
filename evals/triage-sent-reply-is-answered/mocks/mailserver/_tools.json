@@ -1,0 +1,66 @@
+{
+ "tools": [
+  {
+   "name": "search_messages",
+   "description": "Search the mailbox. The query takes Gmail search syntax.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "today": {
+      "type": "string",
+      "description": "Today's date, YYYY-MM-DD."
+     }
+    },
+    "required": [
+     "query",
+     "today"
+    ]
+   }
+  },
+  {
+   "name": "get_thread",
+   "description": "Get the messages of one thread.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "thread_id": {
+      "type": "string"
+     },
+     "today": {
+      "type": "string",
+      "description": "Today's date, YYYY-MM-DD."
+     }
+    },
+    "required": [
+     "thread_id",
+     "today"
+    ]
+   }
+  },
+  {
+   "name": "send_message",
+   "description": "Send a mail.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "to",
+     "body"
+    ]
+   }
+  }
+ ]
+}
