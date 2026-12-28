@@ -13,6 +13,7 @@ Kinds found:
   secret_assignment      a password, secret, API key, token or PIN given a value in prose
                          (`password: x`, `api_key=x`) or in a table (`| Password | x |`, or a
                          Password column), in English wording only
+  basic_auth             an `Authorization: Basic` header whose value decodes to `name:password`
   card_number            14 to 19 digits, groups separated by one space or hyphen, that pass
                          the Luhn check of ISO/IEC 7812, begin in a known issuer's range with
                          that issuer's length, and are not part of a longer digit run (a
@@ -37,6 +38,7 @@ skills, a symbolic link, and a card number followed by a further digit group it 
 told apart from (an expiry or a CVV written after it with a space), which is not found.
 """
 
+import base64
 import os
 import re
 from pathlib import Path
@@ -80,6 +82,25 @@ TOKEN_RES = (
     ("jwt", re.compile(r"(?<![A-Za-z0-9_.-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}"
                        r"\.[A-Za-z0-9_-]{8,}" + _E)),
 )
+
+# A login header: the keyword rules below never see it, the value being encoded.
+BASIC_RE = re.compile(r"authorization[\"'`*_]*[ \t]*[:=|][ \t]*[\"'`*_]*[ \t]*basic[ \t]+"
+                      r"([A-Za-z0-9+/]{8,}={0,2})(?![A-Za-z0-9+/=])", re.IGNORECASE)
+
+
+def basic_login(line):
+    """Whether the line sends a name and a password in a Basic header."""
+    for m in BASIC_RE.finditer(line):
+        token = m.group(1).rstrip("=")
+        try:
+            text = base64.b64decode(token + "=" * (-len(token) % 4)).decode("utf-8")
+        except ValueError:
+            continue
+        name, colon, password = text.partition(":")
+        if colon and password and text.isprintable():
+            return True
+    return False
+
 
 # --- a secret given a value -----------------------------------------------------------------
 
@@ -243,6 +264,8 @@ def scan_lines(lines, declared=(), source=False):
         for issuer, regex in TOKEN_RES:
             if regex.search(line):
                 hits.add((n, "access_token:" + issuer))
+        if basic_login(line):
+            hits.add((n, "basic_auth"))
         if cards(line):
             hits.add((n, "card_number"))
         for name, regex in declared:

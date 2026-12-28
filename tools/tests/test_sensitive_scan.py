@@ -9,6 +9,7 @@ token-shaped string is ever written in this file: a secret scanner reading the r
 nothing to report, and a failure here cannot be a real key leaking.
 """
 
+import base64
 import contextlib
 import io
 import json
@@ -96,6 +97,22 @@ class Tokens(unittest.TestCase):
 
     def test_a_jwt_needs_all_three_segments(self):
         self.assertEqual(kinds("ey" + "J" + "hbGciOiJIUzI1NiJ9.only-two"), [])
+
+
+class BasicAuth(unittest.TestCase):
+
+    def test_a_login_header_is_found(self):
+        login = base64.b64encode(b"svc-deploy:Zq81xLp0").decode()
+        for line in (f"Authorization: Basic {login}", f'  -H "Authorization: Basic {login}"',
+                     f'"Authorization": "Basic {login}",', f"| Authorization | Basic {login} |",
+                     f"**Authorization:** Basic {login}"):
+            self.assertEqual(kinds(line), [(1, "basic_auth")], line)
+
+    def test_what_is_no_login_is_not(self):
+        word = base64.b64encode(b"no colon in here").decode()
+        for line in ("Authorization: Basic <base64>", "Authorization: Basic authentication",
+                     f"Authorization: Basic {word}", "Basic understanding of the process"):
+            self.assertEqual(kinds(line), [], line)
 
 
 class Assignments(unittest.TestCase):
