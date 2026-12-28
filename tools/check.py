@@ -337,6 +337,9 @@ CORE_MAX_WORDS = 1450       # base's core: every session of every vault loads it
 TEMPLATE_MAX_WORDS = 200    # base's CLAUDE.md.template: what a vault's own file starts from
 FINISHED_MAX_WORDS = 800    # a populated vault's own CLAUDE.md, which the example is
 SPINE_MAX_WORDS = 2300      # a SKILL.md: its body loads on every invoke
+BASE_SKILLS_MAX_WORDS = 6450  # the eight base SKILL.md files together, each file whole
+BASE_SKILLS = ("archive", "daily-brief", "deep-clean", "new", "pipeline", "prep", "triage",
+               "upgrade")
 
 
 def check_template_size():
@@ -351,6 +354,25 @@ def check_template_size():
             bad(f"{rel(f)}: {n} words, cap is {cap}. Cut procedure and rationale, not rules.")
         else:
             ok(f"{rel(f)} at {n} words (cap {cap})")
+
+
+def check_base_skills_size():
+    """The eight base skills hold one total: a skill grows only where another shrinks."""
+    counts = []
+    for name in BASE_SKILLS:
+        f = ROOT / "base" / ".claude" / "skills" / f"para-{name}" / "SKILL.md"
+        if not f.is_file():
+            bad(f"{rel(f)}: a base skill counted in the word total is missing")
+            return
+        counts.append((len(f.read_text(encoding="utf-8", errors="ignore").split()), name))
+    total = sum(n for n, _ in counts)
+    if total > BASE_SKILLS_MAX_WORDS:
+        largest = ", ".join(f"para-{name} {n}" for n, name in sorted(counts, reverse=True)[:3])
+        bad(f"the {len(counts)} base SKILL.md files hold {total} words, cap is "
+            f"{BASE_SKILLS_MAX_WORDS} (largest: {largest}). Cut what another file already "
+            f"says; moving text into references/ does not count as a cut.")
+    else:
+        ok(f"the {len(counts)} base SKILL.md files at {total} words (cap {BASE_SKILLS_MAX_WORDS})")
 
 
 def check_fixed_copies():
@@ -1000,6 +1022,7 @@ def main():
     check_release_notes()
     check_fragments()
     check_template_size()
+    check_base_skills_size()
     check_dashes()
     check_dates()
     check_never_ship()
