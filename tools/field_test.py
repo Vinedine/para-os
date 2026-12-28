@@ -16,8 +16,7 @@ vaults scanned, so a scan's own writes land nowhere real. A vault is only read.
 The scans, all on `--today` (default the system date), are VAULT_SCANS per vault and
 REGISTRY_SCANS once; upgrade and clean read the kit from this repo at the side's own
 ref, and upgrade measures what the vault holds, not this machine's user-level skills, which
-would repeat under every vault. clean phase 3 runs last, since the brief and the Command
-Center's vault scan read the stamp it writes.
+would repeat under every vault.
 Left out: ingest's prepare, which runs each vault's sync and fetch scripts against live
 services, archive, which needs an entity, and prep, which needs a person.
 
@@ -71,6 +70,9 @@ VAULT_SCANS = {
     "clean-1": (f"{SKILLS}/para-deep-clean/scripts/clean_scan.py",
                 ["--vault", "{vault}", "--phase", "1", "--today", "{today}", "--clone", "{repo}",
                  "--ref", "{ref}"]),
+    "clean-3": (f"{SKILLS}/para-deep-clean/scripts/clean_scan.py",
+                ["--vault", "{vault}", "--phase", "3", "--today", "{today}", "--clone", "{repo}",
+                 "--ref", "{ref}"]),
     "clean-4": (f"{SKILLS}/para-deep-clean/scripts/clean_scan.py",
                 ["--vault", "{vault}", "--phase", "4", "--today", "{today}", "--clone", "{repo}",
                  "--ref", "{ref}"]),
@@ -81,11 +83,6 @@ VAULT_SCANS = {
 REGISTRY_SCANS = {
     "global": ("multi-vault/para-command-center/scripts/global_scan.py",
                ["--today", "{today}", "--paraos-home", "{home}"]),
-}
-LAST_SCANS = {
-    "clean-3": (f"{SKILLS}/para-deep-clean/scripts/clean_scan.py",
-                ["--vault", "{vault}", "--phase", "3", "--today", "{today}", "--clone", "{repo}",
-                 "--ref", "{ref}"]),
 }
 REGISTRY = "(registry)"
 MISSING = object()
@@ -305,18 +302,15 @@ def field_test(args):
                 result, out=normalise(result["out"], pairs))
 
         mounted = [v for v in vaults if Path(v["path"]).is_dir()]
-        waves = [[(side, scan, *spec, v) for side in sides for v in mounted
+        tasks = ([(side, scan, *spec, v) for side in sides for v in mounted
                   for scan, spec in VAULT_SCANS.items()]
                  + [(side, scan, *spec, None) for side in sides
-                    for scan, spec in REGISTRY_SCANS.items()],
-                 [(side, scan, *spec, v) for side in sides for v in mounted
-                  for scan, spec in LAST_SCANS.items()]]
+                    for scan, spec in REGISTRY_SCANS.items()])
         runs = {}
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            for wave in waves:
-                for side, name, scan, result in pool.map(lambda t: task(*t), wave):
-                    runs[side, name, scan] = result
-        results = {v["name"]: {scan: ("not mounted", []) for scan in {**VAULT_SCANS, **LAST_SCANS}}
+            for side, name, scan, result in pool.map(lambda t: task(*t), tasks):
+                runs[side, name, scan] = result
+        results = {v["name"]: {scan: ("not mounted", []) for scan in VAULT_SCANS}
                    for v in vaults if v not in mounted}
         for (side, name, scan) in sorted(k for k in runs if k[0] == "head"):
             results.setdefault(name, {})[scan] = compare(runs["base", name, scan],
@@ -327,7 +321,7 @@ def field_test(args):
         else:
             shutil.rmtree(tmp, ignore_errors=True)
 
-    columns = [*VAULT_SCANS, *LAST_SCANS, *REGISTRY_SCANS]
+    columns = [*VAULT_SCANS, *REGISTRY_SCANS]
     run_at = datetime.now()
     templates = [git("show", f"{shas[side]}:base/.claude/para-os/core.md").stdout
                  or git("show", f"{shas[side]}:base/CLAUDE.md.template").stdout for side in shas]
