@@ -6,7 +6,7 @@ List the task in `${PARAOS_HOME:-~/.paraos}/tasks.json`, from [tasks.json.templa
 
 ## Always allow, and nothing else
 
-A scheduled run has nobody to ask: the app skips a call it would ask about, and the run can end as succeeded with that step undone. So the task pre-approves exactly these, and nothing that deletes from a vault:
+A scheduled run has nobody to ask: the app skips a call it would ask about, and the run can end as succeeded with that step undone. So the task pre-approves exactly these. The skill it opens adds its own `allowed-tools` while it runs, which [is no limit](../docs/autonomy-tiers.md#what-para-os-does-not-enforce):
 
 - `python3 <skills>/para-triage/scripts/triage_scan.py *` (`py -3` on Windows)
 - `python3 <skills>/para-triage/scripts/auto_execute.py run *` and `auto_execute.py status *`
