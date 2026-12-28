@@ -48,6 +48,14 @@ given are kept in `<para-os home>/cache/command-center/events.json` and used aga
 given none, such as the rebuild after an ingest. With none ever given, the agenda holds the
 vaults' own `meetings.md` lines.
 
+A build for today also keeps each registered vault's health values of the day in
+`<para-os home>/data/command-center/health-history.jsonl`, under `data/` since no run can
+compute a past day again. One JSON line per vault and date, a later build replacing it:
+`date`, `vault`, `triage_oldest_days`, `overdue`, `most_days_late`, `files_over_cap` and
+`ingest_clean` (no run log of the day holds an error; `"unknown"` with no log). A vault the
+scan could not read gets `failed` in place of the values, unless the day already holds them.
+A build given `--today` records nothing.
+
 What the data holds, and where each part comes from:
 
 - `tasks`, `agenda`, `health` and the counts of `vaults`: `global_scan.py` beside this script,
@@ -837,13 +845,57 @@ def catalog(entries, vaults, calendars, flows, synced, routed, repos, sites, lis
 
 # ------------------------------------------------------------- the whole page
 
+def ingest_clean(home, day):
+    logs = [read_json(p, {}) for p in (home / "cache" / "ingest" / "runs").glob(f"{day:%Y%m%d}-*.json")]
+    errors = [log.get("errors") for log in logs if log.get("mode") == "write"]
+    return not any(errors) if errors else "unknown"
+
+
+def record_day(scan, today, paraos_home=None):
+    """Writes the day's lines into the health history, one per vault and date."""
+    home = paraos_home_dir(paraos_home)
+    day, clean = iso(today), ingest_clean(home, today)
+    new = {v["name"]: {"date": day, "vault": v["name"],
+                       "triage_oldest_days": v["health"]["signals"]["triage"]["oldest_days"] or 0,
+                       "overdue": v["overdue"], "most_days_late": v["most_days_late"],
+                       "files_over_cap": v["files_over_cap"], "ingest_clean": clean}
+           for v in scan["vaults"]}
+    failed = {e["name"]: {"date": day, "vault": e["name"], "failed": e["status"]}
+              for e in scan["excluded"] if e["name"]}
+    path = home / "data" / PAGE / "health-history.jsonl"
+    old = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    kept = []
+    for line in old:
+        try:
+            row = json.loads(line)
+            name = row["vault"] if row["date"] == day else None
+        except (ValueError, KeyError, TypeError):
+            name = None
+        if name in failed and "failed" not in row:
+            del failed[name]  # the day's values outlast a later scan that fails
+        elif name in new or name in failed:
+            continue
+        kept.append(line)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text("".join(f"{line}\n" for line in kept + [
+        json.dumps(row, ensure_ascii=False) for row in [*new.values(), *failed.values()]]), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def build(entries, today, now, paraos_home=None, events=None, note="", days=DAYS, roots=(),
-          run=run_command, online=True, model=None, runs=None, runs_at=None, runs_note=""):
+          run=run_command, online=True, model=None, runs=None, runs_at=None, runs_note="",
+          history=False):
     """Everything the page shows, as one dict."""
     home = paraos_home_dir(paraos_home)
     notes = [note] if note else []
     scan = build_report(entries, today, paraos_home, model, keep_scans=True)
     details = vault_details(scan.pop("scans", {}))
+    if history:
+        try:
+            record_day(scan, today, paraos_home)
+        except (OSError, ValueError) as err:
+            print(f"command_center: health history not written: {err}", file=sys.stderr)
     listed, _, _ = connections_gather(paraos_home)
     if not listed["exists"]:
         notes.append("No connections registry: connections are named as the vaults write them.")
@@ -1010,7 +1062,8 @@ def main(argv=None):
     runs, runs_at, runs_note = scheduled_runs(args.app_tasks, now, args.paraos_home)
     data = build(entries, today, now, args.paraos_home, events, note,
                  args.days, args.code_root or [str(Path.home() / "Code")], online=not args.offline,
-                 model=args.model, runs=runs, runs_at=runs_at, runs_note=runs_note)
+                 model=args.model, runs=runs, runs_at=runs_at, runs_note=runs_note,
+                 history=args.today is None)
     out.parent.mkdir(parents=True, exist_ok=True)
     line = {"out": out.as_posix(), "page": PAGE, "publish": publish, "title": TITLE,
             "description": DESCRIPTION, "key": key.as_posix(),

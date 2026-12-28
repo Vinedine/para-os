@@ -17,8 +17,8 @@ them is `health` only, since action lines carry no assignee yet.
 `vaults`, in registry order: `name`, `role` (null where the roster does not name the
 operator), `treatment`, `machine` (the registry's, naming the machine that pulls the vault,
 else null), `open`, `overdue`, `triage` (loose files in `triage/`),
-`health`, the vault's health card as brief_scan.py's `health()` gives it, `kit` and
-`deep_clean_audit`.
+`health`, the vault's health card as brief_scan.py's `health()` gives it, `kit`,
+`deep_clean_audit`, `most_days_late` (of the overdue actions) and `files_over_cap`.
 
 `tasks`: every dated open task of a `full` vault, with its `vault`.
 
@@ -145,7 +145,10 @@ def vault_row(entry, report, home, role, shown, kit=None, me=None):
     return {"name": name, "role": role, "treatment": shown, "machine": machine, "open": t["open"],
             "overdue": t["overdue"], "triage": len(report["triage"]),
             "health": report["health"], "kit": kit_signal(entry, *(kit or (None, None, None)), me),
-            "deep_clean_audit": deep_clean_audit(entry["path"], home)}
+            "deep_clean_audit": deep_clean_audit(entry["path"], home),
+            "most_days_late": max([-t["days"] for t in report["tasks"]
+                                   if "overdue" in (t["lane"], t["also_lane"])], default=0),
+            "files_over_cap": len(report["flags"]["over_threshold"])}
 
 
 def in_lanes(report, lanes):

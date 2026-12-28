@@ -626,6 +626,42 @@ class WholePage(unittest.TestCase):
                 code = stop.code
         return code, out.getvalue(), err.getvalue()
 
+    def history(self):
+        path = self.home / "data" / "command-center" / "health-history.jsonl"
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def record(self, day, log=None):
+        if log is not None:
+            write(self.home, f"cache/ingest/runs/{day:%Y%m%d}-0600{len(log)}0.json", json.dumps({"mode": "write", "errors": log}))
+        cc.build(self.entries, day, NOW, str(self.home), run=self.run, online=False, history=True)
+        return {r["vault"]: r for r in self.history() if r["date"] == day.isoformat()}
+
+    def test_a_days_health_values_are_one_line_per_vault(self):
+        first = self.record(TODAY, log=[])
+        self.assertEqual(first["alpha"], {"date": "2026-03-10", "vault": "alpha", "triage_oldest_days": first["alpha"]["triage_oldest_days"],
+                                          "overdue": 1, "most_days_late": 2, "files_over_cap": 0, "ingest_clean": True})
+        self.assertEqual((first["beta"]["overdue"], first["beta"]["most_days_late"]), (0, 0))
+        self.assertEqual(first["delta"], {"date": "2026-03-10", "vault": "delta", "failed": "UNREACHABLE"})
+        self.assertEqual(sorted(first), ["alpha", "beta", "delta", "gamma"])
+        self.record(TODAY, log=["mail: down"])
+        self.assertEqual(len(self.history()), 4)
+        self.assertIs(self.history()[0]["ingest_clean"], False)
+        later = self.record(TODAY + timedelta(days=1))
+        self.assertEqual((len(self.history()), later["alpha"]["most_days_late"], later["alpha"]["ingest_clean"]), (8, 3, "unknown"))
+
+    def test_a_scan_that_fails_later_in_the_day_keeps_the_days_values(self):
+        self.record(TODAY)
+        shutil.rmtree(self.tmp / "beta")
+        self.assertEqual(self.record(TODAY)["beta"]["overdue"], 0)
+
+    def test_only_a_build_of_today_records_and_a_history_that_cannot_be_written_stops_no_page(self):
+        self.assertEqual(self.run_main("--offline", "--today", "2026-03-10", "--out", str(self.tmp / "cc.html"))[0], 0)
+        self.assertFalse((self.home / "data").exists())
+        write(self.home, "data", "a file where the folder belongs")
+        code, out, err = self.run_main("--offline", "--out", str(self.tmp / "cc.html"))
+        self.assertEqual((code, json.loads(out)["page"]), (0, "command-center"))
+        self.assertIn("health history not written", err)
+
     def test_the_cli_writes_the_page_and_its_data(self):
         events = write(self.tmp, "events.json", json.dumps([{"date": "2026-03-12", "title": "Demo"}]))
         page = self.tmp / "out" / "cc.html"
