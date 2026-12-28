@@ -528,12 +528,16 @@ class Executor(unittest.TestCase):
 
     def test_file_it_leaves_a_record_with_an_open_box_for_the_operator(self):
         self.init_git()
-        write(self.vault, "triage/call.md", "# Call\n\n- [ ] Send the quote\n")
+        boxes = ("- [ ] a", "- Koen\n  - [ ] a", "* [ ] a", "1. [ ] a", "> - [ ] a")
+        names = [f"call-{n}.md" for n in range(len(boxes))]
+        for name, box in zip(names, boxes):
+            write(self.vault, f"triage/{name}", f"# Call\n\n{box}\n")
+        write(self.vault, "triage/done.md", "# Call\n\n- [x] a\n\n```\n- [ ] sample\n```\n")
         self.switch_on("File it")
-        _, out = self.run_all([dict(self.FILE, item="call.md", name="call.md")])
-        self.assertEqual([r["reason"] for r in out["refused"]],
-                         ["it holds an open checkbox, which filing makes a plain bullet"])
-        self.assertTrue((self.vault / "triage/call.md").is_file())
+        _, out = self.run_all([dict(self.FILE, item=n, name=n) for n in [*names, "done.md"]])
+        self.assertEqual([(r["item"], r["reason"]) for r in out["refused"]],
+                         [(n, "it holds an open checkbox, which filing makes a plain bullet") for n in names])
+        self.assertEqual([a["item"] for a in out["acted"]], ["done.md"])
 
     def test_file_it_not_switched_on_outside_git_or_in_a_repo_above_the_vault_is_refused(self):
         self.switch_on("Dismiss (noise)")

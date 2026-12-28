@@ -131,9 +131,11 @@ class AppRuns(Home):
 
     def test_a_run_that_archived_itself_ran_well(self):
         # Archiving its own session cuts off a run's last turn, so the app calls it stopped.
-        self.assertEqual(last_run({"runs": [{"status": "stopped", "archived": True}]})["status"], "ok")
-        self.assertEqual(last_run({"runs": [{"status": "stopped", "archived": False}]})["status"], "partial")
-        self.assertEqual(last_run({"runs": [{"status": "failed", "archived": True}]})["status"], "failed")
+        run = {"status": "stopped", "archived": True, "summary": "The note is in triage."}
+        self.assertEqual(last_run({"runs": [run]})["status"], "ok")
+        for cut_off in ({"archived": False}, {"summary": None}, {"error": "connection lost"}):
+            self.assertEqual(last_run({"runs": [dict(run, **cut_off)]})["status"], "partial", cut_off)
+        self.assertEqual(last_run({"runs": [dict(run, status="failed")]})["status"], "failed")
 
     def test_each_entry_gets_how_the_app_last_ran_it(self):
         self.tasks([INGEST, WATCH, dict(WATCH, id="unlisted"), "junk"])

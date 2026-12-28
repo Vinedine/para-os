@@ -128,9 +128,9 @@ try:
     from paraos_vault import (OPEN_ITEM_CAP, UTF8_BOM, cap_count,  # noqa: E402
                               contact_card_level, emit, entity_candidates, extract_links, git,
                               instructs_sessions, is_under, link_spans, live_lines, move,
-                              never_folders, open_tasks, paraos_home_dir, resolve_link,
-                              same_place, snapshot, trash, triage_items, triage_proposals,
-                              utf8_stdout, waiting_on)
+                              never_folders, open_tasks, paraos_home_dir, read_lines,
+                              resolve_link, same_place, snapshot, trash, triage_items,
+                              triage_proposals, utf8_stdout, waiting_on)
     from paraos_runs import LockHeld, held_for  # noqa: E402
 except ImportError as missing:
     print(f"auto_execute: {missing}. install para-shared beside this skill", file=sys.stderr)
@@ -394,6 +394,10 @@ def is_entity(root, path, entities):
         (root / path / "brief.md").is_file()
 
 
+# Wider than open_tasks, which reads action files: a record writes its boxes any way.
+OPEN_BOX_RE = re.compile(r"[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[ \]")
+
+
 def filing_refusal(root, d, item, entities):
     entity, target = filing_target(d)
     name = str(d.get("name") or "")
@@ -404,7 +408,8 @@ def filing_refusal(root, d, item, entities):
         return f"{name or 'no name'} is not a bare file name with the item's extension"
     if (root / target).exists():
         return f"{target} exists"
-    if name.lower().endswith(".md") and open_tasks(root / "triage" / item):
+    if name.lower().endswith(".md") and any(
+            OPEN_BOX_RE.match(text) for _, text in live_lines(read_lines(root / "triage" / item))):
         return "it holds an open checkbox, which filing makes a plain bullet"
     return None
 
