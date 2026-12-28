@@ -987,6 +987,30 @@ class Executor(unittest.TestCase):
             self.assertEqual(self.undo(out["run"], "--item", name)["failed"], [])
         self.assertEqual(self.page(), self.PAGE)
 
+    def test_an_item_another_wrote_beside_is_undone_alone(self):
+        for first, second in ((self.add(), self.add("Order a new sign", item="second.md")),
+                              (self.update(), self.update("The clerk is away.", item="second.md"))):
+            with self.subTest(action=first["action"]):
+                self.lines_vault()
+                self.mail_note("second")
+                _, out = self.run_all([first, second])
+                back = self.undo(out["run"], "--item", first["item"])
+                self.assertEqual((back["failed"], back["lines_left"]), ([], []))
+                self.assertNotIn(first["lines"][0]["text"], self.page())
+                self.assertIn(second["lines"][0]["text"], self.page())
+                time.sleep(1.1)    # a run is named by its second
+
+    def test_an_item_another_wrote_under_past_its_own_note_is_undone_after_it(self):
+        self.lines_vault()
+        self.mail_note("later")
+        mine = self.add()
+        mine["lines"].append(self.line("Update existing", "Desk closes at noon.", self.STEP))
+        _, out = self.run_all([mine, self.update("Desk opens at nine.", self.STEP, item="later.md")])
+        written = self.page()
+        back = self.undo(out["run"], "--item", "ask.md")
+        self.assertIn("later.md wrote under its line", back["failed"][0]["reason"])
+        self.assertEqual(self.page(), written)
+
     def test_a_note_indented_by_a_tab_under_an_added_note_keeps_it(self):
         self.lines_vault()
         _, out = self.run_all([self.update()])

@@ -588,23 +588,28 @@ def write_pages(root, pages):
 
 
 def indent(raw):
-    """The columns a line of bytes starts at, a tab counted to the next fourth."""
+    """The columns a line, text or bytes, starts at, a tab counted to the next fourth."""
     text = raw.expandtabs(4)
     return len(text) - len(text.lstrip())
 
 
 def standing_under(root, line, items):
-    """The one of `items` whose own added line stands right under `line` on the page."""
+    """The one of `items` whose own added line stands in the block indented under `line`."""
     try:
         page = [ln.rstrip("\r") for ln in (root / line["page"]).read_text("utf-8-sig").split("\n")]
     except (OSError, ValueError):
         return None
-    for item in items:
-        for other in item.get("wrote", []):
-            pair = [*line["lines"], *other["lines"]]
-            if other["page"] == line["page"] and \
-                    any(page[n:n + len(pair)] == pair for n in range(len(page))):
-                return item["item"]
+    own, others = line["lines"], [(item["item"], ln["lines"]) for item in items
+                                  for ln in item.get("wrote", []) if ln["page"] == line["page"]]
+    for n in range(len(page)):
+        end = n + len(own)
+        if page[n:end] != own:
+            continue
+        while end < len(page) and page[end].strip() and indent(page[end]) > indent(own[0]):
+            for name, lines in others:
+                if page[end:end + len(lines)] == lines:
+                    return name
+            end += 1
     return None
 
 
