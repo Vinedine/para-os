@@ -117,12 +117,23 @@ class Hooks(Case):
         self.assertIn("starts `py`, which this computer does not have", rows[0]["detail"])
 
     def test_a_shell_lines_first_word_is_judged_only_when_it_is_an_interpreter(self):
-        lines = ["cd . && echo done", "FOO=1 node -v", "if true; then :; fi",
-                 '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh']
+        (self.vault / ".claude" / "hooks").mkdir(parents=True)
+        (self.vault / ".claude" / "hooks" / "x.sh").write_text("", encoding="utf-8")
+        lines = ["cd . && echo done", "FOO=1 node -v", "if true; then :; fi", "$HOME/bin/python x.py",
+                 "uv run x.py", '"$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh"']
         self.settings({"Stop": [{"hooks": [{"type": "command", "command": c} for c in lines]}]})
         self.assertEqual(failed(check_hooks(self.vault, self.home, which=lambda p: None)), [])
-        self.settings({"Stop": [{"hooks": [{"type": "command", "command": "node x"}]}]})
-        self.assertEqual(len(failed(check_hooks(self.vault, self.home, which=lambda p: None))), 1)
+        for line in ("node x", "C:/old/python.exe x", '"C:/Program Files/Python311/python.exe" x',
+                     "python3.12 x", "PY -3 x", "$CLAUDE_PROJECT_DIR/.venv/bin/python x"):
+            self.settings({"Stop": [{"hooks": [{"type": "command", "command": line}]}]})
+            self.assertEqual(len(failed(check_hooks(self.vault, self.home, which=lambda p: None))), 1, line)
+
+    def test_a_hook_that_is_a_missing_script_fails(self):
+        self.settings({"Stop": [{"hooks": [
+            {"type": "command", "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/gone.sh"}]}]})
+        rows = failed(check_hooks(self.vault, self.home, which=lambda p: None))
+        self.assertEqual(len(rows), 1)
+        self.assertIn("gone.sh, which is not there", rows[0]["detail"])
 
     def test_the_store_placeholder_is_not_python(self):
         self.settings({"Stop": [{"hooks": [{"type": "command", "command": "python3 x"}]}]})

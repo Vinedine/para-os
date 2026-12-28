@@ -29,6 +29,7 @@ import ast
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -41,7 +42,7 @@ from paraos_vault import vault_root  # noqa: E402
 SKILLS = HERE.parents[1]
 SCRIPT_SUFFIXES = (".py", ".js", ".mjs", ".sh")
 # In a shell line the first word may be shell grammar, so only these are judged as programs.
-INTERPRETERS = {"py", "python", "python3", "node", "bash", "sh", "pwsh", "powershell"}
+INTERPRETERS = {"py", "python", "node", "bash", "sh", "pwsh", "powershell"}
 
 
 def row(check, ok, detail, fix=""):
@@ -97,6 +98,17 @@ def check_scripts(skills=SKILLS):
     return rows or [row("scripts", True, f"{len(scripts)} scripts start with this Python")]
 
 
+def is_interpreter(word):
+    """Whether a shell line's first word starts an interpreter this check can look up: by name
+    or by path, whatever its version. One behind another variable, or by a Git Bash path on
+    Windows, cannot be."""
+    rest = re.sub(r"\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\})", "", word)
+    if "$" in rest or "%" in rest or (os.name == "nt" and word.startswith("/")):
+        return False
+    name = re.split(r"[\\/]", word)[-1].lower()
+    return re.sub(r"[\d.]*(?:\.exe)?$", "", name) in INTERPRETERS
+
+
 def hook_commands(settings):
     """[(event, program, arguments)] of every command hook in one settings document."""
     out = []
@@ -115,9 +127,9 @@ def hook_commands(settings):
                 except ValueError:
                     words = command.split()
                 if words:
-                    program = words[0].strip('"')
-                    out.append((event, program if program in INTERPRETERS else "",
-                                [w.strip('"') for w in words[1:]]))
+                    words = [w.strip('"') for w in words]
+                    judged = is_interpreter(words[0])   # else it may be a script, looked up as one
+                    out.append((event, words[0] if judged else "", words[1:] if judged else words))
     return out
 
 
