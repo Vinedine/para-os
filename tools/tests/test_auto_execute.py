@@ -340,10 +340,10 @@ class Executor(unittest.TestCase):
         self.assertEqual(call("status", "--vault-name", "north", "--paraos-home", self.home)
                          [1]["offers"], ["Dismiss (noise)"])
 
-    def note(self, name, sender):
+    def note(self, name, sender, marked=""):
         write(self.vault, f"triage/{name}", f"# Club evening\n\n- **Source:** connector "
-              f"(Box@Example.org)\n- **From:** Club <{sender}>\n- **Link:** https://m.example/"
-              f"{name}\n\nCome along.\n")
+              f"(Box@Example.org)\n- **From:** Club <{sender}>\n{marked}- **Link:** "
+              f"https://m.example/{name}\n\nCome along.\n")
 
     def record(self, rows, *extra):
         return call("record", "--vault-name", "north", "--decisions",
@@ -383,6 +383,25 @@ class Executor(unittest.TestCase):
         self.assertEqual((code, added["backup"]), (0, None))
         self.assertEqual(self.record([self.noise("e", "x@club.example")])["exclusion_offers"], [])
 
+    def test_a_dismissal_the_mailbox_marked_as_a_persons_counts_toward_no_offer(self):
+        person = "- **Marked:** CATEGORY_PERSONAL\n"
+        self.note("a.md", "ann@firm.example", person)
+        self.note("b.md", "bo@firm.example", person)
+        self.switch_on("Dismiss (noise)")
+        _, out = self.run_all([{"item": "a.md", "action": "Dismiss (noise)"},
+                               {"item": "b.md", "action": "Dismiss (noise)"}])
+        manifest = json.loads((Path(out["quarantine"]) / "manifest.json").read_text())
+        self.assertEqual(manifest["items"][0]["marked"], "category_personal")
+        self.assertEqual(call("status", "--vault-name", "north", "--paraos-home", self.home)
+                         [1]["exclusion_offers"], [])
+        rows = [dict(self.noise("c", "ann@firm.example"), marked="Category_Personal"),
+                dict(self.noise("c2", "ann@firm.example"),
+                     marked="IMPORTANT, CATEGORY_PERSONAL, INBOX"),
+                dict(self.noise("d", "ann@firm.example"), marked="CATEGORY_UPDATES")]
+        self.assertEqual(self.record(rows)["exclusion_offers"], [])
+        [offer] = self.record([self.noise("e", "ann@firm.example")])["exclusion_offers"]
+        self.assertEqual((offer["entry"], offer["items"]), ({"from": "ann@firm.example"}, ["d", "e"]))
+
     def test_a_sender_held_under_the_mailbox_in_other_case_is_not_offered(self):
         write(self.home, "triage-exclusions.json", json.dumps(
             {"Box@Example.org": [{"from": "x@club.example", "reason": "r"}]}))
@@ -390,11 +409,12 @@ class Executor(unittest.TestCase):
         self.assertEqual(self.record(rows)["exclusion_offers"], [])
 
     def test_record_takes_a_staged_notes_sender_from_the_scan(self):
-        self.note("a.md", "news@club.example")
+        self.note("a.md", "news@club.example", "- **Marked:** CATEGORY_UPDATES\n")
         rows = [{"item": "a.md", "recommended": "Dismiss (noise)", "chosen": "Dismiss (noise)"}]
         self.record(rows, "--scan", self.scan())
         line = auto_execute.State(self.home, "north").decisions()[-1]
-        self.assertEqual((line["from"], line["mailbox"]), ("news@club.example", "box@example.org"))
+        self.assertEqual((line["from"], line["mailbox"], line["marked"]),
+                         ("news@club.example", "box@example.org", "category_updates"))
 
     def test_record_keeps_the_operators_why_only_on_a_changed_decision(self):
         self.record([

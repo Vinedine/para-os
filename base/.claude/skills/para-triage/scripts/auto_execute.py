@@ -24,7 +24,8 @@ para-os home, never in a vault:
                                         until `migrate` moves it
     auto-triage.off                     the kill switch: while it exists, `run` acts on nothing
     cache/triage/decisions/<vault>.jsonl  one line per decided item, from either path, with the
-                                        sender's address (`from`) and `mailbox` where known
+                                        sender's address (`from`), `mailbox` and the mailbox's
+                                        own mark of the mail (`marked`) where known
     cache/triage/proposals/<vault>-<YYYYMMDD-HHMM>.md  what a run left for the operator
     quarantine/<vault>/<run>/           the items a run took out, with manifest.json
     triage-exclusions.json              read by the fetch; `add-exclusion` is this script's write
@@ -81,13 +82,14 @@ skips the vault), and `offers`: each `Delete` or `Dismiss` action whose last 50 
 decisions in the vault were at least 95% the recommendation unchanged, not yet switched on;
 the ledger holds no destination, so any other action is switched on by the operator, never
 offered. `record` appends the interactive path's decisions, `{"item", "recommended",
-"chosen"}` plus the operator's `why` where `chosen` differs, and a fetched thread's `from`
-and `mailbox`, which `--scan` fills for a staged note from its `From` line, and moves into `proposals/decided/` (`closed`) every proposal
+"chosen"}` plus the operator's `why` where `chosen` differs, and a fetched thread's `from`,
+`mailbox` and `marked`, which `--scan` fills for a staged note from its header, and moves into `proposals/decided/` (`closed`) every proposal
 `triage_proposals` shows nothing waits on.
 
 Both return `exclusion_offers`, `status` for the unattended decisions since the last
 interactive one, `record` for the rows it appended: each sender such a `Dismiss (noise)` names
 whose address or domain the ledger shows dismissed as noise at least twice in that mailbox,
+a mail its mailbox marked as a person's (`PERSONAL`) never counting,
 and that the exclusions file does not hold for the mailbox or `*`. Its `entry` is a `domain`
 where those dismissals span several addresses of it, else a `from`. `add-exclusion` copies the
 file to `triage-exclusions.json.bak-<YYYYMMDD>` (`-<HHMMSS>` added where that exists), then
@@ -142,7 +144,8 @@ ENTITY_BUCKETS = ("projects", "areas", "resources/ideas")
 ROSTER_RE = re.compile(r"^## Who writes this vault\s*$", re.MULTILINE)
 OFFER_WINDOW, OFFER_SHARE = 50, 0.95
 KEEP_DAYS, PURGE_MOST, TRASH_WAIT = 30, 5, 10    # a run's clean-up ends before its caller gives up
-NOISE, SENDER = "Dismiss (noise)", ("from", "mailbox")
+NOISE, SENDER = "Dismiss (noise)", ("from", "mailbox", "marked")
+PERSONAL = {"category_personal"}        # Gmail's Primary, wherever it stands in a mark
 LINE_LIMIT, LINES_PER_ITEM = 300, 10
 DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b20\d{6}\b")
 LINE_REFUSALS = [(re.compile(pattern, re.IGNORECASE), why) for pattern, why in (
@@ -286,15 +289,18 @@ def now_stamp():
 
 
 def sender(row, entry=None):
-    """`from` and `mailbox`, lowercased: a staged note's own `From` line and mailbox from the
-    scan's loose `entry`, else what the row carries; empty where either is missing."""
+    """`from`, `mailbox` and any `marked`, lowercased: a staged note's own header and mailbox
+    from the scan's loose `entry`, else what the row carries; empty where either of the first
+    two is missing."""
     note = (entry or {}).get("note") or {}
-    found = {"from": parseaddr((note.get("fields") or {}).get("From") or "")[1],
-             "mailbox": note.get("mailbox")}
-    if not all(found.values()):
+    fields = note.get("fields") or {}
+    found = {"from": parseaddr(fields.get("From") or "")[1], "mailbox": note.get("mailbox"),
+             "marked": fields.get("Marked")}
+    if not (found["from"] and found["mailbox"]):
         found = {k: row.get(k) for k in SENDER}
     found = {k: str(v or "").strip().lower() for k, v in found.items()}
-    return found if "@" in found["from"] and found["mailbox"] else {}
+    return {k: v for k, v in found.items() if v} \
+        if "@" in found["from"] and found["mailbox"] else {}
 
 
 def operator_why(row):
@@ -326,6 +332,11 @@ def held(exclusions, mailbox, value):
     return False
 
 
+def counts(ln):
+    return ln.get("chosen") == NOISE and ln.get("from") and \
+        not PERSONAL & set(re.findall(r"\w+", str(ln.get("marked") or "").lower()))
+
+
 def exclusion_offers(home, lines, triggers):
     try:
         exclusions = json.loads(exclusions_file(home).read_text(encoding="utf-8"))
@@ -335,10 +346,10 @@ def exclusion_offers(home, lines, triggers):
         return []
     if not isinstance(exclusions, dict):
         return []
-    noise = [ln for ln in lines if ln.get("chosen") == NOISE and ln.get("from")]
+    noise = [ln for ln in lines if counts(ln)]
     offers, made = [], set()
     for t in triggers:
-        if t.get("chosen") != NOISE or not t.get("from"):
+        if not counts(t):
             continue
         mailbox, domain = t["mailbox"], t["from"].rpartition("@")[2]
         same = [ln for ln in noise if ln.get("mailbox") == mailbox and
