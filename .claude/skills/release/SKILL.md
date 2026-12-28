@@ -9,9 +9,8 @@ allowed-tools: Bash(python3 *), Bash(py *), Bash(git *), Bash(gh *), Read, Grep,
 # Release a revision
 
 A revision marks a template change that an existing vault has to react to. The scheme is at
-the top of `CHANGELOG.md`; read it first. `/para-upgrade` executes each entry, so an entry is
-an instruction to an agent, not a summary for people. Work merges into `main`; a revision has
-shipped once it is reachable from `origin/stable`, which users install and upgrade from.
+the top of `CHANGELOG.md`; read it first. Work merges into `main`; a revision has shipped once
+it is reachable from `origin/stable`, which users install and upgrade from.
 
 ## 1. Decide whether this needs a revision
 
@@ -24,9 +23,9 @@ git log --oneline origin/stable..HEAD
 ```
 
 A change needs a revision when a vault must do something: re-sync a skill or `para-shared/`,
-copy a rule file, edit its `CLAUDE.md`, update an installed integration. Wording that changes no
-rule does not. Each such change left a fragment in `changelog.d/`; write one now for any that
-did not. When nothing qualifies, say so and stop.
+copy a rule file, edit its `CLAUDE.md`, update an installed integration. Each such change left a
+fragment in `changelog.d/`; write one now for any that did not. When nothing qualifies, say so
+and stop.
 
 ## 2. Pick the label
 
@@ -35,8 +34,7 @@ already has it (`git show origin/stable:CHANGELOG.md`).
 
 - **Not shipped yet**: this change folds into that open revision. Keep the label and extend
   its entry.
-- **Already shipped**: cut the next one. Same month, next sequence (`2026.09.05` is followed
-  by `2026.09.06`); a new month restarts at `.01`. Take the month from the system clock.
+- **Already shipped**: cut the next, its month from the system clock.
 
 An argument naming a revision overrides this; confirm it is newer than every heading.
 
@@ -55,13 +53,16 @@ holds is in [changelog.d/README.md](../../../changelog.d/README.md).
 
 ## 4. Restamp
 
-- `<!-- para-os-template: <label> -->` in `base/.claude/para-os/core.md`, then that file
-  copied over every `examples/*/.claude/para-os/core.md`.
+- `<!-- para-os-template: <label> -->` in `base/.claude/para-os/core.md`.
 - For each integration whose script changed since its last stamp: the
   `para-os-integration: <name> <label>` marker in every script in its folder, and its row in
   the Available table in `integrations/README.md`. An unchanged integration keeps its label.
 - `<!-- reviewed with: <your own model id> -->` on the line after the frontmatter of every
   shipped `SKILL.md` the step 7 prompt audit reads, replacing the one there.
+- `examples/belfoot-vault/`: do what each `## Changelog` line of this revision asks, and copy
+  base's kit files over its own but `working-preferences.md`. Check that what
+  `examples/README.md` says to try still holds, and that the brief in `docs/skills.md` has the
+  counts of `brief_scan.py` at the vault's reference date.
 
 ## 5. Verify
 

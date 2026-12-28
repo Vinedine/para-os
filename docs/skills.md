@@ -13,18 +13,18 @@
 
 [Add-ons](../addons/README.md#available) and [`multi-vault/`](../multi-vault/README.md) bring skills of their own.
 
-**Your own skills.** A vault can grow skills of its own, and three rules keep them supportable. A request starts as a prompt in `resources/prompts/` and becomes a skill after its third use, It is built with Anthropic's `skill-creator` skill, so it stays well-formed. And it never takes the `para-` prefix, which belongs to para-os: `/para-upgrade` treats a skill with a name para-os ships as its own copy and replaces it.
+**Your own skills.** A vault can grow skills of its own, and three rules keep them supportable. A request starts as a prompt in `resources/prompts/` and becomes a skill after its third use. It is built with Anthropic's `skill-creator` skill, so it stays well-formed. And it never takes the `para-` prefix, which belongs to para-os: `/para-upgrade` treats a skill with a name para-os ships as its own copy and replaces it.
 
 `/para-daily-brief` against the example vault (fragment):
 
 ````
 # Daily Brief - 2026-06-24 - BelFoot
 
-## 🎯 Now (5 of 26)
-1. 🔺 Get Jan's decision on the three Q3 cost-recovery options - [network/jan-claes:26] · 📅 2026-06-22 (2d ago)
-2. 🔼 Pre-brief Pieter on the Q3 cost issues before the walk-through - [network/pieter-de-ryck:19] · 📅 2026-06-23 (1d ago)
-**Later:** 3 this week · 6 next 30 days · 5 later · 5 recurring · 1 waiting · 1 undated
+## 🎯 Now (5 of 8)
+1. 🔺 Get Jan's decision on the three Q3 cost-recovery options - [jan-claes:26] · 📅 2026-06-22 (2d ago)
+2. 🔼 Pre-brief Pieter on the Q3 cost issues before the walk-through - [pieter-de-ryck:19] · 📅 2026-06-23 (1d ago)
+**Later:** 3 this week · 6 next 30 days · 6 later · 5 recurring · 1 waiting · 1 waiting on others (oldest 14 days) · 1 undated
 
 ---
-**Next action:** Open Jan's May 29 cost-recovery mail and pick the option you would defend - [network/jan-claes:26]
+**Next action:** Call Jan and ask which of the three options to go with - [jan-claes:26]
 ````
