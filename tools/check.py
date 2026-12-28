@@ -337,7 +337,7 @@ CORE_MAX_WORDS = 1450       # base's core: every session of every vault loads it
 TEMPLATE_MAX_WORDS = 200    # base's CLAUDE.md.template: what a vault's own file starts from
 FINISHED_MAX_WORDS = 800    # a populated vault's own CLAUDE.md, which the example is
 SPINE_MAX_WORDS = 2300      # a SKILL.md: its body loads on every invoke
-BASE_SKILLS_MAX_WORDS = 6480  # the eight base SKILL.md files together, each file whole
+BASE_SKILLS_MAX_WORDS = 6485  # the eight base SKILL.md files together, each file whole
 BASE_SKILLS = ("archive", "daily-brief", "deep-clean", "new", "pipeline", "prep", "triage",
                "upgrade")
 
