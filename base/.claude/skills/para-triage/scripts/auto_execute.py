@@ -717,10 +717,15 @@ def run(args):
     decided, skipped = {d["item"] for d in decisions}, []
     for name in loose:
         path = vault_root / "triage" / name
-        # One gone or changed since the scan stays out of the proposal, so it counts as new.
-        if name not in decided and list(snapshot([path]).values()) == [snap.get(same_place(path))]:
+        seen = snap.get(same_place(path))
+        # One gone, changed or not readable stays out of the proposal, so it counts as new.
+        if name in decided or not seen or list(snapshot([path]).values()) != [seen]:
+            continue
+        try:
             skipped.append({"item": name, "file": item_record(path),
                             "refused": "no decision was handed over"})
+        except OSError:
+            pass
     report = {"vault": state.vault, "run": run_id, "kill_switch": False,
               "acted": [{"item": a["item"], "action": a["action"],
                          **({"wrote": wrote(a)} if a.get("wrote") else {})} for a in acted],

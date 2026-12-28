@@ -326,6 +326,34 @@ class Executor(unittest.TestCase):
                          {"dup.pdf", "noise.md", "invoice.md"})
         self.assertFalse(status["nothing_new"])
 
+    def test_a_left_out_file_that_cannot_be_read_does_not_stop_the_run(self):
+        self.switch_on("Dismiss (noise)")
+        read = Path.read_bytes
+
+        def held_open(path):
+            if path.name == "linked.md":
+                raise PermissionError(13, "held open by another program")
+            return read(path)
+
+        for since in ("the scan", "the last look at it"):
+            with self.subTest(since=since):
+                write(self.vault, "triage/noise.md", "Newsletter.\n")
+                saved = self.scan()
+                scan = json.loads(Path(saved).read_text("utf-8"))
+                if since == "the scan":
+                    scan["snapshot"] = {p: None if p.endswith("linked.md") else d
+                                        for p, d in scan["snapshot"].items()}
+                Path(saved).write_text(json.dumps(scan), encoding="utf-8")
+                decided = self.decide([r for r in self.ROWS if r["item"] == "noise.md"])
+                with mock.patch.object(Path, "read_bytes", held_open) if since == "the scan" else \
+                        mock.patch.object(auto_execute, "item_record", side_effect=lambda p, real=auto_execute.item_record:
+                                          held_open(p) if p.name == "linked.md" else real(p)):
+                    _, out = call("run", "--scan", saved, "--decisions", decided,
+                                  "--paraos-home", self.home)
+                self.assertEqual([a["item"] for a in out["acted"]], ["noise.md"])
+                self.assertNotIn("linked.md", out["skipped"])
+                time.sleep(1.1)    # a run is named by its second
+
     def test_an_empty_decisions_list_proposes_every_item_and_moves_nothing(self):
         self.switch_on("Dismiss (noise)")
         _, out = self.run_all([])
