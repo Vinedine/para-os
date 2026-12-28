@@ -528,7 +528,8 @@ class Executor(unittest.TestCase):
 
     def init_git(self):
         self.git("init", "-q")
-        for kv in "user.name=t", "user.email=t@example.invalid", "gc.auto=0", "maintenance.auto=false":
+        for kv in ("user.name=t", "user.email=t@example.invalid", "gc.auto=0", "maintenance.auto=false",
+                   "core.autocrlf=false"):
             self.git("config", *kv.split("="))   # no detached run writes into .git during cleanup
         self.git("add", "-A")
         self.git("commit", "-qm", "start")
@@ -950,6 +951,159 @@ class Executor(unittest.TestCase):
         _, out = self.run_all([dict(self.FILE, entity="areas/apis/ship")])
         self.assertEqual(out["refused"], [])
         self.assertTrue((self.vault / "areas/apis/ship/sources/brief.md").is_file())
+
+    def undo(self, run, *more):
+        return call("restore", "--vault-name", "north", "--run", run, *more,
+                    "--paraos-home", self.home)[1]
+
+    STEP = "- [ ] Collect the permit at the desk"
+
+    def test_an_older_undo_leaves_an_action_a_later_run_wrote_under(self):
+        self.lines_vault()
+        self.mail_note("later")
+        _, first = self.run_all([self.add()])
+        time.sleep(1.1)
+        self.switch_on("Update existing", "Add action")
+        self.run_all([self.update("Desk opens at nine.", self.STEP, item="later.md")])
+        written = self.page()
+        back = self.undo(first["run"])
+        self.assertEqual(self.page(), written)
+        self.assertEqual([ln["item"] for ln in back["lines_left"]], ["ask.md"])
+
+    def later_under(self):
+        self.lines_vault()
+        self.mail_note("later")
+        _, out = self.run_all([self.add(), self.update("Desk opens at nine.", self.STEP,
+                                                       item="later.md")])
+        return out
+
+    def test_undoing_one_item_leaves_an_action_another_wrote_under(self):
+        out = self.later_under()
+        written = self.page()
+        back = self.undo(out["run"], "--item", "ask.md")
+        self.assertEqual(self.page(), written)
+        self.assertEqual([ln["item"] for ln in back["lines_left"]], ["ask.md"])
+
+    def test_undoing_a_run_takes_out_the_later_line_first(self):
+        out = self.later_under()
+        self.assertEqual((self.undo(out["run"])["lines_left"], self.page()), ([], self.PAGE))
+
+    def test_undo_commits_no_edit_of_the_operators_and_no_untracked_note(self):
+        self.lines_vault()
+        _, out = self.run_all([self.add()])
+        write(self.vault, "projects/site/actions.md", self.page() + "- [ ] Half writ\n")
+        back = self.undo(out["run"])
+        self.assertEqual(self.page(), self.PAGE + "- [ ] Half writ\n")
+        self.assertNotIn("Half writ", self.git("log", "-p"))
+        self.assertNotIn("triage/ask.md", self.git("log", "--name-only", "--format="))
+        self.assertEqual((back["uncommitted"], "commit" in back),
+                         (["projects/site/actions.md"], False))
+
+    def test_file_it_and_its_undo_commit_no_page_the_operator_was_editing(self):
+        self.init_git()
+        readme = "projects/site/README.md"
+        write(self.vault, readme, "See [it](../../triage/linked.md).\nHalf writ\n")
+        self.switch_on("File it")
+        _, out = self.run_all([self.FILE])
+        self.assertEqual(self.page(readme), "See [it](sources/brief.md).\nHalf writ\n")
+        self.assertNotIn("Half writ", self.git("log", "-p"))
+        self.assertEqual(out["uncommitted"], [readme])
+        back = self.undo(out["run"])
+        self.assertNotIn("Half writ", self.git("log", "-p"))
+        self.assertEqual(back["uncommitted"], [readme])
+
+    def test_undo_commits_no_edit_to_a_filed_document(self):
+        self.init_git()
+        self.switch_on("File it")
+        _, out = self.run_all([self.FILE])
+        write(self.vault, "projects/site/sources/brief.md", "Half writ\n")
+        back = self.undo(out["run"])
+        self.assertNotIn("Half writ", self.git("log", "-p"))
+        self.assertIn("projects/site/sources/brief.md", back["uncommitted"])
+
+    def test_a_row_with_no_usable_action_holds_its_item_alone(self):
+        self.switch_on("Dismiss (noise)", "Delete (duplicate)")
+        code, out = self.run_all([self.ROWS[1], {"item": "invoice.md", "action": None},
+                                  self.ROWS[0]])
+        self.assertEqual((code, [a["item"] for a in out["acted"]]), (0, ["noise.md", "dup.pdf"]))
+        self.assertEqual(out["refused"], [{"item": "invoice.md",
+                                           "reason": "no action is never unattended"}])
+
+    def test_a_line_is_refused_on_a_page_that_instructs_sessions_or_leaves_the_vault(self):
+        self.lines_vault()
+        write(self.vault, "areas/network/claude.md", "# Claude\n\n## Next actions\n")
+        outside = self.tmp / "outside"
+        write(outside, "actions.md", self.PAGE)
+        away = self.vault / "areas" / "away"
+        if sys.platform == "win32":
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(away))
+        else:
+            os.symlink(outside, away, target_is_directory=True)
+        for page in ("areas/network/claude.md", "areas/away/actions.md"):
+            with self.subTest(page=page):
+                self.assertIn("is no brief", self.refused_line(self.add(page=page)))
+        self.assertEqual((outside / "actions.md").read_text(encoding="utf-8"), self.PAGE)
+
+    def test_a_refused_commit_is_reported_and_its_undo_leaves_the_page_clean(self):
+        self.lines_vault()
+        real = auto_execute.git
+        with mock.patch.object(auto_execute, "git",
+                               lambda root, a: None if "commit" in a else real(root, a)):
+            _, out = self.run_all([self.add()])
+        self.assertIn("projects/site/actions.md", out["uncommitted"])
+        manifest = json.loads(Path(out["quarantine"], "manifest.json").read_text("utf-8"))
+        self.assertTrue(manifest["items"][0]["uncommitted"])
+        self.undo(out["run"])
+        self.assertEqual(self.page(), self.PAGE)
+        self.assertEqual(self.git("status", "--porcelain", "projects"), "")
+
+    def test_nothing_a_refused_commit_left_is_in_the_operators_next_commit(self):
+        page = "projects/site/actions.md"
+        self.lines_vault()
+        real = auto_execute.git
+        with mock.patch.object(auto_execute, "git",
+                               lambda root, a: None if "commit" in a else real(root, a)):
+            _, out = self.run_all([self.add()])
+        write(self.vault, page, self.page() + "My own line.\n")
+        self.undo(out["run"])
+        self.git("commit", "-qm", "mine", "--allow-empty")
+        self.assertNotIn("Collect the permit", self.git("show", f"HEAD:{page}"))
+
+    def test_undo_after_a_refused_commit_keeps_the_filed_document_in_git(self):
+        write(self.vault, ".gitignore", "sources/\n")   # git refuses to add the filed copy
+        self.init_git()
+        self.switch_on("File it")
+        _, out = self.run_all([self.FILE])
+        self.assertIsNone(out["commit"])
+        self.undo(out["run"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_undo_takes_a_line_out_of_a_loose_list(self):
+        page = "# A\n\n## Open\n\n- [ ] One\n\n  - a detail of One\n"
+        self.lines_vault(page)
+        _, out = self.run_all([self.add()])
+        self.assertNotEqual(self.page(), page)
+        self.assertEqual(self.undo(out["run"])["lines_left"], [])
+        self.assertEqual(self.page(), page)
+
+    def test_a_restore_whose_commit_is_refused_says_so(self):
+        self.lines_vault()
+        _, out = self.run_all([self.add()])
+        real = auto_execute.git
+        with mock.patch.object(auto_execute, "git",
+                               lambda root, a: None if "commit" in a else real(root, a)):
+            back = self.undo(out["run"])
+        self.assertIn("projects/site/actions.md", back["uncommitted"])
+
+    def test_no_line_is_written_inside_an_html_comment(self):
+        page = ("# A\n\n## Open\n\n- [ ] One\n<!--\n- [ ] Old\n\n## Later\n-->\n\n"
+                "## Next\n\n- [ ] Two <!-- why\n-->\n")
+        self.lines_vault(page)
+        self.assertIn("0 times", self.refused_line(self.add(under="## Later")))
+        self.assertIn("inside a comment", self.refused_line(self.add(under="## Next")))
+        self.assertEqual(self.run_all([self.add()])[1]["refused"], [])
+        self.assertIn("- [ ] One\n- [ ] Collect the permit at the desk\n", self.page())
 
     def test_purge_trashes_only_expired_runs(self):
         self.switch_on("Delete (duplicate)")

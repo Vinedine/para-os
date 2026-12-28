@@ -439,7 +439,7 @@ class WholePage(unittest.TestCase):
 
     def test_what_ran_by_itself_is_listed_newest_first_with_its_undo(self):
         write(self.home, "quarantine/beta/20260310-080000/manifest.json", json.dumps({"vault": "beta", "items": [
-            {"item": "a `b`.md", "action": "File it", "filed": "areas/x/sources/a.md", "reason": "Fits.",
+            {"item": "a `b`.md", "action": "File it", "filed": "areas/x/sources/a.md", "reason": "Fits.", "uncommitted": True,
              "wrote": [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}]},
             {"item": "back.md", "action": "Delete (duplicate)", "survivor": "areas/x/sources/a.md", "restored": True}, {"action": "File it"}]}))
         write(self.home, "quarantine/beta/20260310-090000/manifest.json", "{broken")
@@ -448,7 +448,7 @@ class WholePage(unittest.TestCase):
             ("2026-03-10", "08:00", "beta", "a `b`.md", False), ("2026-03-10", "08:00", "beta", "back.md", True),
             ("2026-03-09", "06:00", "alpha", "x.md", False)])
         self.assertEqual((rows[0]["filed"], rows[0]["lines"], rows[0]["reason"]),
-                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}], "Fits."))
+                         ("areas/x/sources/a.md", [{"page": "areas/x/actions.md", "text": "- [ ] Call", "action": "Add action"}], "Fits. Not committed: git refused."))
         self.assertIn('run 20260310-080000: the item named "a `b`.md"', rows[0]["prompt"])
         self.assertEqual((rows[0]["kept"], rows[1]["kept"], rows[1]["prompt"]), ("", "areas/x/sources/a.md", ""))
 

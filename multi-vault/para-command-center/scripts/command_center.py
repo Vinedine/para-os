@@ -404,7 +404,10 @@ def done_rows(home, since):
             rows.append({
                 "date": f"{y}-{m}-{d}", "time": f"{hour}:{minute}", "vault": vault,
                 "item": item["item"], "action": item.get("action") or "",
-                "reason": item.get("reason") or "", "filed": item.get("filed") or "",
+                "reason": " ".join(filter(None, (
+                    str(item.get("reason") or ""),
+                    item.get("uncommitted") and "Not committed: git refused."))),
+                "filed": item.get("filed") or "",
                 "kept": item.get("survivor") or "",
                 "lines": [{"page": ln.get("page", ""), "text": ln.get("text", ""),
                            "action": ln.get("action", "")}
