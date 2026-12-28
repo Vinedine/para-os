@@ -14,7 +14,7 @@ A scheduled run acts only on the action types the operator switched on for this 
 python3 "<this skill's base directory>/scripts/auto_execute.py" run --scan <the scan's saved_to> --decisions <file>
 ```
 
-5. **Report in at most ten lines**: refusals first, then what was acted on per type, each line written with its page, what was left for the operator, the `skipped` items in one line, and the `restore` command.
+5. **Report in at most ten lines**: refusals first, any `uncommitted` file, then what was acted on per type, each line written with its page, what was left for the operator, the `skipped` items in one line, and the `restore` command.
 
 ## Lines on a page
 

@@ -315,6 +315,12 @@ class Write(StageCase):
         self.assertEqual((self.notes(), log["files_written"]), ([NOTE_NAME], []))
         self.assertEqual(self.ledger()["by_message_id"]["<m2@example.org>"], ["alpha"])
 
+    def test_a_note_named_before_a_character_was_dropped_is_still_this_one(self):
+        old = NOTE_NAME.replace(" ", " Ann's ", 1)
+        (self.root / "alpha" / "triage" / old).write_text(NOTE, encoding="utf-8")
+        log = self.log(self.stage())
+        self.assertEqual((self.notes(), log["files_written"]), ([old], []))
+
     def test_a_full_body_with_own_messages_says_so(self):
         self.stage(threads=[self.thread(text="body", own_messages=True)])
         text = (self.root / "alpha" / "triage" / NOTE_NAME).read_text(encoding="utf-8")
@@ -532,6 +538,10 @@ class SafeSubject(unittest.TestCase):
     def test_edges_a_filesystem_refuses_are_trimmed_and_length_capped(self):
         self.assertEqual(safe_subject(" .Invoice. "), "Invoice")
         self.assertEqual(len(safe_subject("x" * 200)), 80)
+
+    def test_characters_a_shell_reads_inside_quotes_become_spaces(self):
+        self.assertEqual(safe_subject("a $(b) `c`; d's \u2018e\u2019 \u201cf\u201d"),
+                         "a (b) c d s e f")
 
     def test_no_subject_still_names_a_note(self):
         self.assertEqual(safe_subject("  "), "no subject")

@@ -53,7 +53,8 @@ action:
   quarantine. `Update existing` adds `text` as the last sub-bullet of the list item `under`, not
   a closed one; `Add action` adds it as the last open checkbox under the heading `under`. A
   later line may go under an earlier one. A `File it` row, a mail, a document or a meeting
-  record, may carry `lines` too. One line refused holds its whole item.
+  record, may carry `lines` too. One line refused holds its whole item. No line goes
+  inside an HTML comment.
 
 A line is only ever added, to a page that exists: the `brief.md` or `actions.md` of a project,
 area or idea, or a contact card, the last two alone for an action, and never a file that
@@ -70,12 +71,16 @@ the scan and reported as `skipped`, so `nothing_new` counts it as seen. The whol
 holds the run lock (`paraos_runs.py lock`, which refuses a restore too), and for a vault
 whose `CLAUDE.md` has a `## Who writes this vault` roster. A run commits what `File it`
 moved and the links it rewrote, and each line with its note, by name, one commit per run
-(`commit`); any other quarantine move is the operator's to commit.
+(`commit`); any other quarantine move is the operator's to commit. A page the operator had
+changes in keeps its rewritten link out of that commit. What a run or a restore changed and did
+not commit, for that or because git refused, is in `uncommitted`.
 
 `restore` moves a run's items back, a filed one through the same move, takes out the lines an
 item added, checks each md5, switches the item's action and its lines' off for the vault
-(`demoted`), and commits a filed one's return and a line's removal. A line edited since stays
-and is in `lines_left`.
+(`demoted`), and commits a filed one's return and a line's removal, but no file holding
+changes of the operator's, and a mail note only where git tracked it. A line edited since, or
+with something now indented under it, stays and is in `lines_left`; an item with another
+item's line of the same run under its own is refused until that one is undone.
 `status` reads the switched-on actions, the kill switch, the runs, with each line they `wrote`,
 and proposal waiting since the last interactive decision, each proposed item as `unchanged`, `changed` or `missing`,
 `nothing_new` with `--vault` (every loose file a proposed item, unchanged: a scheduled run
@@ -127,8 +132,9 @@ if SHARED_DIR.is_dir() and str(SHARED_DIR) not in sys.path:
 
 try:
     from paraos_vault import (OPEN_ITEM_CAP, UTF8_BOM, cap_count,  # noqa: E402
-                              contact_card_level, emit, entity_candidates, extract_links, git,
-                              instructs_sessions, is_under, link_spans, live_lines, move,
+                              blank_spans, contact_card_level, emit, entity_candidates,
+                              extract_links, git, git_status_lines, instructs_sessions,
+                              is_under, link_spans, live_lines, move,
                               never_folders, open_tasks, paraos_home_dir, read_lines,
                               resolve_link, same_place, snapshot, trash, triage_items,
                               triage_proposals, utf8_stdout, waiting_on)
@@ -473,6 +479,21 @@ def line_source(path, note, filed):
         (f" from {who}" if ADDRESS_RE.match(who) else "")
 
 
+def uncommented(plain):
+    """`live_lines` less what an HTML comment hides, and the numbers of the lines that leave
+    one open."""
+    live, inside, left_open = dict(live_lines(plain)), False, set()
+    for n, ln in enumerate(plain, start=1):
+        if n in live:
+            if inside:
+                del live[n]
+            for mark in re.findall(r"<!--|-->", blank_spans(ln)):
+                inside = mark == "<!--"
+        if inside:
+            left_open.add(n)
+    return live, left_open
+
+
 def line_plan(root, row, kind, source, data, added):
     """The lines `row` puts on its page, whose bytes are `data`, and the page's new bytes.
     `source` is where it came from, None under an action that says so already.
@@ -492,7 +513,7 @@ def line_plan(root, row, kind, source, data, added):
         body += eol
     raw = body.split("\n")
     plain = [ln.rstrip("\r") for ln in raw]
-    live = dict(live_lines(plain))
+    live, left_open = uncommented(plain)
     if any(squash(text) in squash(ln) for ln in plain):
         raise Refused(f"{page} says it already")
     at = [n for n, ln in live.items() if under and ln.strip() == under]
@@ -525,6 +546,8 @@ def line_plan(root, row, kind, source, data, added):
                 end += 1
         else:
             before, after = [""], [""] if plain[at].strip() else []
+    if end in left_open:
+        raise Refused(f"on {page} it would land inside a comment")
     raw[end:end] = [ln + eol[:-1] for ln in (*before, *lines, *after)]
     return lines, bom + "\n".join(raw).encode("utf-8")
 
@@ -564,8 +587,35 @@ def write_pages(root, pages):
         (root / page).write_bytes(data)
 
 
+def indent(raw):
+    """The columns a line, text or bytes, starts at, a tab counted to the next fourth."""
+    text = raw.expandtabs(4)
+    return len(text) - len(text.lstrip())
+
+
+def standing_under(root, line, items):
+    """The one of `items` whose own added line stands in the block indented under `line`."""
+    try:
+        page = [ln.rstrip("\r") for ln in (root / line["page"]).read_text("utf-8-sig").split("\n")]
+    except (OSError, ValueError):
+        return None
+    own, others = line["lines"], [(item["item"], ln["lines"]) for item in items
+                                  for ln in item.get("wrote", []) if ln["page"] == line["page"]]
+    for n in range(len(page)):
+        end = n + len(own)
+        if page[n:end] != own:
+            continue
+        while end < len(page) and page[end].strip() and indent(page[end]) > indent(own[0]):
+            for name, lines in others:
+                if page[end:end + len(lines)] == lines:
+                    return name
+            end += 1
+    return None
+
+
 def take_out(root, line):
-    """Remove one row of `item_lines`, where it still stands as written; whether it did."""
+    """Remove one row of `item_lines`, where it still stands as written and nothing has come
+    under it, which would move under the line above; whether it did."""
     path = root / line["page"]
     try:
         raw = path.read_bytes().split(b"\n")
@@ -573,6 +623,9 @@ def take_out(root, line):
         plain = [ln.rstrip(b"\r") for ln in raw]
         for n in range(len(raw) - len(want) + 1):
             if plain[n:n + len(want)] == want:
+                under = next(iter(plain[n + len(want):]), b"")
+                if under.strip() and indent(under) > indent(want[0]):
+                    return False
                 del raw[n:n + len(want)]
                 path.write_bytes(b"\n".join(raw))
                 return True
@@ -587,10 +640,16 @@ def commit(root, paths, message):
     literal = ["--literal-pathspecs"]
     paths = [p for p in dict.fromkeys(paths)
              if (root / p).exists() or git(root, [*literal, "ls-files", "--", p])]
-    if git(root, [*literal, "add", "-A", "--", *paths]) is None or \
+    if not paths or git(root, [*literal, "add", "-A", "--", *paths]) is None or \
             git(root, [*literal, "commit", "-q", "-m", message, "--", *paths]) is None:
         return None
     return (git(root, ["rev-parse", "--short", "HEAD"]) or "").strip() or None
+
+
+def changed(root):
+    """The vault's files with changes git has not committed."""
+    lines = git_status_lines(root, ["--no-renames", "--untracked-files=all", "--", "."])
+    return {name for _, name in lines or ()}
 
 
 def moved_paths(plan, *ends):
@@ -647,9 +706,10 @@ def run(args):
     run_id = now_stamp()
     folder = state.quarantine / run_id
     acted, held, today = [], [], datetime.now().astimezone().date().isoformat()
-    committed, missed = [], []
+    committed, missed, left_out = [], [], set()
+    theirs = changed(vault_root) if git_vault else set()    # before this run writes
     for d in decisions:
-        name, action = d.get("item", ""), d.get("action", "")
+        name, action = d.get("item", ""), str(d.get("action") or "")
         path = vault_root / "triage" / name
         note = (loose.get(name) or {}).get("note")
         why, added, before, after = None, [], {}, {}
@@ -692,6 +752,9 @@ def run(args):
         if why:
             held.append(dict(row, refused=why))
             continue
+        if added and not filed:
+            row["tracked"] = bool(git(vault_root, ["rev-parse", "-q", "--verify",
+                                                   f"HEAD:triage/{name}"]))
         try:
             write_pages(vault_root, after)
             if filed:
@@ -707,7 +770,9 @@ def run(args):
             row["wrote"] = added
             committed += [*after, f"triage/{name}"]
         if filed:
-            committed += moved_paths(plan, f"triage/{name}", filed)
+            rewrote = {r["file"] for r in plan["inside"] + plan["inbound"]} & theirs
+            left_out |= rewrote
+            committed += [p for p in moved_paths(plan, f"triage/{name}", filed) if p not in rewrote]
             missed += [{"item": name, "file": r["file"], "href": r["href"]} for r in plan["missed"]]
             acted.append(dict(row, original=f"triage/{name}", filed=filed))
         else:
@@ -737,6 +802,19 @@ def run(args):
                   (sum(len(wrote(a)) for a in acted), "add {} line(s)"))
         done = ", ".join(words.format(n) for n, words in counts if n)
         report["commit"] = commit(vault_root, committed, f"Unattended triage {run_id}: {done}")
+        if not report["commit"]:
+            left_out |= set(committed) & changed(vault_root)
+            # Unstage the pages. A move stays staged whole, or a commit would take half of it.
+            pages = [ln["page"] for a in acted for ln in a.get("wrote", ())]
+            if pages:
+                git(vault_root, ["--literal-pathspecs", "reset", "-q", "--", *pages])
+            for a in acted:
+                if a.get("filed") or a.get("wrote"):
+                    a["uncommitted"] = True
+            write_json(folder / "manifest.json", {"vault": state.vault, "root": str(vault_root),
+                                                  "run": run_id, "items": acted})
+    if left_out:
+        report["uncommitted"] = sorted(left_out)
     if acted:
         state.append({"date": today, "item": a["item"], "recommended": a["action"],
                       "chosen": a["action"], "path": "unattended",
@@ -762,15 +840,22 @@ def restore(args):
     if not picked:
         raise Refused(f"no such item in run {args.run}")
     out, bad, committed, left = [], [], [], []
-    for item in picked:
+    theirs = changed(root)    # before this restore writes
+    for item in reversed(picked):    # a later line may stand under an earlier one
         src, dst = folder / "files" / item["item"], root / item["original"]
         if dst.exists():
             bad.append({"item": item["item"], "reason": "a file is already at its path"})
             continue
         added = item.get("wrote", [])
+        others = [i for i in manifest["items"] if i is not item and not i.get("restored")]
+        first = next(filter(None, (standing_under(root, ln, others) for ln in added)), None)
+        if first:
+            bad.append({"item": item["item"], "reason": f"{first} wrote under its line: undo that one first"})
+            continue
         before = {ln["page"]: (root / ln["page"]).read_bytes() for ln in added
                   if (root / ln["page"]).is_file()}
-        stay = [ln for ln in added if not take_out(root, ln)]   # before a move repoints its link
+        # Last line first, and before a move repoints its link.
+        stay = [ln for ln in reversed(added) if not take_out(root, ln)][::-1]
         try:
             if item.get("filed"):
                 plan = move(root, item["filed"], item["original"])
@@ -783,7 +868,11 @@ def restore(args):
             continue
         item["restored"] = True
         if len(stay) < len(added):
-            committed += [*before, item["original"]]
+            committed += before
+        if item.get("tracked"):
+            committed.append(item["original"])
+        if item.get("filed") in theirs:    # one without the other would commit the edit or lose it
+            theirs.add(item["original"])
         left += [{"item": item["item"], **ln} for ln in wrote({"wrote": stay})]
         if md5(dst) != item["file"]["md5"]:
             bad.append({"item": item["item"], "reason": "md5 differs from the manifest"})
@@ -796,8 +885,21 @@ def restore(args):
         out.append({"item": item["item"], "to": item["original"], "demoted": item["action"]})
     write_json(folder / "manifest.json", manifest)
     result = {"restored": out, "failed": bad, "lines_left": left}
+    kept = set(committed) & theirs
+    committed = [p for p in committed if p not in theirs]
     if committed:
         result["commit"] = commit(root, committed, f"Restore unattended triage {args.run}")
+    for path in kept:    # back at its committed bytes: unstage what a refused commit left
+        now = git(root, ["hash-object", "--", path]) if (root / path).is_file() else None
+        if git(root, ["rev-parse", "-q", "--verify", f"HEAD:{path}"]) == now:
+            git(root, ["--literal-pathspecs", "reset", "-q", "--", path])
+    if committed and not result["commit"]:
+        kept |= set(committed)
+        pages = [ln["page"] for i in picked for ln in i.get("wrote", ())]
+        if pages:
+            git(root, ["--literal-pathspecs", "reset", "-q", "--", *pages])
+    if kept & changed(root):
+        result["uncommitted"] = sorted(kept & changed(root))
     return result
 
 

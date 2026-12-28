@@ -50,9 +50,11 @@ conversation stages and `by_message_id` suppresses the others:
   a vault left with none is `suppressed`. A vault whose path is not a folder holding
   `CLAUDE.md`, or whose note cannot be written, is `owed`.
 - The note is `<triage>/YYYYMMDD <subject> <thread_hash>.md`, dated by its newest message in
-  local time, the subject's path-hostile characters made spaces and capped. Its header
+  local time, the subject's characters a path or a shell would read made spaces, and capped.
+  Its header
   holds a `Marked` line where the newest message, else the thread, is `marked`. A note already
-  there with the same `Message id` is this one: nothing is written. Another takes ` 2`, ` 3`.
+  there of that date and hash with the same `Message id` is this one: nothing is written. Another
+  takes ` 2`, ` 3`.
   It is never overwritten.
 - The ledger entry is written only when no vault is owed, its watermark the newest message
   and never moved back, its `routed` the union with what it held. A sign-in code is
@@ -90,8 +92,8 @@ if SHARED is None:
 sys.path.insert(0, str(SHARED))
 
 from paraos_mail import (  # noqa: E402
-    apply_exclusions, dedup_key, ingest_logs, load_exclusions, received_instant, thread_hash,
-    watermark,
+    apply_exclusions, dedup_key, ingest_logs, load_exclusions, note_name_parts, received_instant,
+    thread_hash, watermark,
 )
 from paraos_vault import (  # noqa: E402
     emit, ingested_here, paraos_home_dir, read_text, registry, utf8_stdout,
@@ -102,7 +104,8 @@ SIGNIN = "sign-in or security code"
 # An empty preview is not an empty mail: triage reads that one at source.
 EMPTY = {"preview": "(preview empty: read it at source)", "body": "(no text)"}
 SUBJECT_CAP = 80
-HOSTILE_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+# A note's name reaches command lines: `$`, a backtick, `;` and every quote PowerShell reads too.
+HOSTILE_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f$`;\'\u2018-\u201e]')
 EDGES_RE = re.compile(r"^[ .]+|[ .]+$")
 MESSAGE_ID_RE = re.compile(r"^- \*\*Message id:\*\* (.*)$", re.MULTILINE)
 REASON_VAULT_RE = re.compile(r"\b(?:rule|purpose):([^;,]+)", re.IGNORECASE)
@@ -264,11 +267,13 @@ def render_note(thread, subject, messages, read, routed_line, content_line):
 
 
 def note_path(triage, stem, read):
-    """(path, already there): a note of this stem whose `Message id` is `read` is this note;
-    otherwise the first free name of `<stem>.md`, `<stem> 2.md`, ..."""
+    """(path, already there): a note of this stem's date and hash whose `Message id` is `read`
+    is this note, whatever its subject reads; otherwise the first free name of `<stem>.md`, `<stem> 2.md`, ..."""
     names = {p.name for p in triage.iterdir()} if triage.is_dir() else set()
+    mine = note_name_parts(f"{stem}.md")
     for name in sorted(names):
-        if name == f"{stem}.md" or (name.startswith(f"{stem} ") and name.endswith(".md")):
+        parts = note_name_parts(name)
+        if parts and (parts["date"], parts["hash"]) == (mine["date"], mine["hash"]):
             found = MESSAGE_ID_RE.search(read_text(triage / name))
             if found and found.group(1).strip() == read:
                 return triage / name, True
