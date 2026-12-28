@@ -79,7 +79,8 @@ not commit, for that or because git refused, is in `uncommitted`.
 item added, checks each md5, switches the item's action and its lines' off for the vault
 (`demoted`), and commits a filed one's return and a line's removal, but no file holding
 changes of the operator's, and a mail note only where git tracked it. A line edited since, or
-with something now indented under it, stays and is in `lines_left`.
+with something now indented under it, stays and is in `lines_left`; an item with another
+item's line of the same run under its own is refused until that one is undone.
 `status` reads the switched-on actions, the kill switch, the runs, with each line they `wrote`,
 and proposal waiting since the last interactive decision, each proposed item as `unchanged`, `changed` or `missing`,
 `nothing_new` with `--vault` (every loose file a proposed item, unchanged: a scheduled run
@@ -586,6 +587,27 @@ def write_pages(root, pages):
         (root / page).write_bytes(data)
 
 
+def indent(raw):
+    """The columns a line of bytes starts at, a tab counted to the next fourth."""
+    text = raw.expandtabs(4)
+    return len(text) - len(text.lstrip())
+
+
+def standing_under(root, line, items):
+    """The one of `items` whose own added line stands right under `line` on the page."""
+    try:
+        page = [ln.rstrip("\r") for ln in (root / line["page"]).read_text("utf-8-sig").split("\n")]
+    except (OSError, ValueError):
+        return None
+    for item in items:
+        for other in item.get("wrote", []):
+            pair = [*line["lines"], *other["lines"]]
+            if other["page"] == line["page"] and \
+                    any(page[n:n + len(pair)] == pair for n in range(len(page))):
+                return item["item"]
+    return None
+
+
 def take_out(root, line):
     """Remove one row of `item_lines`, where it still stands as written and nothing has come
     under it, which would move under the line above; whether it did."""
@@ -597,7 +619,7 @@ def take_out(root, line):
         for n in range(len(raw) - len(want) + 1):
             if plain[n:n + len(want)] == want:
                 under = next(iter(plain[n + len(want):]), b"")
-                if under.strip() and len(under) - len(under.lstrip()) > len(want[0]) - len(want[0].lstrip()):
+                if under.strip() and indent(under) > indent(want[0]):
                     return False
                 del raw[n:n + len(want)]
                 path.write_bytes(b"\n".join(raw))
@@ -726,8 +748,8 @@ def run(args):
             held.append(dict(row, refused=why))
             continue
         if added and not filed:
-            row["tracked"] = bool(git(vault_root, ["--literal-pathspecs", "ls-files", "--",
-                                                   f"triage/{name}"]))
+            row["tracked"] = bool(git(vault_root, ["rev-parse", "-q", "--verify",
+                                                   f"HEAD:triage/{name}"]))
         try:
             write_pages(vault_root, after)
             if filed:
@@ -777,7 +799,10 @@ def run(args):
         report["commit"] = commit(vault_root, committed, f"Unattended triage {run_id}: {done}")
         if not report["commit"]:
             left_out |= set(committed) & changed(vault_root)
-            git(vault_root, ["--literal-pathspecs", "reset", "-q", "--", *committed])
+            # Unstage the pages. A move stays staged whole, or a commit would take half of it.
+            pages = [ln["page"] for a in acted for ln in a.get("wrote", ())]
+            if pages:
+                git(vault_root, ["--literal-pathspecs", "reset", "-q", "--", *pages])
             for a in acted:
                 if a.get("filed") or a.get("wrote"):
                     a["uncommitted"] = True
@@ -817,6 +842,11 @@ def restore(args):
             bad.append({"item": item["item"], "reason": "a file is already at its path"})
             continue
         added = item.get("wrote", [])
+        others = [i for i in manifest["items"] if i is not item and not i.get("restored")]
+        first = next(filter(None, (standing_under(root, ln, others) for ln in added)), None)
+        if first:
+            bad.append({"item": item["item"], "reason": f"{first} wrote under its line: undo that one first"})
+            continue
         before = {ln["page"]: (root / ln["page"]).read_bytes() for ln in added
                   if (root / ln["page"]).is_file()}
         # Last line first, and before a move repoints its link.
@@ -860,6 +890,9 @@ def restore(args):
             git(root, ["--literal-pathspecs", "reset", "-q", "--", path])
     if committed and not result["commit"]:
         kept |= set(committed)
+        pages = [ln["page"] for i in picked for ln in i.get("wrote", ())]
+        if pages:
+            git(root, ["--literal-pathspecs", "reset", "-q", "--", *pages])
     if kept & changed(root):
         result["uncommitted"] = sorted(kept & changed(root))
     return result

@@ -977,12 +977,38 @@ class Executor(unittest.TestCase):
                                                        item="later.md")])
         return out
 
-    def test_undoing_one_item_leaves_an_action_another_wrote_under(self):
+    def test_an_item_another_wrote_under_is_undone_after_it(self):
         out = self.later_under()
         written = self.page()
         back = self.undo(out["run"], "--item", "ask.md")
-        self.assertEqual(self.page(), written)
-        self.assertEqual([ln["item"] for ln in back["lines_left"]], ["ask.md"])
+        self.assertEqual((back["restored"], self.page()), ([], written))
+        self.assertIn("later.md wrote under its line", back["failed"][0]["reason"])
+        for name in ("later.md", "ask.md"):
+            self.assertEqual(self.undo(out["run"], "--item", name)["failed"], [])
+        self.assertEqual(self.page(), self.PAGE)
+
+    def test_a_note_indented_by_a_tab_under_an_added_note_keeps_it(self):
+        self.lines_vault()
+        _, out = self.run_all([self.update()])
+        text = "Permit granted, says the town hall."
+        page = "".join(ln + ("\t- mine\n" if text in ln else "")
+                       for ln in self.page().splitlines(keepends=True))
+        write(self.vault, "projects/site/actions.md", page)
+        self.assertEqual(len(self.undo(out["run"])["lines_left"]), 1)
+        self.assertEqual(self.page(), page)
+
+    def test_a_move_git_refused_is_committed_whole_by_the_operator(self):
+        self.init_git()
+        self.switch_on("File it")
+        real = auto_execute.git
+        with mock.patch.object(auto_execute, "git",
+                               lambda root, a: None if "commit" in a else real(root, a)):
+            _, out = self.run_all([self.FILE])
+        self.assertIsNone(out["commit"])
+        filed = json.loads(Path(out["quarantine"], "manifest.json").read_text("utf-8"))["items"][0]["filed"]
+        self.git("commit", "-qam", "mine")
+        self.assertIn(filed, self.git("-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "HEAD"))
+        self.assertNotIn("triage/linked.md", self.git("ls-tree", "-r", "--name-only", "HEAD"))
 
     def test_undoing_a_run_takes_out_the_later_line_first(self):
         out = self.later_under()
