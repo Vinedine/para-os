@@ -8,9 +8,7 @@ argument-hint: '[project|area|idea|contact|<lifecycle noun>|promote] <name> [--t
 
 # Para new
 
-Creates **one entity**: a project, an area, an idea or a contact, plus the counterparty's contact file where nothing else would point at a new project or idea ([references/scaffold.md](references/scaffold.md)). It also runs the one promotion the lifecycle defines, `resources/ideas/<name>/` to `projects/<name>/`.
-
-The first job is **classification, not scaffolding**: most requests to "start a project" turn out to be an area, an idea or a document to file. Not for filing an inbound document (`/para-triage`), adding an action to an existing entity (append to its `actions.md`), or the standing `areas/business/` and `areas/network/`.
+**The goal: one new entity in the shape the work really has**, a project, an area, an idea or a contact, or an idea promoted to a project, **and never a second copy of one that exists.** Most requests to "start a project" turn out to be an area, an idea or a document to file. Not for filing an inbound document (`/para-triage`), adding an action to an existing entity (append to its `actions.md`), or the standing `areas/business/` and `areas/network/`.
 
 ## The sorting test
 
@@ -33,37 +31,25 @@ The first job is **classification, not scaffolding**: most requests to "start a 
 | Arg | Behavior |
 |---|---|
 | *(none)* | Ask what the user wants to create, then run the full flow. |
-| `<name>` | Full flow: classify, interview, propose, scaffold. |
+| `<name>` | The full flow. |
 | `project` / `area` / `idea` / `contact` `<name>` | Same, with the shape declared; **the sorting test still runs**. |
 | `<noun> <name>` | The noun of a lifecycle the vault declares (`deal`, `property`): a **staged entity** ([references/scaffold.md](references/scaffold.md)). |
 | `promote <name>` | The idea-to-project path. |
 | `--test` | Test run, see [para-shared/test-run.md](../para-shared/test-run.md). |
 
-## Procedure
+## Before anything is written
 
-### Step 1 - Confirm context and check for a duplicate
-
-1. **Resolve and verify the vault root** per [operating-discipline.md](../para-shared/operating-discipline.md#defer-to-the-vault).
-2. **Fuzzy-match the name first**, across `projects/`, `resources/ideas/`, `areas/`, `areas/network/`, `archive/` and every lifecycle register's rows, and in the same places of every other vault `${PARAOS_HOME:-~/.paraos}/vaults.json` lists. The same entity is never made in a second vault unasked. **An archived match never stops the run**, but it is named, so a successor can take a distinct slug. A matching register row is this entity: the folder replaces it as the lifecycle's rule file says, its next step carried over.
-
-### Steps 2 and 3 - Classify, then interview
-
-Settle the shape, then ask only what it needs: three questions for a project, two for an area, an idea or a contact, in prose, except one with a [suggested answer](../para-shared/asking.md#a-question-with-a-suggested-answer). **[references/interview.md](references/interview.md).**
-
-### Step 4 - Propose and scaffold
-
-Show the exact files and their content, then write the folder, fill the brief from the vault's declared shape, seed at most one action, and cross-link: **[references/scaffold.md](references/scaffold.md).**
-
-### Promotion
-
-An existing idea is moved, not created: **[references/promote.md](references/promote.md).**
+- **The vault root**, resolved and verified per [operating-discipline.md](../para-shared/operating-discipline.md#defer-to-the-vault).
+- **Fuzzy-match the name first**, across `projects/`, `resources/ideas/`, `areas/`, `areas/network/`, `archive/` and every lifecycle register's rows, and in the same places of every other vault `${PARAOS_HOME:-~/.paraos}/vaults.json` lists. The same entity is never made in a second vault unasked. **An archived match never stops the run**, but it is named, so a successor can take a distinct slug. A matching register row is this entity: the folder replaces it as the lifecycle's rule file says, its next step carried over.
+- **The shape, then only what it needs**: three questions for a project, two for an area, an idea or a contact, in prose, except one with a [suggested answer](../para-shared/asking.md#a-question-with-a-suggested-answer): [references/interview.md](references/interview.md).
+- **The exact files and their content, shown** before the folder is written, the brief filled from the vault's declared shape, with the counterparty's contact file where nothing else would point at a new project or idea: [references/scaffold.md](references/scaffold.md).
+- **An existing idea is moved, not created**: [references/promote.md](references/promote.md).
 
 ## Strict rules
 
 **Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.** Specific to this skill:
 
-- **An area absorbs before it multiplies.** Assets that gate each other (a domain, the site on it, the subscription paying for both) are **one** area; widen an existing area before creating a sibling, by its `actions.md` or the `brief.md` it never had.
+- **An area absorbs before it multiplies**: widen an existing area before creating a sibling, by its `actions.md` or the `brief.md` it never had.
 - **One next action, not a plan.** A new project or area gets a single unblocked next step; what follows it is prose under `## Backlog` in the same file.
 - **No `actions.md` where the vault forbids one**: an idea gets a `brief.md` only, and a vault without action tracking gets prose next steps in the brief.
-- **Write in the vault's language**: structural filenames and headings follow the vault's convention, the prose its language rule and the operator's own words.
 - **A missing `resources/ideas/` or `archive/projects/`** is created only with approval, saying it is new.
