@@ -142,6 +142,39 @@ class Fragments(unittest.TestCase):
              "`Retired:` line naming a backticked path: `**A.** Reaction: none.`"])
 
 
+class BaseSkillsWordCap(unittest.TestCase):
+    def failures_for(self, words_each, missing=None):
+        """check_base_skills_size()'s failures over base skills of the given length each,
+        under a total of 80 words."""
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        for name in check.BASE_SKILLS:
+            if name == missing:
+                continue
+            d = root / "base" / ".claude" / "skills" / f"para-{name}"
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text("w " * words_each, encoding="utf-8")
+        with mock.patch.object(check, "ROOT", root), \
+                mock.patch.object(check, "BASE_SKILLS_MAX_WORDS", 80), \
+                mock.patch.object(check, "failures", []):
+            check.check_base_skills_size()
+            return check.failures
+
+    def test_a_total_at_the_cap_passes(self):
+        self.assertEqual(self.failures_for(10), [])
+
+    def test_a_total_over_the_cap_fails_and_names_the_largest(self):
+        failures = self.failures_for(11)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("hold 88 words, cap is 80", failures[0])
+        self.assertIn("largest: para-upgrade 11", failures[0])
+
+    def test_a_missing_base_skill_fails(self):
+        failures = self.failures_for(10, missing="prep")
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("para-prep/SKILL.md", failures[0])
+
+
 class WordCaps(unittest.TestCase):
     def failures_for(self, template_words, finished_words, core_words=50):
         """check_template_size()'s failures over a base template and one example vault
