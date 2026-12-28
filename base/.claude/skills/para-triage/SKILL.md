@@ -52,7 +52,7 @@ Print the manifest per [para-shared/asking.md](../para-shared/asking.md), on the
 - **The run lock**: `para-shared/scripts/paraos_runs.py lock acquire --run para-triage` before the first write and `lock release` after `record`; exit 3 names a run writing now, so wait for it.
 - **[references/execute.md](references/execute.md)** for each write, then `auto_execute.py record --vault-name <name> --scan <saved_to> --decisions <file>`, a row per decided item as its docstring defines.
 
-The run ends on what moved (each linked to its new path), what was deleted and why, each source skipped or unreachable, and what is left in `triage/`, per writer where there is a roster.
+The run ends on one line per category: moved (each linked to its new path), deleted (with the reason), follow-on edits, each declared source skipped or unreachable, and what is left in `triage/`, per writer where there is a roster.
 
 ## Strict rules
 
