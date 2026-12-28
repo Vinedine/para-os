@@ -40,6 +40,8 @@ from paraos_vault import vault_root  # noqa: E402
 
 SKILLS = HERE.parents[1]
 SCRIPT_SUFFIXES = (".py", ".js", ".mjs", ".sh")
+# In a shell line the first word may be shell grammar, so only these are judged as programs.
+INTERPRETERS = {"py", "python", "python3", "node", "bash", "sh", "pwsh", "powershell"}
 
 
 def row(check, ok, detail, fix=""):
@@ -68,6 +70,7 @@ def imports(tree):
 def check_scripts(skills=SKILLS):
     """Each skill script compiled in memory, and each module it imports looked up, not run."""
     scripts = sorted(Path(skills).glob("*/scripts/*.py"))
+    siblings = [str(p) for p in sorted(Path(skills).glob("*/scripts"))]  # skills import across
     saved, rows = list(sys.path), []
     try:
         for script in scripts:
@@ -78,7 +81,7 @@ def check_scripts(skills=SKILLS):
                 rows.append(row("scripts", False, f"{where} does not start: {e}",
                                 "Run /para-upgrade to copy the script again."))
                 continue
-            sys.path[:0] = [str(script.parent), str(Path(skills) / "para-shared" / "scripts")]
+            sys.path[:0] = [str(script.parent), *siblings]
             for name in sorted(imports(tree)):
                 try:
                     found = importlib.util.find_spec(name)
@@ -112,7 +115,9 @@ def hook_commands(settings):
                 except ValueError:
                     words = command.split()
                 if words:
-                    out.append((event, words[0].strip('"'), [w.strip('"') for w in words[1:]]))
+                    program = words[0].strip('"')
+                    out.append((event, program if program in INTERPRETERS else "",
+                                [w.strip('"') for w in words[1:]]))
     return out
 
 
@@ -141,14 +146,15 @@ def check_hooks(vault, home, which=shutil.which):
         seen = set()
         for event, program, args in hook_commands(settings):
             count += 1
-            resolved = which(expand(program))
+            resolved = not program or which(expand(program))
             stub = resolved and "WindowsApps" in str(resolved) and "python" in program.lower()
             if (not resolved or stub) and program not in seen:
                 seen.add(program)
                 rows.append(row("hooks", False, f"{path}: the {event} hook starts `{program}`, "
                                 + ("which is the Store's placeholder, not Python"
                                    if stub else "which this computer does not have"),
-                                "Run /para-upgrade, which installs the hook for this computer."))
+                                f"Install {program} for this computer, or have Claude look at "
+                                "that hook."))
             for arg in args if own else []:
                 target = Path(expand(arg))
                 if (arg.endswith(SCRIPT_SUFFIXES) and target.is_absolute()

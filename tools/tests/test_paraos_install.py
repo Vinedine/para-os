@@ -84,6 +84,12 @@ class Scripts(Case):
         (skills / "para-x" / "scripts" / "helper.py").write_text("thing = 1\n", encoding="utf-8")
         self.assertEqual(failed(check_scripts(skills)), [])
 
+    def test_a_module_in_another_skills_scripts_counts_as_found(self):
+        skills = self.skill_script("import other_scan\n")
+        (skills / "para-y" / "scripts").mkdir(parents=True)
+        (skills / "para-y" / "scripts" / "other_scan.py").write_text("", encoding="utf-8")
+        self.assertEqual(failed(check_scripts(skills)), [])
+
     def test_the_search_path_is_left_as_it_was(self):
         before = list(sys.path)
         check_scripts(self.skill_script("import no_such_module_xyz\n"))
@@ -109,6 +115,14 @@ class Hooks(Case):
         rows = check_hooks(self.vault, self.home, which=lambda p: None)
         self.assertEqual(len(rows), 1)
         self.assertIn("starts `py`, which this computer does not have", rows[0]["detail"])
+
+    def test_a_shell_lines_first_word_is_judged_only_when_it_is_an_interpreter(self):
+        lines = ["cd . && echo done", "FOO=1 node -v", "if true; then :; fi",
+                 '"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh']
+        self.settings({"Stop": [{"hooks": [{"type": "command", "command": c} for c in lines]}]})
+        self.assertEqual(failed(check_hooks(self.vault, self.home, which=lambda p: None)), [])
+        self.settings({"Stop": [{"hooks": [{"type": "command", "command": "node x"}]}]})
+        self.assertEqual(len(failed(check_hooks(self.vault, self.home, which=lambda p: None))), 1)
 
     def test_the_store_placeholder_is_not_python(self):
         self.settings({"Stop": [{"hooks": [{"type": "command", "command": "python3 x"}]}]})
