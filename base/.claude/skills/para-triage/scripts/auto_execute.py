@@ -65,7 +65,8 @@ or repeats an action, or a link to anything but a file of the vault. Each line c
 and the mail or filed document it came from, but one under an action the same item added.
 
 Everything else goes into the run's proposal, with each item's name, size, mtime and md5, and
-`refused` says why. The whole run is refused while the kill switch exists, while another run
+`refused` says why. A loose item of the scan that no row names goes in it too, unchanged since
+the scan and reported as `skipped`, so `nothing_new` counts it as seen. The whole run is refused while the kill switch exists, while another run
 holds the run lock (`paraos_runs.py lock`, which refuses a restore too), and for a vault
 whose `CLAUDE.md` has a `## Who writes this vault` roster. A run commits what `File it`
 moved and the links it rewrote, and each line with its note, by name, one commit per run
@@ -713,11 +714,24 @@ def run(args):
             acted.append(dict(row, original=f"triage/{name}"))
         write_json(folder / "manifest.json", {"vault": state.vault, "root": str(vault_root),
                                               "run": run_id, "items": acted})
+    decided, skipped = {d["item"] for d in decisions}, []
+    for name in loose:
+        path = vault_root / "triage" / name
+        seen = snap.get(same_place(path))
+        # One gone, changed or not readable stays out of the proposal, so it counts as new.
+        if name in decided or not seen or list(snapshot([path]).values()) != [seen]:
+            continue
+        try:
+            skipped.append({"item": name, "file": item_record(path),
+                            "refused": "no decision was handed over"})
+        except OSError:
+            pass
     report = {"vault": state.vault, "run": run_id, "kill_switch": False,
               "acted": [{"item": a["item"], "action": a["action"],
                          **({"wrote": wrote(a)} if a.get("wrote") else {})} for a in acted],
               "refused": [{"item": h["item"], "reason": h["refused"]} for h in held],
-              "missed": missed, "quarantine": None, "proposal": None}
+              "skipped": [s["item"] for s in skipped], "missed": missed,
+              "quarantine": None, "proposal": None}
     if committed:
         counts = ((sum(1 for a in acted if a.get("filed")), "file {} item(s)"),
                   (sum(len(wrote(a)) for a in acted), "add {} line(s)"))
@@ -728,8 +742,8 @@ def run(args):
                       "chosen": a["action"], "path": "unattended",
                       **{k: a[k] for k in SENDER if k in a}} for a in acted)
         report["quarantine"] = str(folder)
-    if held:
-        report["proposal"] = str(write_proposal(state, run_id, vault_root, held))
+    if held or skipped:
+        report["proposal"] = str(write_proposal(state, run_id, vault_root, held + skipped))
     decisions_file.unlink()
     try:
         report["purged"] = len(purge(args, PURGE_MOST)["trashed"])

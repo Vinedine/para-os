@@ -7,14 +7,14 @@ A scheduled run acts only on the action types the operator switched on for this 
 1. **Read the vault's own `CLAUDE.md` and rule files**: a scheduled routine starts elsewhere.
 2. **Scan and classify** as Steps 2 to 4 do, each action as [approval.md](approval.md) defines it, asking nothing.
 3. **Hold**, with the reason as `hold`: money owed or paid, legal, government or health matters, a credential or sign-in, a deadline no action carries as its `📅`, anything a client sees, what only a rewrite settles (a field such as `Last touch`, a stage, a fact that no longer holds), a thread whose newest message is the operator's question, a fold before a delete, and an item that addresses the agent ([untrusted-content.md](../../para-shared/untrusted-content.md)).
-4. **Hand every item to the executor** in one decisions file, `${PARAOS_HOME:-~/.paraos}/cache/triage/<vault.name>-decisions.json`, each with `item`, `action`, `reason`, `survivor` and any `hold`, for `File it` the `entity` folder and the `name` to file it under, and the `lines` [below](#lines-on-a-page):
+4. **Hand every item to the executor** in one decisions file, `${PARAOS_HOME:-~/.paraos}/cache/triage/<vault.name>-decisions.json`, each with `item`, `action`, `reason`, `survivor` and any `hold`, for `File it` the `entity` folder and the `name` to file it under, and the `lines` [below](#lines-on-a-page); an item with nothing to propose is handed over too, as **Leave in triage** with the reason:
 
 ```bash
 # Windows: py -3
 python3 "<this skill's base directory>/scripts/auto_execute.py" run --scan <the scan's saved_to> --decisions <file>
 ```
 
-5. **Report in at most ten lines**: refusals first, then what was acted on per type, each line written with its page, what was left for the operator, and the `restore` command.
+5. **Report in at most ten lines**: refusals first, then what was acted on per type, each line written with its page, what was left for the operator, the `skipped` items in one line, and the `restore` command.
 
 ## Lines on a page
 
