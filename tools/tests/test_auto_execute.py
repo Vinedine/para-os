@@ -302,6 +302,39 @@ class Executor(unittest.TestCase):
         _, status = call("status", "--vault-name", "north", "--paraos-home", self.home)
         self.assertEqual(status["proposal"]["path"], str(newest))
 
+    def test_an_item_the_decisions_leave_out_is_proposed_and_is_nothing_new(self):
+        args = ("status", "--vault-name", "north", "--vault", self.vault,
+                "--paraos-home", self.home)
+        self.switch_on("Dismiss (noise)")
+        _, out = self.run_all(self.ROWS[:3])
+        self.assertEqual(out["skipped"], ["linked.md"])
+        _, status = call(*args)
+        self.assertIn({"item": "linked.md", "state": "unchanged"}, status["proposal"]["items"])
+        self.assertTrue(status["nothing_new"])
+        write(self.vault, "triage/linked.md", "Changed.\n")
+        self.assertFalse(call(*args)[1]["nothing_new"])
+
+    def test_a_file_changed_or_added_after_the_scan_is_not_proposed_as_left_out(self):
+        saved = self.scan()
+        write(self.vault, "triage/linked.md", "Changed after the scan.\n")
+        write(self.vault, "triage/late.md", "Arrived after the scan.\n")
+        _, out = call("run", "--scan", saved, "--decisions", self.decide(self.ROWS[:3]),
+                      "--paraos-home", self.home)
+        _, status = call("status", "--vault-name", "north", "--vault", self.vault,
+                         "--paraos-home", self.home)
+        self.assertEqual({i["item"] for i in status["proposal"]["items"]},
+                         {"dup.pdf", "noise.md", "invoice.md"})
+        self.assertFalse(status["nothing_new"])
+
+    def test_an_empty_decisions_list_proposes_every_item_and_moves_nothing(self):
+        self.switch_on("Dismiss (noise)")
+        _, out = self.run_all([])
+        self.assertEqual((out["acted"], out["quarantine"]), ([], None))
+        _, status = call("status", "--vault-name", "north", "--vault", self.vault,
+                         "--paraos-home", self.home)
+        self.assertEqual(len(status["proposal"]["items"]), 4)
+        self.assertTrue(status["nothing_new"])
+
     def test_a_pdfs_markdown_twin_is_no_new_item(self):
         for name in ("dup.pdf", "noise.md", "invoice.md", "linked.md"):
             os.remove(self.vault / "triage" / name)
