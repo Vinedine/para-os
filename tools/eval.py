@@ -214,8 +214,8 @@ def ran(stats):
 def case_stats(case):
     """One case's trials as counts: the with-skill arm's trials, passes, passes per scored
     grader and errors, the cost of every arm (the harness's own costUsd, judges excluded, as
-    its total is), and the no-skill arm's trials and passes where it ran. A trial that errored
-    counts in trials and errors only."""
+    its total is) and of the with-skill trials that ran (ranUsd), and the no-skill arm's trials
+    and passes where it ran. A trial that errored counts in trials, errors and costUsd only."""
     arms = case.get("arms", {})
     runs = arms.get("with", [])
     ok = [r for r in runs if not r.get("error")]
@@ -227,7 +227,8 @@ def case_stats(case):
                 graders[name] = graders.get(name, 0) + bool(g.get("passed"))
     stats = {"trials": len(runs), "passed": sum(bool(r.get("passed")) for r in ok),
              "graders": graders, "errors": len(runs) - len(ok),
-             "costUsd": round(sum(r.get("costUsd", 0) for arm in arms.values() for r in arm), 4)}
+             "costUsd": round(sum(r.get("costUsd", 0) for arm in arms.values() for r in arm), 4),
+             "ranUsd": round(sum(r.get("costUsd", 0) for r in ok), 4)}
     without = arms.get("without", [])
     if without:
         stats["without"] = {"trials": len(without),
@@ -628,7 +629,8 @@ def changed_paths(ref):
 def add_stats(a, b):
     """One case's counts over two sittings, added."""
     out = {k: a.get(k, 0) + b.get(k, 0) for k in ("trials", "passed", "errors")}
-    out["costUsd"] = round(a.get("costUsd", 0) + b.get("costUsd", 0), 4)
+    for key in ("costUsd", "ranUsd"):
+        out[key] = round(a.get(key, 0) + b.get(key, 0), 4)
     graders = set(a.get("graders", {})) | set(b.get("graders", {}))
     out["graders"] = {g: a.get("graders", {}).get(g, 0) + b.get("graders", {}).get(g, 0)
                       for g in sorted(graders)}
@@ -656,30 +658,44 @@ def checks_that_differ(before, after):
     return ", ".join(out)
 
 
-def compare_markdown(ref, sha, before, after, regression):
+def cost_per_trial(stats):
+    return f"{stats['ranUsd'] / ran(stats):.2f}" if measured(stats) else ""
+
+
+def compare_markdown(ref, sha, before, after, regression, effort):
     """The comparison as Markdown, one row per case: passes over trials on each side, the
-    graders that differ, and the verdict, with a regression case that missed a trial after the
-    change and the trials that errored."""
+    graders that differ, the verdict, with a regression case that missed a trial after the
+    change and the trials that errored, and each side's cost per trial that ran. Under it, what
+    each side spent on the cases with a result on both, and the `effort` both were set to run
+    at, empty for the model's own. The verdict reads passes only."""
     lines = ["## Evals compared", "",
              f"Before: the skills at {ref} ({sha[:7]}). After: the working tree. The same cases "
              f"on both sides, {TRIALS} trials each; a case whose pass counts differed ran "
              f"{TRIALS} more on both, added in.", "",
-             "| Case | Before | After | Checks that differ | Verdict |", "|---|---:|---:|---|---|"]
+             "| Case | Before | After | Checks that differ | Verdict | Cost before | Cost after |",
+             "|---|---:|---:|---|---|---:|---:|"]
+    totals = [0, 0]
     for name in sorted(set(before) | set(after)):
         b, a = before.get(name), after.get(name)
         label = f"{name} (regression)" if name in regression else name
         result = verdict(b, a)
+        costs = f"{cost_per_trial(b)} | {cost_per_trial(a)} |"
         if result == "no result":
             lines.append(f"| {label} | {ratio(b) if b else ''} | {ratio(a) if a else ''} | | "
-                         f"{result} |")
+                         f"{result} | {costs}")
             continue
+        totals = [totals[0] + b["costUsd"], totals[1] + a["costUsd"]]
         if name in regression and a["passed"] < ran(a):
             result += ", missed a trial"
         errors = b["errors"] + a["errors"]
         if errors:
             result += f" ({errors} {'trial' if errors == 1 else 'trials'} errored)"
         lines.append(f"| {label} | {ratio(b)} | {ratio(a)} | {cell(checks_that_differ(b, a), 200)} "
-                     f"| {result} |")
+                     f"| {result} | {costs}")
+    lines += ["", f"Cost is in USD at list price, judges excluded, per trial that ran. Total of "
+                  f"the cases with a result on both sides, errored trials included: "
+                  f"{totals[0]:.2f} before, {totals[1]:.2f} after. Effort setting on both sides: "
+                  f"{effort or 'none, so the model default'}."]
     return "\n".join(lines) + "\n"
 
 
@@ -752,7 +768,8 @@ def compare(ap, args, claude, cmd, out_dir, workdir, tags):
     if more:
         print(f"{TRIALS} more trials on both sides for the cases that differ: {' '.join(more)}")
         sitting({n: cases[n] for n in more}, 2)
-    text = compare_markdown(args.compare, sha, before, after, regression_of(cases))
+    text = compare_markdown(args.compare, sha, before, after, regression_of(cases),
+                            os.environ.get("CLAUDE_CODE_EFFORT_LEVEL"))
     print(text)
     (out_dir / "compare.md").write_text(text, encoding="utf-8")
     if args.summary:

@@ -58,7 +58,7 @@ def trial(passed, graders=None, error=None, cost=0.1):
 
 def stats(passed, trials=3, regression=False, errors=0, graders=None):
     return {"trials": trials, "passed": passed, "errors": errors, "regression": regression,
-            "graders": graders or {}, "costUsd": 0}
+            "graders": graders or {}, "costUsd": 0, "ranUsd": 0}
 
 
 def entry(run, cases, model="m", partial=False):
@@ -265,7 +265,8 @@ class History(unittest.TestCase):
             "costUsd": 0.6123})
         self.assertEqual(line["cases"]["a"], {
             "trials": 3, "passed": 2, "graders": {"g1": 2, "g2": 1}, "errors": 1,
-            "costUsd": 0.6, "regression": True, "without": {"trials": 3, "passed": 1}})
+            "costUsd": 0.6, "ranUsd": 0.2, "regression": True,
+            "without": {"trials": 3, "passed": 1}})
         self.assertEqual(line["cases"]["b"]["regression"], False)
         self.assertNotIn("without", line["cases"]["b"])
 
@@ -522,6 +523,13 @@ class Compare(Repo):
                          .read_text(encoding="utf-8"))
         self.assertFalse((self.runs / eval_tool.HISTORY).exists())
 
+    def test_the_table_names_the_effort_and_the_cost(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EFFORT_LEVEL": "low"}):
+            _, _, out = self.run_eval("--compare", "stable",
+                                      harness=FakeHarness(lambda folder, case: [True] * 3))
+        self.assertIn("| same | 3/3 | 3/3 |  | same | 0.10 | 0.10 |", out)
+        self.assertIn("0.90 before, 0.90 after. Effort setting on both sides: low.", out)
+
     def test_a_case_or_tag_overrides_the_touched_selection(self):
         _, harness, out = self.run_eval("--compare", "stable", "--tag", "other")
         self.assertEqual(harness.calls[0]["cases"], ["other"])
@@ -570,17 +578,42 @@ class Verdicts(unittest.TestCase):
     def test_a_table_marks_regression_cases_errors_and_a_missing_side(self):
         text = eval_tool.compare_markdown("stable", "f" * 40, {
             "a": stats(2, errors=1), "b": stats(3), "d": stats(3)},
-            {"a": stats(3), "c": stats(1), "d": stats(2)}, {"a", "d"})
+            {"a": stats(3), "c": stats(1), "d": stats(2)}, {"a", "d"}, "")
         self.assertIn("Before: the skills at stable (fffffff).", text)
         self.assertIn("| a (regression) | 2/3 | 3/3 |  | same (1 trial errored) |", text)
         self.assertIn("| d (regression) | 3/3 | 2/3 |  | lower, missed a trial |", text)
         self.assertIn("| b | 3/3 |  | | no result |", text)
         self.assertIn("| c |  | 1/3 | | no result |", text)
 
+    def test_a_table_shows_the_cost_per_trial_and_the_totals(self):
+        def paid(passed, ran_usd, errored_usd=0, errors=0):
+            return dict(stats(passed, errors=errors), costUsd=ran_usd + errored_usd,
+                        ranUsd=ran_usd)
+        text = eval_tool.compare_markdown(
+            "stable", "f" * 40,
+            {"a": paid(3, 0.9), "b": paid(2, 0.4, errored_usd=0.5, errors=1), "c": paid(3, 0.6)},
+            {"a": paid(3, 1.5), "b": paid(3, 0.9)}, set(), "")
+        self.assertIn("| a | 3/3 | 3/3 |  | same | 0.30 | 0.50 |", text)
+        # what the errored trial cost is not in the mean of the two that ran
+        self.assertIn("| b | 2/3 | 3/3 |  | same (1 trial errored) | 0.20 | 0.30 |", text)
+        self.assertIn("| c | 3/3 |  | | no result | 0.20 |  |", text)
+        # it is in the total; c has no result after, so its cost is in neither total
+        self.assertTrue(text.endswith(
+            "Total of the cases with a result on both sides, errored trials included: "
+            "1.80 before, 2.40 after. Effort setting on both sides: none, so the model default.\n"),
+            text)
+
+    def test_the_cost_of_the_trials_that_ran_is_counted_apart(self):
+        case = {"arms": {"with": [trial(True, cost=0.2),
+                                  trial(False, error="timed out", cost=0.7)]}}
+        found = eval_tool.case_stats(case)
+        self.assertEqual((found["costUsd"], found["ranUsd"]), (0.9, 0.2))
+
     def test_counts_add_grader_by_grader(self):
-        self.assertEqual(eval_tool.add_stats(stats(1, graders={"g": 1}),
-                                             stats(2, graders={"h": 2})),
-                         {"trials": 6, "passed": 3, "errors": 0, "costUsd": 0,
+        first = dict(stats(1, graders={"g": 1}), costUsd=0.3, ranUsd=0.2)
+        second = dict(stats(2, graders={"h": 2}), costUsd=0.6, ranUsd=0.6)
+        self.assertEqual(eval_tool.add_stats(first, second),
+                         {"trials": 6, "passed": 3, "errors": 0, "costUsd": 0.9, "ranUsd": 0.8,
                           "graders": {"g": 1, "h": 2}})
 
 
