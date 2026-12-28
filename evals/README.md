@@ -103,11 +103,13 @@ them and one from the working tree, runs the working tree's cases on both with t
 both for each case whose pass counts differ, and prints each case's passes before and after,
 the checks that differ and a verdict: lower or higher where the pass rates differ by a third
 or more (2 of 6 trials), else same or within noise, with "missed a trial" on a regression case
-that did. A trial that errored counts on neither side and buys no more trials, and a side that
-writes no result stops the comparison. It appends nothing to the history. Without `--case` or `--tag` it runs the cases the change touches and prints the rule
+that did. A trial that errored counts in no pass rate and buys no more trials, and a side that
+writes no result stops the comparison. The cost columns never move a verdict: read them for a
+change that keeps every pass and costs more, or a cut that costs less. It appends nothing to the
+history. Without `--case` or `--tag` it runs the cases the change touches and prints the rule
 that picked each (`touched_cases` in `tools/eval.py`). A skill's description can also change
-which skill another case's prompt reaches: add such cases with `--case`. Add `-- --keep-temp` to keep each run's
-`trace.jsonl`, which is the only way to see why a regex grader failed.
+which skill another case's prompt reaches: add such cases with `--case`. Add `-- --keep-temp` to
+keep each run's `trace.jsonl`, which is the only way to see why a regex grader failed.
 
 Read the failures on both sides before blaming the change. The `para-triage` prose cut
 (9,088 to 6,410 words) scored the same or better on every case, and the failures it did show
