@@ -2,7 +2,7 @@
 """Install the activity module into a vault, or check an installed one, from a para-os clone
 at a committed ref; or remove it.
 
-para-os-integration: activity 2026.12.01
+para-os-integration: activity 2027.01.01
 
     py -3 activity_install.py --vault <path> [--clone <path>] [--commit <ref>] [--check]
     py -3 activity_install.py --vault <path> --remove

@@ -4,7 +4,7 @@ description: Build and publish the Command Center, one page across every vault t
 allowed-tools: Bash(python3 *), Bash(py *), Read, Write, Artifact, ArtifactData, mcp__claude-artifacts__guide, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__publish_version, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__declare_capabilities, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write_files, ToolSearch, mcp__google-workspace__list_calendars, mcp__google-workspace__get_events, mcp__scheduled-tasks__list_scheduled_tasks, mcp__scheduled-tasks__list_task_runs
 argument-hint: '[--offline] [--test]'
 ---
-<!-- reviewed with: claude-opus-5-5 -->
+<!-- reviewed with: claude-opus-5-6 -->
 
 # Command Center
 

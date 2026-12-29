@@ -4,7 +4,7 @@ description: Render the board for every lifecycle the vault declares - each enti
 allowed-tools: Bash(python3 *), Bash(py *), Bash(pwd *), Glob, Grep, Read, Artifact, mcp__claude-artifacts__guide, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__publish_version, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__declare_capabilities, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write_files
 argument-hint: '[<lifecycle>] [--test]'
 ---
-<!-- reviewed with: claude-opus-5-5 -->
+<!-- reviewed with: claude-opus-5-6 -->
 
 # Para pipeline
 

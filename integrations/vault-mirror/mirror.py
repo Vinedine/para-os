@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mirror.py - copy a vault on a synced drive into a git repository outside it, and commit.
-para-os-integration: vault-mirror 2026.12.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
+para-os-integration: vault-mirror 2027.01.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
 
 A vault in a folder a cloud drive syncs keeps no `.git`: git does not run reliably on every
 drive's filesystem, and a sync client uploading git's internal files one by one can corrupt
