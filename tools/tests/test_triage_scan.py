@@ -159,7 +159,8 @@ class VaultRoot(unittest.TestCase):
         write(root, "CLAUDE.md", "# Vault\n")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            code = main(["--vault", str(root), "--now", "2026-09-22T12:00:00+00:00"])
+            code = main(["--vault", str(root), "--paraos-home", str(root / "nohome"),
+                        "--now", "2026-09-22T12:00:00+00:00"])
         self.assertEqual(code, 0)
         out = json.loads(buf.getvalue())
         self.assertTrue(out["vault"]["root"])
