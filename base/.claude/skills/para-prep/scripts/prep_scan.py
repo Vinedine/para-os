@@ -59,7 +59,7 @@ LABEL_RE = re.compile(r"^\*\*\s*" + DO_NOT_RAISE + r"\s*:?\s*\*\*\s*:?\s*(.*)$",
 BULLET_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 SECTION_RE = re.compile(r"^[ \t]*#{2,6}\s", re.MULTILINE)
 NAME_SEP = r"[\s,.'-]+"
-MAIL_LINE_RE = re.compile(r"^[\s>*_-]*(from|to|sent|received|subject)[\s*_]*:",
+MAIL_LINE_RE = re.compile(r"^[\s>*_-]*(from|to|sent|received|subject|date)[\s*_]*:",
                           re.IGNORECASE | re.MULTILINE)
 ATTENDEE_LINE_RE = re.compile(r"^[\s>*_-]*(?:attendees|participants|present|from|to|cc)[\s*_]*:.*$",
                               re.IGNORECASE | re.MULTILINE)
@@ -428,8 +428,10 @@ def naming(files, who):
 
 
 def is_mail(text):
-    """Whether a text has two of a mail's header lines near its top, its own or a filed note's."""
-    return len({name.lower() for name in MAIL_LINE_RE.findall(text[:1500])}) > 1
+    """Whether a text has a mail's header lines near its top, its own or a filed note's: a From
+    or a Received beside any other, or a To and a Subject."""
+    names = {name.lower() for name in MAIL_LINE_RE.findall(text[:1500])}
+    return len(names) > 1 and bool(names & {"from", "received"}) or names >= {"to", "subject"}
 
 
 def records(vault, found, who, today):

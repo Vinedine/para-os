@@ -490,17 +490,23 @@ class Records(VaultCase):
     def test_only_the_last_meeting_stands_before_what_is_newer(self):
         for day in range(1, RECORDS_SHOWN + 2):
             write(self.root, f"projects/acme/sources/202608{day:02d} Call.md",
-                  "Attendees: Jan Janssen\n\n- Sent: the quote\n")
+                  "Date: August\nAttendees: Jan Janssen\n\n- To: do\n- Sent: the quote\n")
         last = f"202608{RECORDS_SHOWN + 1:02d}"
         for name, text in ((f"{last} Transcript.md", "Attendees: Jan Janssen\n"),
                            ("20260902 Filed.md", "# Berths\n\n- **From:** Jan <jan@acme.example>\n"
                                                  "- **Received:** 2026-09-02\n"),
                            ("20260903 Jan Janssen - Invoice.pdf", "%PDF"), ("Jan Janssen.md", "Undated.\n"),
+                           ("20260831 Sent.md", "- **Sent:** x\n- **To:** jan@acme.example\n- **Subject:** x\n"),
+                           ("20260830 Pasted.md", "From: jan@acme.example\nDate: 30 August\n"),
                            ("20991231 Agenda.md", "Attendees: Jan Janssen\n")):
             write(self.root, f"projects/acme/sources/{name}", text)
         self.assertEqual([p.split("/")[-1] for p, _ in self.attended()], [
             f"{last} Transcript.md", f"{last} Call.md", "20991231 Agenda.md",
             "20260903 Jan Janssen - Invoice.pdf", "20260902 Filed.md"])
+        for name in ("20991231 Agenda.md", "20260903 Jan Janssen - Invoice.pdf", "20260902 Filed.md"):
+            (self.root / "projects/acme/sources" / name).unlink()
+        self.assertEqual([p.split("/")[-1] for p, _ in self.attended()][:4], [
+            f"{last} Transcript.md", f"{last} Call.md", "20260831 Sent.md", "20260830 Pasted.md"])
 
     def test_a_picture_named_for_the_person_is_no_meeting_attended(self):
         write(self.root, "archive/meetings/20260901 Jan Janssen.md", "Notes.\n")
