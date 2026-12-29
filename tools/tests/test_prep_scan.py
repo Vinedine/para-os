@@ -463,8 +463,8 @@ class Records(VaultCase):
         write(self.root, "archive/projects/old/sources/20260915 Jan Janssen.md", "Archived.\n")
         self.assertEqual(self.found(), [
             ("projects/acme/sources/20260905 Steering.md", "link"),
-            ("projects/acme/sources/20260901 Jan Janssen kickoff.pdf", "file name"),
             ("areas/business/sources/20260910 Thread.eml", "email"),
+            ("projects/acme/sources/20260901 Jan Janssen kickoff.pdf", "file name"),
             ("archive/meetings/20260912 Review.md", "name")])
 
     def attended(self):
@@ -486,6 +486,21 @@ class Records(VaultCase):
             write(self.root, f"projects/acme/sources/202609{day:02d} Reply.md",
                   f"From: jan@acme.example\nSubject: re {day}\n\nThanks.\n")
         self.assertEqual(self.attended()[0], ("projects/acme/sources/20260901 Kickoff.md", True))
+
+    def test_only_the_last_meeting_stands_before_what_is_newer(self):
+        for day in range(1, RECORDS_SHOWN + 2):
+            write(self.root, f"projects/acme/sources/202608{day:02d} Call.md",
+                  "Attendees: Jan Janssen\n\n- Sent: the quote\n")
+        last = f"202608{RECORDS_SHOWN + 1:02d}"
+        for name, text in ((f"{last} Transcript.md", "Attendees: Jan Janssen\n"),
+                           ("20260902 Filed.md", "# Berths\n\n- **From:** Jan <jan@acme.example>\n"
+                                                 "- **Received:** 2026-09-02\n"),
+                           ("20260903 Jan Janssen - Invoice.pdf", "%PDF"), ("Jan Janssen.md", "Undated.\n"),
+                           ("20991231 Agenda.md", "Attendees: Jan Janssen\n")):
+            write(self.root, f"projects/acme/sources/{name}", text)
+        self.assertEqual([p.split("/")[-1] for p, _ in self.attended()], [
+            f"{last} Transcript.md", f"{last} Call.md", "20991231 Agenda.md",
+            "20260903 Jan Janssen - Invoice.pdf", "20260902 Filed.md"])
 
     def test_a_picture_named_for_the_person_is_no_meeting_attended(self):
         write(self.root, "archive/meetings/20260901 Jan Janssen.md", "Notes.\n")

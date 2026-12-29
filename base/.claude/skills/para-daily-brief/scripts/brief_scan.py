@@ -26,6 +26,7 @@ import re
 import sys
 from collections import Counter
 from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 # The shared library sits beside this skill, in the skills folder both were installed into.
@@ -78,6 +79,7 @@ AUTH_RE = re.compile(
     re.IGNORECASE)
 PREVIEW_BYTES = 64 * 1024  # a triage item's head: enough for headers and a first paragraph
 UNDATED_MAJORITY_MIN = 8  # below this, a new vault's bootstrap actions are not a backlog
+CTIME_IS_CREATION = os.name == "nt"  # elsewhere `st_ctime` is the last status change
 
 
 # ----------------------------------------------------------- lanes, against today
@@ -508,18 +510,23 @@ def deep_clean_due(vault, today, paraos_home=None):
 
 
 def triage_age(vault, names, today):
-    """Days the oldest item has sat in `triage/`, a folder by its oldest file, from when it
-    arrived: `st_ctime`, its creation on Windows and its last status change elsewhere. Never its modified date, which a
-    copied file brings from wherever it was, nor macOS's birth time, which follows an older
-    modified date back. None where `triage/` holds nothing."""
-    days = []
-    for path in [Path(vault) / "triage" / n for n in names if not n.endswith("/")] + \
+    """Days the oldest item has sat in `triage/`, a folder by its oldest file, by `st_ctime`.
+    On Windows a moved or synced file keeps an older one, so there nothing counts from before
+    the newest folder above it, `triage/` included. Never the modified date or macOS's birth
+    time, which can be older too. None where `triage/` holds nothing."""
+    base, days = Path(vault) / "triage", []
+
+    @lru_cache(None)
+    def came(path):
+        above = came(path.parent) if CTIME_IS_CREATION and path != base else 0
+        return max(path.stat().st_ctime, above)
+
+    for path in [base / n for n in names if not n.endswith("/")] + \
             [p for d in triage_folders(vault) for p in d["files"]]:
         try:
-            st = path.stat()
+            days.append((today - date.fromtimestamp(came(path))).days)
         except OSError:
             continue
-        days.append((today - date.fromtimestamp(st.st_ctime)).days)
     return max(days) if days else None
 
 
