@@ -12,7 +12,7 @@ A scheduled run has nobody to ask: the app skips what it would ask about, and th
 - Read, Glob and Grep inside the registered vaults and `<skills>`
 - The skill `/para-triage`
 - `python3 <skills>/para-triage/scripts/triage_scan.py *` (Windows: `py -3`)
-- `python3 <skills>/para-triage/scripts/auto_execute.py run *` and `auto_execute.py status *`
+- `python3 <skills>/para-triage/scripts/auto_execute.py run *` and `status *` (Windows: `py -3`)
 - Write `${PARAOS_HOME:-~/.paraos}/cache/triage/*-decisions.json` (an `Edit` rule)
 - `python3 <skills>/para-command-center/scripts/command_center.py *` (Windows: `py -3`) and, for its page, the artifact's guide, listing, reading, publishing, `declare_capabilities`, `db_get` and `db_write_files`, with `python3 <skills>/para-shared/scripts/paraos_pages.py remember *` and `match *`
 
