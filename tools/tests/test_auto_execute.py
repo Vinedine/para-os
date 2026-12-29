@@ -895,6 +895,7 @@ class Executor(unittest.TestCase):
         _, back = call("restore", "--vault-name", "north", "--run", out["run"],
                        "--paraos-home", self.home)
         self.assertEqual((back["failed"], back["lines_left"]), ([], []))
+        self.assertEqual(back["restored"][0]["demoted"], ["File it", "Update existing", "Add action"])
         self.assertEqual(self.page(), self.PAGE)
         self.assertEqual(self.page("projects/site/brief.md"), "# Site\n\n- Permit: asked for\n")
         self.assertTrue((self.vault / "triage/linked.md").is_file())

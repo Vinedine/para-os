@@ -32,7 +32,7 @@ from paraos_vault import (
     field_ci, file_dates, find_clone, first_link, git, git_blame_line_date, git_bytes,
     git_last_commit_date, git_modified, git_untracked, hashes, header_fields, headline,
     inbound_references, inbound_references_by_name, integration_markers, lifecycles, listed_once, live_lines, locale, main,
-    match_encoding, misplaced_checkboxes, move_plan, next_occurrence, norm, normalised, rewrite_links,
+    match_encoding, misplaced_checkboxes, move, move_plan, next_occurrence, norm, normalised, rewrite_links,
     notice_date, open_items, open_tasks, operator_card, over_grown_briefs, parse_markers,
     register_rows, registered_vault, registry, registry_holding, rel_posix, resolve_entity,
     reserved_for, resolve_link, roster, scope_of, skill_reviews, snapshot, split_lines, stage_line, stage_of,
@@ -1750,6 +1750,10 @@ class Inbound(VaultCase):
 
 class MovePlan(VaultCase):
 
+    def setUp(self):
+        VaultCase.setUp(self)
+        write(self.root, "CLAUDE.md", "# v\n")
+
     def build(self):
         write(self.root, "areas/properties/orchard-lane/brief.md", "\n".join([
             "# Orchard Lane", "",
@@ -1854,7 +1858,7 @@ class MovePlan(VaultCase):
 class Move(VaultCase):
     """`move --apply`: the plan above, applied."""
 
-    build = MovePlan.build
+    setUp, build = MovePlan.setUp, MovePlan.build
 
     def run_move(self, *argv):
         out = io.StringIO()
@@ -1900,6 +1904,20 @@ class Move(VaultCase):
                       (self.root / "resources/orchard-lane/notes.md").read_text("utf-8"))
         self.assertIn("[the notes](../../resources/orchard-lane/notes.md)",
                       (self.root / "areas/network/piet.md").read_text("utf-8"))
+
+    def test_a_vault_that_is_not_the_folders_own_root_is_refused_before_anything_moves(self):
+        # Without --vault the folder it runs from is the vault: from elsewhere, or from a
+        # folder inside the vault, the move went ahead and links broke unsaid.
+        self.build()
+        lane = self.root / "areas/properties/orchard-lane"
+        for vault in ("elsewhere", "other", "areas/properties"):
+            (self.root / vault).mkdir(exist_ok=True)
+        write(self.root, "other/CLAUDE.md", "# v\n")
+        (self.root / "other/projects").mkdir()
+        for vault in ("elsewhere", "other", "areas/properties"):
+            with self.subTest(vault), self.assertRaisesRegex(ValueError, "pass its root as --vault"):
+                move(self.root / vault, str(lane), str(self.root / "archive/orchard-lane"))
+            self.assertTrue(lane.is_dir())
 
     def test_the_vaults_own_skills_are_repointed_and_a_worktree_is_not(self):
         self.build()

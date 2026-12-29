@@ -17,7 +17,7 @@ Use the archived-entity shape `CLAUDE.md` or its rule files document; with none,
 
 ## Step 2.3 - Apply
 
-Do the first README as a worked example and pause for approval before batching the rest. Facts stay verbatim, per [Preserve, don't rewrite](../../para-shared/operating-discipline.md#preserve-dont-rewrite). Promote inline bold blocks (Ownership, Notary) to `##` sections unless the shape uses bold labels there, and add `_n/a_` for sections that do not apply. Where a status or cost-basis table makes no sense for the entity type, put one domain-appropriate table near the top that answers "where do we stand" in one look.
+Do the first brief as a worked example and pause for approval before batching the rest. Facts stay verbatim, per [Preserve, don't rewrite](../../para-shared/operating-discipline.md#preserve-dont-rewrite). Promote inline bold blocks (Ownership, Notary) to `##` sections unless the shape uses bold labels there, and add `_n/a_` for sections that do not apply. Where a status or cost-basis table makes no sense for the entity type, put one domain-appropriate table near the top that answers "where do we stand" in one look.
 
 Apply to each brief only what its shape file names and to each contact file only what the vault's rules fix: no promoted bold blocks and no `_n/a_` lines the shape does not require.
 

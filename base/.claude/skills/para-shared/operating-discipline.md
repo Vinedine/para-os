@@ -62,7 +62,7 @@ A project, area, idea or contact is created through `/para-new`, never by a free
 
 ## Moving an entity folder
 
-Move a folder or a file with `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" move <src> <dst> --apply` (Windows: `py -3`): it refuses an existing destination and rewrites the links into and out of what moved.
+Move a folder or file with `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" move <src> <dst> --vault <root> --apply` (Windows: `py -3`): it refuses an existing destination and repoints links to and from what moved.
 
 ## Fetching template content
 

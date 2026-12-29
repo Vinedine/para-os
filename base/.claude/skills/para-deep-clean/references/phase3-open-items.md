@@ -4,7 +4,7 @@ The `--phase 3` scan lists the grooming candidates and `briefs_to_read`; reading
 
 ## Step 3.1 - Close items from source documents
 
-An item worth a document names a *value* it lacks ("purchase price not on file", "fees not itemised", "date unknown"), not a judgment nobody has made. Read the document that holds it whole, per [Reading a document](../../para-shared/absent-is-not-zero.md#reading-a-document), write the value into the README and remove the item. A value only on a page still not readable: name the page and ask the operator to read it. A vault with no such documents: say the reading was skipped.
+An item worth a document names a *value* it lacks ("purchase price not on file", "fees not itemised", "date unknown"), not a judgment nobody has made. Read the document that holds it whole, per [Reading a document](../../para-shared/absent-is-not-zero.md#reading-a-document), write the value into its owning file and close the item. A value only on a page still not readable: name the page and ask the operator to read it. A vault with no such documents: say the reading was skipped.
 
 An item waiting on a third party (a payment confirmation, a bank's reply) is more often settled by mail: where `## Triage sources` declares mailboxes, search them read-only per [connectors.md](../../para-shared/connectors.md) and cite the closing message.
 
@@ -38,7 +38,7 @@ Grooming never touches `resources/` or `archive/`: checkboxes there are Phase 1 
 
 ## Step 3.5 - Content grooming
 
-Against the content-frontier rule. Read the root `README.md`, every contact card and area README, and each brief in `briefs_to_read`. Name `briefs_skipped`, and why where `growth` is not `measured`. `triage/`, `sources/` and `archive/` are out of scope.
+Against the content-frontier rule. Read the root `README.md`, every contact card, each area's brief and the `briefs_to_read`. Name `briefs_skipped`, and why where `growth` is not `measured`. `triage/`, `sources/` and `archive/` are out of scope.
 
 - **Duplicated facts**: name the owning file and propose links for the copies. No file is deleted as a duplicate without a diff against the survivor.
 - **Superseded content** in live buckets: propose moving it to the owning `archive/` entity, or cutting it where git holds it, saying which per item.

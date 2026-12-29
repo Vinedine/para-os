@@ -876,13 +876,14 @@ def restore(args):
         left += [{"item": item["item"], **ln} for ln in wrote({"wrote": stay})]
         if md5(dst) != item["file"]["md5"]:
             bad.append({"item": item["item"], "reason": "md5 differs from the manifest"})
-        for action in dict.fromkeys([item["action"], *(ln["action"] for ln in added)]):
+        off = [*dict.fromkeys([item["action"], *(ln["action"] for ln in added)])]
+        for action in off:
             state.switch(action, False, {"action": action, "run": args.run, "item": item["item"],
                                          "date": datetime.now().date().isoformat()})
         state.append([{"date": datetime.now().date().isoformat(), "item": item["item"],
                        "recommended": item["action"], "chosen": "restored",
                        "path": "unattended", "restored": True}])
-        out.append({"item": item["item"], "to": item["original"], "demoted": item["action"]})
+        out.append({"item": item["item"], "to": item["original"], "demoted": off})
     write_json(folder / "manifest.json", manifest)
     result = {"restored": out, "failed": bad, "lines_left": left}
     kept = set(committed) & theirs

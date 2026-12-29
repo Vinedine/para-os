@@ -32,4 +32,4 @@ What a change writes, each new fact with who said it and when:
 
 The IT page names every own skill that no row of the process register names, where the vault declares the processes module.
 
-Changed data flows are drawn again with `resources/scripts/systems-map.py --write`, where the vault has the script. Then the dated line under the title of each page touched (`_Last checked: YYYY-MM-DD._`) holds today's date in place of the old one, and nothing else: what was checked is never listed there.
+Changed data flows are redrawn with `resources/scripts/systems-map.py . --write`, where the vault has it. Then the dated line under the title of each page touched (`_Last checked: YYYY-MM-DD._`) holds today's date in place of the old one, and nothing else: what was checked is never listed there.
