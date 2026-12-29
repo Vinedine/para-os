@@ -4,7 +4,7 @@ description: Bring a vault in line with a newer para-os revision - compares ever
 allowed-tools: Bash(python3 *), Bash(py *), Bash(git -C * fetch *), Bash(git -C * merge --ff-only *), Bash(git rm *), Glob, Grep, Read, Edit, Write
 argument-hint: '[--ref <git-ref>] [--clone <path>] [--add <name>] [audit] [--test]'
 ---
-<!-- reviewed with: claude-opus-5-5 -->
+<!-- reviewed with: claude-opus-5-6 -->
 
 # Para upgrade
 

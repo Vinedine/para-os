@@ -14,6 +14,16 @@ Revisions are `YYYY.MM.NN`: the year and month a revision shipped, then its zero
 
 **One legacy label.** The first revision shipped as `2026.08` and was renumbered `2026.08.01`: a vault stamped `2026.08` is already on `2026.08.01`, collects only the entries after it, and is restamped.
 
+## 2027.01.01
+
+- In a vault that declares the activity module, first bring the clone to `<clone.commit>` (`git -C <clone> merge --ff-only <clone.commit>`), then run `addons/activity/pipeline/activity_install.py --vault <vault> --commit <clone.commit>` from the clone, which puts the one hook form every vault now carries: `.claude/settings.json` (#1198)
+- In a vault with no logo, ask the operator once for one for its dashboard, which is also the installed app's icon: the one on the business's website, a picture they name (a square one works best), or none; save it with `paraos_pages.py logo <picture> --vault <root>`, in the shared library: `resources/brand/` (#1231)
+- If the machine has a vault registry (`$PARAOS_HOME/vaults.json`) and its para-os home holds no logo, ask the same once for the Command Center, with the para-os home as `--vault`: `$PARAOS_HOME/brand/` (#1231)
+- In a vault that marks a dropped action another way, offer to rewrite each in `projects/` and `areas/` to `- [-]`, with the date and the reason its line holds and none made up, one yes per file: the `actions.md` files and contact cards (#1258)
+- In a vault that declares the it module, take every change made once and finished off the lines under `## Connections`, into that connection's block on the connections page but outside its `May change` field, and leave on a line only what Claude may keep changing: `CLAUDE.md`, `areas/it/connections.md` (#1288)
+- If this vault's entry in the machine's vault registry has `Delete (duplicate)` or `Dismiss (noise)` in `auto_triage`, which the example registry used to switch on: tell the operator that these clean-ups run by themselves here, and switch off each they did not choose with `auto_execute.py switch --vault-name <name> --off "<action>"`: `$PARAOS_HOME/vaults.json` (#1360)
+- In a vault that declares the it module, where the comment over the map on the IT page says `systems-map.py --write`, write `systems-map.py . --write`: `areas/it/brief.md` (#1360)
+
 ## 2026.12.01
 
 - Add `.claude/settings.local.json` under the runtime-state line, and where git already tracks that file, untrack it with `git rm --cached`: `.gitignore` (#1057)

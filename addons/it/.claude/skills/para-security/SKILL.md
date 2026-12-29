@@ -4,7 +4,7 @@ description: Measure the business's IT against the NIST Cybersecurity Framework 
 allowed-tools: Bash(python3 *), Bash(py *), Bash(pwd *), Glob, Grep, Read, Edit, Write, WebFetch, AskUserQuestion
 argument-hint: '[score|<system>] [--test]'
 ---
-<!-- reviewed with: claude-opus-5-5 -->
+<!-- reviewed with: claude-opus-5-6 -->
 
 # Para security
 

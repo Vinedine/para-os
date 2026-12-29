@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the systems map from the table of data flows on the IT page.
 
-para-os-integration: it 2026.12.01
+para-os-integration: it 2027.01.01
 
     py -3 resources/scripts/systems-map.py <IT page or vault> [--write | --out FILE | --check]
 

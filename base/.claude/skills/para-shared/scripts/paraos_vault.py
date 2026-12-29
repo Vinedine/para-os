@@ -1030,8 +1030,8 @@ def header_fields(path):
     A link is left as written, so `first_link` can take its target out of one.
 
     A one-line HTML comment (`<!-- ... -->`) is skipped rather than treated as the end of
-    the block: every real vault CLAUDE.md carries `<!-- para-os-template: ... -->` between
-    its title and its first bold field.
+    the block: a `CLAUDE.md` not yet on two files has the revision marker between its title
+    and its first bold field.
     """
     fields, titled = {}, False
     for _, text in live_lines(read_lines(path)):

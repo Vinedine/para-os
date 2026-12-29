@@ -10,7 +10,7 @@ In scope: the skills and rule files in `base/`, `addons/` and `multi-vault/`, th
 
 A useful report says:
 
-- which file and revision (the `para-os-template` line in your vault's `CLAUDE.md`, or a commit);
+- which file and revision (the `para-os-template` line in `.claude/para-os/core.md`, or a commit);
 - what an attacker controls, and which line of [what can go wrong](docs/autonomy-tiers.md#what-can-go-wrong) they get past;
 - the steps or the content that reproduce it, on a synthetic vault: never send real mail or client data.
 
