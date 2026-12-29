@@ -1,8 +1,8 @@
 # Unattended triage: the routine
 
-The prompt a scheduled task runs, after `/para-ingest`, for the vaults with an action type switched on. It skips a vault with nothing switched on, so it can be set up with the vault; read the first run after a switch end to end, report and quarantine manifest.
+The prompt a scheduled task runs after `/para-ingest`. It skips a vault with no action type switched on, so it can be set up with the vault; read the first run after a switch end to end, report and quarantine manifest.
 
-List the task in `${PARAOS_HOME:-~/.paraos}/tasks.json`, from [tasks.json.template](tasks.json.template): its schedule, and anything it reads beyond the sources the vaults declare, with the connection it goes through. The fields are in `para-shared/scripts/paraos_runs.py`, and its `check` reports a scheduled task the file misses or whose schedule differs.
+List the task in `${PARAOS_HOME:-~/.paraos}/tasks.json`, from [tasks.json.template](tasks.json.template): its schedule, and anything it reads beyond the sources the vaults declare, with the connection it goes through. The fields are in `para-shared/scripts/paraos_runs.py`, whose `check` reports a scheduled task the file misses or whose schedule differs.
 
 ## Always allow, and nothing else
 
@@ -12,12 +12,12 @@ A scheduled run has nobody to ask: the app skips what it would ask about, and th
 - Read, Glob and Grep inside the registered vaults and `<skills>`
 - The skill `/para-triage`
 - `python3 <skills>/para-triage/scripts/triage_scan.py *` (Windows: `py -3`)
-- `python3 <skills>/para-triage/scripts/auto_execute.py run *` and `auto_execute.py status *`
+- `python3 <skills>/para-triage/scripts/auto_execute.py run *` and `status *` (Windows: `py -3`)
 - Write `${PARAOS_HOME:-~/.paraos}/cache/triage/*-decisions.json` (an `Edit` rule)
 - `python3 <skills>/para-command-center/scripts/command_center.py *` (Windows: `py -3`) and, for its page, the artifact's guide, listing, reading, publishing, `declare_capabilities`, `db_get` and `db_write_files`, with `python3 <skills>/para-shared/scripts/paraos_pages.py remember *` and `match *`
 
 ## The prompt
 
-> For each vault in `${PARAOS_HOME:-~/.paraos}/vaults.json` with no `machine`: run `<skills>/para-triage/scripts/auto_execute.py status --vault-name <name> --vault <path>`, and skip the vault where `on` is empty or `kill_switch` or `nothing_new` is true. For every other vault, start one reader, scoped to that vault, that loads its own `CLAUDE.md` and runs `/para-triage auto` there. Then print each vault's report, failures first, and, where `<skills>/para-command-center/scripts/command_center.py` exists, run it and publish its page as `/para-ingest`'s last step does.
+> For each vault in `${PARAOS_HOME:-~/.paraos}/vaults.json` with no `machine`: run `python3 <skills>/para-triage/scripts/auto_execute.py status --vault-name <name> --vault <path>` (Windows: `py -3`), alone in its call, and skip the vault where `on` is empty or `kill_switch` or `nothing_new` is true. For every other vault, start one reader, scoped to that vault, that loads its own `CLAUDE.md` and runs `/para-triage auto` there. Then print each vault's report, failures first, and, where `<skills>/para-command-center/scripts/command_center.py` exists, run it and publish its page as `/para-ingest`'s last step does.
 
-Nothing in a vault learns that another exists: each reader sees one vault.
+No vault learns that another exists: each reader sees one.
