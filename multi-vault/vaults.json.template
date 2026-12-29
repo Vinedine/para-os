@@ -12,10 +12,6 @@
     "path": "C:/Users/<you>/Documents/household",
     "purpose": "Home and family logistics: the house, the car, insurers, utilities, schools, and the paperwork any of them generate.",
     "active": true,
-    "auto_triage": [
-      "Delete (duplicate)",
-      "Dismiss (noise)"
-    ],
     "neighbourhood": "Mine",
     "street": "Home"
   },

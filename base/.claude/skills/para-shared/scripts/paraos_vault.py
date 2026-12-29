@@ -2354,6 +2354,8 @@ def move_plan(vault, src, dst):
     """
     vault = Path(vault)
     src_path, dst_path = vault_path(vault, src), vault_path(vault, dst)
+    if not vault_root(vault)["root"] or not is_under(src_path, vault):
+        raise ValueError(f"{src} is not in a vault at {abspath(vault)}: pass its root as --vault")
     files = sorted(src_path.rglob("*.md")) if src_path.is_dir() else \
         [src_path] if src_path.suffix.lower() == ".md" else []
     inside = []

@@ -9,7 +9,7 @@ What {{the business}} runs on, how the systems connect, and who looks after them
 
 [![{{One or two sentences for someone who cannot see the picture: the groups that pass information on their own, and where a person carries it between them.}}](systems-map.svg)](systems-map.svg)
 
-<!-- The picture is drawn from the data flows below and from nothing else: change the table, then run `resources/scripts/systems-map.py --write`. Until it has been drawn once, delete the picture's line. -->
+<!-- The picture is drawn from the data flows below and nothing else: change the table, then run `resources/scripts/systems-map.py . --write`. Until it is drawn once, delete the picture's line. -->
 
 **{{The groups of systems that pass information on their own, named.}}** {{What each group does.}} **Between them, the link is a person,** {{who retypes, prints, scans or attaches what.}}
 

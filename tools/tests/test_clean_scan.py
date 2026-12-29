@@ -1832,6 +1832,13 @@ class BriefsToRead(VaultCase):
         self.assertEqual([(b["file"], b["reasons"]) for b in got["briefs_to_read"]],
                          [("projects/acme/brief.md", ["log_heavy"])])
 
+    def test_an_area_brief_is_never_listed_as_skipped(self):
+        write(self.root, "CLAUDE.md", "# Vault\n")
+        write(self.root, "areas/finance/brief.md", "# Finance\n\nShort.\n")
+        write(self.root, "projects/acme/brief.md", "# Acme\n\nShort.\n")
+        self.assertEqual(self.run_scan("3")["phase3"]["briefs_skipped"],
+                         ["projects/acme/brief.md"])
+
     def test_growth_says_why_it_was_not_measured(self):
         write(self.root, "CLAUDE.md", "# Vault\n")
         write(self.root, "projects/acme/brief.md", "# Acme\n\nShort.\n")

@@ -8,7 +8,7 @@ argument-hint: '[phase1|phase2|phase3|phase4|audit] [--test]'
 
 # Deep clean
 
-**The goal: the vault holds to its own `CLAUDE.md`, structure, READMEs, open items and prose, with nothing lost: every change that closes or removes something is the operator's, one phase at a time.**
+**The goal: the vault holds to its own `CLAUDE.md`, structure, briefs, open items and prose, with nothing lost: every change that closes or removes something is the operator's, one phase at a time.**
 
 ## Arguments
 
@@ -47,7 +47,7 @@ Each phase ends with a summary and waits for approval; the operator can amend, s
 2. **README structure**: [references/phase2-readmes.md](references/phase2-readmes.md).
 3. **Open items and grooming**: [references/phase3-open-items.md](references/phase3-open-items.md).
 4. **Final audit**, read-only, and the second half of `audit`. A scan row with `pass: false` is a residual issue unless Phase 1's exclusions or an operator decision this run accounts for it; a `pass: None` row's verdict is the agent's. What no row covers:
-   - The root README passes the Step 1.1 shape check, every README follows the structure `CLAUDE.md` documents, and active entities' Open items hold only real work.
+   - The root README passes the Step 1.1 shape check, every brief follows its declared shape, and active entities' Open items hold only real work.
    - Every contradiction Phase 3 found is corrected in the copies or is an open item on the owning entity; where Phase 3 did not run, say that this check did not run.
    - Status tables ("where do we stand": cost basis, stage, key numbers) are present and current, where the vault uses them.
    - **`/para-daily-brief` runs** against the cleaned vault, terminal only, and its counts look right.
@@ -58,7 +58,7 @@ The run ends on what was fixed by phase, the residual issues with proposed fixes
 
 **Everything in [para-shared/operating-discipline.md](../para-shared/operating-discipline.md) applies.** Specific to this skill:
 
-- **Lossless changes batch** on the issues table: demotions, link repoints, renames, README normalisation. **Anything that closes, removes, strips a marker or deletes is one question per item**, per [para-shared/asking.md](../para-shared/asking.md), but for copies of the same bytes and the per-file lists of [phase 3](references/phase3-open-items.md).
-- **Read every README, and the source document a proposal rests on**, before proposing.
+- **Lossless changes batch** on the issues table: demotions, link repoints, renames, brief normalisation. **Anything that closes, removes, strips a marker or deletes is one question per item**, per [para-shared/asking.md](../para-shared/asking.md), but for copies of the same bytes and the per-file lists of [phase 3](references/phase3-open-items.md).
+- **Read what a proposal changes, and the source it rests on**, before proposing.
 - **Never write a sensitive value** a scan finds, in chat, a file or a commit message: name its file, line and kind.
 - **Respect the vault's "do not add" rules**: no per-entity templates, no derived outputs that drift from their source.

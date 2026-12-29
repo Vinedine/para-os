@@ -38,7 +38,7 @@ Exit 3: no registry, or one listing nothing. Say so, point at `vaults.json.templ
 
 Each of `calendars` once, per [para-shared/connectors.md](../para-shared/connectors.md#calendar), from `today` to `horizon`, starts in the operator's time zone ([timestamps.md](../para-shared/timestamps.md)), all-day "free" placeholders dropped. Each event becomes `{date, start, end, title, source}`, `source` the row's Source, plus `"recurring": true` where the calendar says so.
 
-Write `{"events": [...], "note": "..."}` to `<scratch folder>/events.json`. `note` names each calendar that answered with an error and what failed, never silently out; leave it out when every calendar answered. With no calendar connector at all, write no file and say so in the report: the page then shows only the meetings the vaults keep in `meetings.md`.
+Write `{"events": [...], "note": "..."}` to `<scratch folder>/events.json`. `note` names each calendar that answered with an error and what failed, never silently out; leave it out when every calendar answered. With no calendar connector at all, write no file and say so in the report: the page reuses the events last read.
 
 Then call `list_scheduled_tasks`, and `list_task_runs` with `limit` 1 for each task, put each answer's `runs` on its task, and write `{"tasks": [...]}` to `<scratch folder>/app-tasks.json`. Without those tools write no file: the page reuses the runs last read. Write both files with the Write tool.
 
@@ -53,7 +53,7 @@ Leave `--events` or `--app-tasks` out where Step 2 wrote no such file. What the 
 
 ## Step 4: Publish and report
 
-Publish per [para-shared/pages.md](../para-shared/pages.md), as a live page, the printed `key` standing in for the vault root. Then report in chat, briefly: the page's link on one line, and each line of `meta.notes` in the data file as written, since those say what was missing or left out. The page is the report: restate none of it.
+Publish per [para-shared/pages.md](../para-shared/pages.md), as a live page, the printed `key` standing in for the vault root. Then report in chat, briefly: the page's link on one line, and each line of `meta.notes` in `cache/command-center/data.json` as written, since those say what was missing or left out. The page is the report: restate none of it.
 
 ## Where a vault stands on the page
 

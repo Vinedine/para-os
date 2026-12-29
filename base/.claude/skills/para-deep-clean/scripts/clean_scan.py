@@ -1498,7 +1498,7 @@ def briefs(vault):
     """(briefs to read, each with its reasons; live briefs skipped; whether growth since the
     last deep clean could be measured). A brief is read when it is over the line cap, has
     grown by more than half since `last_deep_clean`, or holds more development-log
-    entries than its entity has open actions. An area README is read whatever it holds, so
+    entries than its entity has open actions. An area's brief is read whatever it holds, so
     one is never listed as skipped."""
     last = last_deep_clean(vault)
     growth = "no deep clean on record" if last is None else \
@@ -1516,7 +1516,7 @@ def briefs(vault):
             reasons.append("log_heavy")
         if reasons:
             read.append({"file": rel, "lines": lines, "reasons": reasons})
-        elif not (rel.startswith("areas/") and path.name == "README.md"):
+        elif not rel.startswith("areas/"):
             skipped.append(rel)
     return sorted(read, key=lambda r: -r["lines"]), skipped, growth
 
