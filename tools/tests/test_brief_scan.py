@@ -1169,13 +1169,14 @@ class Health(VaultCase):
         return scan(self.vault, self.today, paraos_home=self.home, model=model)["health"]
 
     def arrived(self, rel, days):
-        """When `rel` arrived, patched: no call sets a change time on every platform."""
+        """When `rel` arrived, and the folders above it, patched: no call sets a change time on
+        every platform."""
         stamp = datetime.combine(self.today - timedelta(days=days), time(12)).timestamp()
-        name, real = Path(rel).name, Path.stat
+        names, real = Path(rel).parts, Path.stat
 
         def stat(path, *args, **kwargs):
             st = real(path, *args, **kwargs)
-            if Path(path).name != name:
+            if Path(path).name not in names:
                 return st
             fields = {k: getattr(st, k) for k in dir(st) if k.startswith("st_")}
             return SimpleNamespace(**dict(fields, st_ctime=stamp))
@@ -1247,6 +1248,15 @@ class Health(VaultCase):
         self.assertEqual((got["level"], got["items"], got["oldest_days"]), ("care", 2, 20))
         # /para-triage asks nothing about a folder, so the fix names the folder.
         self.assertEqual(got["fix"], 'Type `/para-triage`. Type "go through triage/scans/ with me".')
+
+    def test_an_older_creation_date_counts_from_the_newest_folder_above_it(self):
+        write(self.vault, "triage/photos/2011/beach.jpg", "x")
+        for creation, photos, want in ((True, 6, 6), (True, 5573, 30), (False, 6, 5573)):
+            with self.subTest(creation=creation, photos=photos), \
+                    mock.patch("brief_scan.CTIME_IS_CREATION", creation), \
+                    self.arrived("triage/photos/2011/beach.jpg", 5573), \
+                    self.arrived("triage/photos", photos), self.arrived("triage", 30):
+                self.assertEqual(self.card()["signals"]["triage"]["oldest_days"], want)
 
     def test_skills_read_by_their_review_stamp(self):
         write(self.vault, ".claude/skills/alpha/SKILL.md",

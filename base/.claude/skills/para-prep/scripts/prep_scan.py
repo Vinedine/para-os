@@ -48,7 +48,7 @@ ENTITY_BUCKETS = ("projects", "areas", "resources/ideas")
 TEXT_SUFFIXES = {".md", ".txt", ".eml"}
 PICTURES = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp", ".avif", ".bmp", ".tif",
             ".tiff", ".svg"}   # no meeting attended
-RECORDS_SHOWN = 5        # newest first
+RECORDS_SHOWN = 5        # per person
 SHORT_NAME_MIN = 3       # a shorter word is an initial or a particle, never a name
 DATE_PREFIX_RE = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})(?!\d)")
 DO_NOT_RAISE = (r"(?:(?:do\s+not|don['\u2019]t)\s+(?:raise|bring\s+up)"
@@ -59,7 +59,8 @@ LABEL_RE = re.compile(r"^\*\*\s*" + DO_NOT_RAISE + r"\s*:?\s*\*\*\s*:?\s*(.*)$",
 BULLET_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 SECTION_RE = re.compile(r"^[ \t]*#{2,6}\s", re.MULTILINE)
 NAME_SEP = r"[\s,.'-]+"
-HEADER_BLOCK_RE = re.compile(r"\A(?:[\w-]+:.*\n)+")
+MAIL_LINE_RE = re.compile(r"^[\s>*_-]*(from|to|sent|received|subject|date)[\s*_]*:",
+                          re.IGNORECASE | re.MULTILINE)
 ATTENDEE_LINE_RE = re.compile(r"^[\s>*_-]*(?:attendees|participants|present|from|to|cc)[\s*_]*:.*$",
                               re.IGNORECASE | re.MULTILINE)
 
@@ -427,25 +428,25 @@ def naming(files, who):
 
 
 def is_mail(text):
-    """Whether a text opens on a mail's headers: a From and a To, Date or Subject."""
-    head = HEADER_BLOCK_RE.match(text)
-    names = {line.partition(":")[0].lower()
-             for line in (head.group(0).splitlines() if head else [])}
-    return "from" in names and bool(names & {"to", "date", "subject"})
+    """Whether a text has a mail's header lines near its top, its own or a filed note's: a From
+    or a Received beside any other, or a To and a Subject."""
+    names = {name.lower() for name in MAIL_LINE_RE.findall(text[:1500])}
+    return len(names) > 1 and bool(names & {"from", "received"}) or names >= {"to", "subject"}
 
 
 def records(vault, found, who, today):
-    """The newest of the (file, by) records, dated by their file names, those the person
-    attended first (named by the file name, or on an attendee line or a mail header, where
-    a short name counts, never a picture), a meeting's ahead of a mail's."""
+    """The newest of the (file, by) records, dated by their file names: the last meeting's
+    notes, then what the person attended (named by the file name, or on an attendee line or
+    a mail header, where a short name counts, never a picture), then the rest."""
     ranked = []
     for f, by in found:
-        attended = f["path"].suffix.lower() not in PICTURES and (by == "file name" or any(
+        suffix, day = f["path"].suffix.lower(), f["date"] or date.min
+        attended = suffix not in PICTURES and (by == "file name" or any(
             who.by(line, f["path"]) for line in ATTENDEE_LINE_RE.findall(f["text"])))
-        mail = f["path"].suffix.lower() == ".eml" or is_mail(f["text"])
-        ranked.append((attended and not mail, attended, f["date"] or date.min, f["path"].name,
-                       f, by))
-    ranked.sort(reverse=True, key=lambda r: r[:4])
+        met = attended and day <= today and suffix in (".md", ".txt") and not is_mail(f["text"])
+        ranked.append((day if met else date.min, attended, day, f["path"].name, f, by))
+    last = max((r[0] for r in ranked), default=date.min)
+    ranked.sort(reverse=True, key=lambda r: (date.min < r[0] == last, *r[1:4]))
     return [{"path": rel_posix(vault, f["path"]), "date": f["date"] and f["date"].isoformat(),
              "days_ago": (today - f["date"]).days if f["date"] else None, "by": by,
              "attended": attended}
