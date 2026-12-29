@@ -78,6 +78,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from datetime import datetime
 from email.utils import parseaddr
 from pathlib import Path
@@ -261,8 +262,10 @@ def render_note(thread, subject, messages, read, routed_line, content_line):
         lines.append(f"- **Conversation id:** {thread['conversation_id']}")
     for message in messages:
         text = str(message.get("text") or message.get("preview") or "").strip()
-        lines += ["", f"**{sender(message)}**, {message['instant'].isoformat()}", "",
-                  text or EMPTY.get(thread.get("text"), EMPTY["body"])]
+        # Some senders pad a preview with characters that show as nothing.
+        if all(c.isspace() or unicodedata.category(c) in ("Cf", "Mn") for c in text):
+            text = EMPTY.get(thread.get("text"), EMPTY["body"])
+        lines += ["", f"**{sender(message)}**, {message['instant'].isoformat()}", "", text]
     return "\n".join(lines) + "\n"
 
 

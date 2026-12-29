@@ -154,11 +154,18 @@ class Write(StageCase):
     def test_an_empty_preview_sends_triage_to_the_source(self):
         # Two invoice requests stayed in triage as empty mails, though each had a body.
         thread = self.thread()
-        thread["messages"][0]["text"] = ""
+        newest, first = thread["messages"]
+        first["text"] = ""
+        newest["text"] = "\u034f \u00ad\u200c\n\ufeff"    # a sender's padding: nothing shows
+        shown = ["\U0001f44d", "\u53d1\u7968", "\u20ac 12", "-"]    # an emoji, a word, a price, a dash
+        thread["messages"] += [dict(first, message_id=f"<{n}@example.org>", text=text)
+                               for n, text in enumerate(shown)]
         self.stage(threads=[thread])
-        text = (self.root / "alpha" / "triage" / NOTE_NAME).read_text(encoding="utf-8")
-        self.assertIn("(preview empty: read it at source)", text)
-        self.assertNotIn("(no text)", text)
+        note = (self.root / "alpha" / "triage" / NOTE_NAME).read_text(encoding="utf-8")
+        self.assertEqual(note.count("(preview empty: read it at source)"), 2)
+        self.assertNotIn("(no text)", note)
+        for text in shown:
+            self.assertIn(f"\n\n{text}\n", note)
 
     def test_a_write_ledgers_the_thread_on_its_newest_message(self):
         self.stage()
