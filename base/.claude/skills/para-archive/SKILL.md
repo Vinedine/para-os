@@ -23,7 +23,9 @@ The entity name is the one to three words of the argument that could name a fold
 
 ## Procedure
 
-Each decision (an open action's disposition, the version suffix, each Step 9 part) is its own question, per [para-shared/asking.md](../para-shared/asking.md). The plan call, per [para-shared/scripts.md](../para-shared/scripts.md), answers Steps 1 to 6:
+Each decision (an open action's disposition, the version suffix, each Step 9 part) is its own question, per [para-shared/asking.md](../para-shared/asking.md).
+
+**Run the plan call**, per [para-shared/scripts.md](../para-shared/scripts.md). It answers Steps 1 to 6:
 
 ```bash
 # Windows: py -3

@@ -516,6 +516,35 @@ class Records(VaultCase):
             "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", False), (
             "archive/meetings/20260904 Jan Janssen - Photo.heif", False)])
 
+    def test_a_newer_picture_named_for_the_person_is_not_pushed_out_by_older_mail(self):
+        for day in range(1, RECORDS_SHOWN + 2):
+            write(self.root, f"projects/acme/sources/202609{day:02d} Reply.eml", "Cc: jan@acme.example\n")
+        write(self.root, "projects/acme/sources/20260920 Jan Janssen - Teams chat.png", "x")
+        self.assertEqual(self.attended()[0], (
+            "projects/acme/sources/20260920 Jan Janssen - Teams chat.png", False))
+
+    def test_a_long_cc_goes_on_over_the_next_lines(self):
+        write(self.root, "archive/meetings/20260905 Thread.eml",
+              "From: Ann <ann@acme.example>\nCC: Piet <piet@acme.example>,\n"
+              "\t\"Bob of Acme\"\n\t<bob@acme.example>, Jan\n <jan@acme.example>\nSubject: Berths\n\nHello.\n")
+        self.assertEqual([a for _, a in self.attended()], [True])
+
+    def test_an_indented_line_belongs_to_the_one_above_only_in_the_header_of_an_eml(self):
+        note, mail = "archive/meetings/20260905 Berths.md", "archive/meetings/20260905 Berths.eml"
+        for path, text, attended in (
+                (note, "- Present: Ann, Piet\n  - Action: send the offer to jan@acme.example\n", False),
+                (note, "- Present: Ann, Piet\n  Jan Janssen is ill, minutes to jan@acme.example\n", False),
+                (note, "To: Ann <ann@acme.example>\n  CC: Jan Janssen <jan@acme.example>\n", True),
+                (mail, "To: Piet\n\nTo: do\n  Send jan@acme.example the offer.\n", False),
+                (mail, "To: Piet\n\n  From: Ann <ann@acme.example>\n  To: Jan <j@b.example>\n\nJan Janssen\n", True),
+                (mail, "To: Jan, Piet\n\t<piet@acme.example>\n\nFor Jan Janssen.\n", True),
+                (mail, "To: Piet,\n\tJan Peeters <jp@b.example>\n\nAsk Jan Janssen.\n", False)):
+            with self.subTest(text):
+                write(self.root, path, text)
+                got = [a for _, a in self.attended()]
+                (self.root / path).unlink()
+                self.assertEqual(got, [attended])
+
     def test_attended_is_an_attendee_line_a_mail_header_or_the_file_name(self):
         write(self.root, "archive/meetings/20260905 Call.md",
               '---\nattendees: "Jan, ann@acme.example"\n---\n\nJan Janssen will send it.\n')

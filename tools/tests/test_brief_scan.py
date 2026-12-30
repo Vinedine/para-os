@@ -1193,6 +1193,16 @@ class Health(VaultCase):
         os.utime(self.vault / "triage/20260919 Something - Note.md", (old, old))
         self.assertLess(self.card()["signals"]["triage"]["oldest_days"], 2)
 
+    def test_a_quiet_vault_the_operator_only_stewards_asks_who_should_use_it(self):
+        self.assertIn("my open actions", self.card()["signals"]["last_edit"]["fix"])
+        write(self.home, "operator.json", '{"card": "an-aerts"}')
+        for role, words in (("Member", "my open actions"), ("Steward", "Ask who should be using it.")):
+            write(self.vault, "CLAUDE.md", "# A vault\n\n## Who writes this vault\n\n"
+                  "| Person | Role |\n|---|---|\n"
+                  "| [Jan](areas/network/jan-janssen.md) | Keeper |\n"
+                  f"| [An](areas/network/an-aerts.md) | {role} |\n")
+            self.assertIn(words, self.card()["signals"]["last_edit"]["fix"])
+
     def test_a_pile_of_new_items_reads_watch(self):
         for n in range(20):
             write(self.vault, f"triage/note {n}.md", "x\n")

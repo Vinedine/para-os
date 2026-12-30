@@ -437,16 +437,21 @@ def is_mail(text):
 def records(vault, found, who, today):
     """The newest of the (file, by) records, dated by their file names: the last meeting's
     notes, then what the person attended (named by the file name, or on an attendee line or
-    a mail header, where a short name counts, never a picture), then the rest."""
+    a mail header, where a short name counts) and pictures named for them, such as a chat's
+    screenshot, then the rest."""
     ranked = []
     for f, by in found:
         suffix, day = f["path"].suffix.lower(), f["date"] or date.min
+        # An .eml folds a long header over indented lines; a short name there may be a stranger's.
+        head = re.sub(r"\n[ \t]+", " ", f["text"].partition("\n\n")[0]) if suffix == ".eml" else ""
         attended = suffix not in PICTURES and (by == "file name" or any(
-            who.by(line, f["path"]) for line in ATTENDEE_LINE_RE.findall(f["text"])))
+            who.by(line, f["path"], short) for text, short in ((f["text"], True), (head, False))
+            for line in ATTENDEE_LINE_RE.findall(text)))
         met = attended and day <= today and suffix in (".md", ".txt") and not is_mail(f["text"])
         ranked.append((day if met else date.min, attended, day, f["path"].name, f, by))
     last = max((r[0] for r in ranked), default=date.min)
-    ranked.sort(reverse=True, key=lambda r: (date.min < r[0] == last, *r[1:4]))
+    ranked.sort(reverse=True, key=lambda r: (
+        date.min < r[0] == last, r[1] or r[4]["path"].suffix.lower() in PICTURES, *r[2:4]))
     return [{"path": rel_posix(vault, f["path"]), "date": f["date"] and f["date"].isoformat(),
              "days_ago": (today - f["date"]).days if f["date"] else None, "by": by,
              "attended": attended}

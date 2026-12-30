@@ -64,8 +64,8 @@ if SHARED_DIR.is_dir() and str(SHARED_DIR) not in sys.path:
 
 try:
     from paraos_vault import (  # noqa: E402
-        OPEN_ITEM_CAP, PRIORITY_RANK, WAITING_FLAG_DAYS, read_lines, registry, same_place, scope_of,
-        utf8_stdout,
+        DUE_RE, OPEN_ITEM_CAP, PRIORITY_RANK, WAITING_FLAG_DAYS, read_lines, registry, same_place,
+        scope_of, utf8_stdout,
     )
     from brief_scan import EMPHASIS_RE, SENTENCE_END_RE, first_end  # noqa: E402
     from paraos_pages import (  # noqa: E402
@@ -82,7 +82,8 @@ PAGE = "daily-brief"
 LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 BOLD_LEAD_RE = re.compile(r"^\*\*(.+?)\*\*")
 CLAUSE_END_RE = re.compile(r";| - |" + SENTENCE_END_RE.pattern)
-TOUCH_END_RE = re.compile(";")  # what follows is an older touch; a touch holds names and files
+TOUCH_END_RE = re.compile(";")  # what follows is mostly an older touch; a touch holds names and files
+DUE_END_RE = re.compile(rf"\s*{DUE_RE.pattern}$")
 TIME_RE = re.compile(r"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])")
 DESCRIPTION = ("Daily vault-state dashboard: today, the next 14 days, who owes what, the "
                "pipeline and open actions per project and area.")
@@ -107,17 +108,22 @@ def plain(text):
 def cut(text, end_re=CLAUSE_END_RE):
     """A task cut, never wrapped: its bold lead where it has one, else its first clause,
     then to TEXT_CAP characters at a word boundary (output.md's line rules). `end_re` ends
-    the clause; None leaves only the cap, whose `…` says that more follows."""
+    the clause; None leaves only the cap. A `…` says that more follows, after the cap and
+    after a last touch's clause, and a due date at the end stays."""
     text = EMPHASIS_RE.sub(r"\2", LINK_RE.sub(r"\1", text)).strip()
-    lead = BOLD_LEAD_RE.match(text)
+    lead, more = BOLD_LEAD_RE.match(text), False
     if lead:
         text = lead.group(1).rstrip(".:")
     elif end_re:
-        text = text[:first_end(text, end_re) or None]
+        end = first_end(text, end_re) or len(text)
+        text, more = text[:end], end_re is TOUCH_END_RE and text[end:].strip(" ;")
     text = text.replace("**", "").replace("`", "").strip()
+    due = DUE_END_RE.search(text)
+    due = due.group() if due else ""
+    text = text[:len(text) - len(due)]
     if len(text) > TEXT_CAP:
-        text = text[:TEXT_CAP].rsplit(" ", 1)[0].rstrip(",;:") + "…"
-    return text
+        text, more = text[:TEXT_CAP].rsplit(" ", 1)[0].rstrip(",;:"), True
+    return text + ("…" if more else "") + due
 
 
 def display_name(vault):

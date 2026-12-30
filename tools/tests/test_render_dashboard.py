@@ -193,7 +193,7 @@ class Tasks(DashboardCase):
         got = data(render(json.loads(json.dumps(scan(root, date(2026, 9, 21)))))[1])
         acme = next(i for i in got["pipeline_items"] if i["name"] == "acme")
         self.assertEqual((acme["last_touch"], acme["last_touch_note"], acme["next_step"]),
-                         ("2026-09-14", "An mailed quote.pdf", "Send prices.xlsx to An; she asked twice"))
+                         ("2026-09-14", "An mailed quote.pdf…", "Send prices.xlsx to An; she asked twice"))
 
     def test_a_last_touch_and_a_next_step_keep_a_name_a_file_and_a_bold_opening_whole(self):
         report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
@@ -206,10 +206,22 @@ class Tasks(DashboardCase):
                 item = data(render(report)[1])["pipeline_items"][0]
                 self.assertEqual((item["last_touch_note"], item["next_step"]), (shown, shown))
 
+    def test_a_last_touch_shows_an_ellipsis_only_where_more_follows_and_keeps_its_last_word(self):
+        report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
+        whole = "word " * 19 + "words"
+        for note, shown in (("An mailed quote.pdf; ", "An mailed quote.pdf"), (whole + "; older", whole + "…"),
+                            (whole + " more; older", "word " * 18 + "word…")):
+            with self.subTest(note):
+                report["pipeline_items"][0]["last_touch_note"] = note
+                self.assertEqual(data(render(report)[1])["pipeline_items"][0]["last_touch_note"], shown)
+
     def test_a_next_step_is_cut_only_at_the_cap_with_an_ellipsis(self):
         report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
         for step, shown in (("None dated; call Ann about the offer", "None dated; call Ann about the offer"),
-                            ("None dated; " + "word " * 40, "None dated; " + "word " * 16 + "word…"), (None, "")):
+                            ("Call Ann 📅 2026-10-24 about it", "Call Ann 📅 2026-10-24 about it"),
+                            ("None dated; " + "word " * 40, "None dated; " + "word " * 16 + "word…"),
+                            ("word " * 40 + "📅 2026-10-24", "word " * 19 + "word… 📅 2026-10-24"),
+                            ("word " * 19 + "word 📅 2026-10-24", "word " * 19 + "word 📅 2026-10-24"), (None, "")):
             with self.subTest(step):
                 report["pipeline_items"][0]["next_step"] = step
                 self.assertEqual(data(render(report)[1])["pipeline_items"][0]["next_step"], shown)
