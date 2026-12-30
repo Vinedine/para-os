@@ -46,8 +46,8 @@ try:
         unticked_tasks, utf8_stdout, waiting_on,
     )
     from paraos_vault import (  # noqa: E402
-        DEEP_CLEAN_DUE_DAYS, last_deep_clean, paraos_home_dir, same_place, triage_sources,
-        vault_name)
+        DEEP_CLEAN_DUE_DAYS, last_deep_clean, operator_card, paraos_home_dir, same_place,
+        triage_sources, vault_name, writer)
     from paraos_vault import (  # noqa: E402
         QUIET_DAYS, TEMPLATE_BEHIND, TRIAGE_AGE_DAYS, TRIAGE_PILE, WAITS_PAST_FLAG,
         find_clone, skill_reviews, triage_proposals, vault_marker)
@@ -616,6 +616,8 @@ def health(vault, today, report, paraos_home=None, model=None):
                          "skills": len(reviews), "not_recorded": unrecorded, "other_model": other}
     for key, signal in signals.items():
         signal["fix"] = HEALTH_FIX[key]
+    if (writer(vault, operator_card(paraos_home)) or {}).get("role") == "steward":
+        signals["last_edit"]["fix"] = "Ask who should be using it."
     folders = [name for name in report["triage"] if name.endswith("/")]
     if folders:  # `/para-triage` lists a folder and never asks about it
         signals["triage"]["fix"] = " ".join(

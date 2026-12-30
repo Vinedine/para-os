@@ -516,6 +516,19 @@ class Records(VaultCase):
             "archive/meetings/20260905 Jan Janssen - Whiteboard.jpg", False), (
             "archive/meetings/20260904 Jan Janssen - Photo.heif", False)])
 
+    def test_a_newer_picture_named_for_the_person_is_not_pushed_out_by_older_mail(self):
+        for day in range(1, RECORDS_SHOWN + 2):
+            write(self.root, f"projects/acme/sources/202609{day:02d} Reply.eml", "Cc: jan@acme.example\n")
+        write(self.root, "projects/acme/sources/20260920 Jan Janssen - Teams chat.png", "x")
+        self.assertEqual(self.attended()[0], (
+            "projects/acme/sources/20260920 Jan Janssen - Teams chat.png", False))
+
+    def test_a_long_cc_goes_on_over_the_next_lines(self):
+        write(self.root, "archive/meetings/20260905 Thread.eml",
+              "From: Ann <ann@acme.example>\nCC: Piet <piet@acme.example>,\n"
+              "\tBob <bob@acme.example>, Jan\n\t<jan@acme.example>\nSubject: Berths\n\nHello.\n")
+        self.assertEqual([a for _, a in self.attended()], [True])
+
     def test_attended_is_an_attendee_line_a_mail_header_or_the_file_name(self):
         write(self.root, "archive/meetings/20260905 Call.md",
               '---\nattendees: "Jan, ann@acme.example"\n---\n\nJan Janssen will send it.\n')
