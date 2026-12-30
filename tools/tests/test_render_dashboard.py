@@ -206,9 +206,19 @@ class Tasks(DashboardCase):
                 item = data(render(report)[1])["pipeline_items"][0]
                 self.assertEqual((item["last_touch_note"], item["next_step"]), (shown, shown))
 
+    def test_a_last_touch_shows_an_ellipsis_only_where_more_follows_and_keeps_its_last_word(self):
+        report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
+        whole = "word " * 19 + "words"
+        for note, shown in (("An mailed quote.pdf; ", "An mailed quote.pdf"), (whole + "; older", whole + "…"),
+                            (whole + " more; older", "word " * 18 + "word…")):
+            with self.subTest(note):
+                report["pipeline_items"][0]["last_touch_note"] = note
+                self.assertEqual(data(render(report)[1])["pipeline_items"][0]["last_touch_note"], shown)
+
     def test_a_next_step_is_cut_only_at_the_cap_with_an_ellipsis(self):
         report = json.loads(json.dumps(scan(build_people_vault(Path(self.tmp.name) / "people"), date(2026, 9, 21))))
         for step, shown in (("None dated; call Ann about the offer", "None dated; call Ann about the offer"),
+                            ("Call Ann 📅 2026-10-24 about it", "Call Ann 📅 2026-10-24 about it"),
                             ("None dated; " + "word " * 40, "None dated; " + "word " * 16 + "word…"),
                             ("word " * 40 + "📅 2026-10-24", "word " * 19 + "word… 📅 2026-10-24"),
                             ("word " * 19 + "word 📅 2026-10-24", "word " * 19 + "word 📅 2026-10-24"), (None, "")):

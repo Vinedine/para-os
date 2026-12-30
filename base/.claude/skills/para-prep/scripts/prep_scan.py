@@ -61,8 +61,8 @@ SECTION_RE = re.compile(r"^[ \t]*#{2,6}\s", re.MULTILINE)
 NAME_SEP = r"[\s,.'-]+"
 MAIL_LINE_RE = re.compile(r"^[\s>*_-]*(from|to|sent|received|subject|date)[\s*_]*:",
                           re.IGNORECASE | re.MULTILINE)
-ATTENDEE_LINE_RE = re.compile(r"^[\s>*_-]*(?:attendees|participants|present|from|to|cc)[\s*_]*:.*"
-                              r"(?:\n[ \t]+\S.*@.*)*$", re.IGNORECASE | re.MULTILINE)
+ATTENDEE_LINE_RE = re.compile(r"^[\s>*_-]*(?:attendees|participants|present|from|to|cc)[\s*_]*:.*$",
+                              re.IGNORECASE | re.MULTILINE)
 
 
 # --------------------------------------------------------------------------------- names
@@ -442,8 +442,11 @@ def records(vault, found, who, today):
     ranked = []
     for f, by in found:
         suffix, day = f["path"].suffix.lower(), f["date"] or date.min
+        # An .eml folds a long header over indented lines; a short name there may be a stranger's.
+        head = re.sub(r"\n[ \t]+", " ", f["text"].partition("\n\n")[0]) if suffix == ".eml" else ""
         attended = suffix not in PICTURES and (by == "file name" or any(
-            who.by(line, f["path"]) for line in ATTENDEE_LINE_RE.findall(f["text"])))
+            who.by(line, f["path"], short) for text, short in ((f["text"], True), (head, False))
+            for line in ATTENDEE_LINE_RE.findall(text)))
         met = attended and day <= today and suffix in (".md", ".txt") and not is_mail(f["text"])
         ranked.append((day if met else date.min, attended, day, f["path"].name, f, by))
     last = max((r[0] for r in ranked), default=date.min)

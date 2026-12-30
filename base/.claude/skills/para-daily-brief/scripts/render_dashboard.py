@@ -111,19 +111,19 @@ def cut(text, end_re=CLAUSE_END_RE):
     the clause; None leaves only the cap. A `…` says that more follows, after the cap and
     after a last touch's clause, and a due date at the end stays."""
     text = EMPHASIS_RE.sub(r"\2", LINK_RE.sub(r"\1", text)).strip()
-    lead = BOLD_LEAD_RE.match(text)
+    lead, more = BOLD_LEAD_RE.match(text), False
     if lead:
         text = lead.group(1).rstrip(".:")
     elif end_re:
-        end = first_end(text, end_re)
-        text = text[:end or None] + ("…" if end and end_re is TOUCH_END_RE else "")
+        end = first_end(text, end_re) or len(text)
+        text, more = text[:end], end_re is TOUCH_END_RE and text[end:].strip(" ;")
     text = text.replace("**", "").replace("`", "").strip()
     due = DUE_END_RE.search(text)
     due = due.group() if due else ""
     text = text[:len(text) - len(due)]
     if len(text) > TEXT_CAP:
-        text = text[:TEXT_CAP].rsplit(" ", 1)[0].rstrip(",;:") + "…"
-    return text + due
+        text, more = text[:TEXT_CAP].rsplit(" ", 1)[0].rstrip(",;:"), True
+    return text + ("…" if more else "") + due
 
 
 def display_name(vault):
