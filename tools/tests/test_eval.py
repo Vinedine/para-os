@@ -698,7 +698,11 @@ class Commands(unittest.TestCase):
             events = [{"type": "system", "subtype": "init", "model": "m"},
                       {"type": "assistant", "message": {"content": uses}},
                       {"type": "user", "message": {"content": "a printed secret"}}]
-            trace.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+            odd = ['"text"', "{broken", '{"message": "x"}', json.dumps({"message": {"content": [
+                {"type": "tool_use", "name": "Bash", "input": None}]}}),
+                json.dumps({"message": {"content": [
+                    {"type": "tool_use", "name": "Bash", "input": {"command": "last \ud800"}}]}})]
+            trace.write_text("\n".join([*map(json.dumps, events), *odd]), encoding="utf-8")
             result = {"cases": [{"name": "a", "arms": {"with": [
                 {"score": 1, "tracePath": str(trace)}, {"score": 0, "tracePath": None}]}}]}
             write(out, "aggregate-result.json", json.dumps(result))
@@ -707,6 +711,7 @@ class Commands(unittest.TestCase):
             text = (out / "commands.md").read_text(encoding="utf-8")
         self.assertIn("## a, with, trial 1, score 1", text)
         self.assertIn("echo *** one", text)
+        self.assertIn("last ?", text)   # a line of another shape hides no later command
         self.assertNotIn("trial 2", text)
         self.assertNotIn("secret", text)
 

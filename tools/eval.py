@@ -205,14 +205,16 @@ def trace_commands(path):
     """Every shell command a kept trace holds, in order; the plan's own keys never appear."""
     out = []
     try:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                content = (json.loads(line).get("message") or {}).get("content")
-                for part in content if isinstance(content, list) else []:
-                    if part.get("type") == "tool_use" and part.get("name") in SHELLS:
-                        out.append(str(part.get("input", {}).get("command", "")))
-    except (OSError, TypeError, ValueError, AttributeError):
-        pass
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").split("\n")
+    except (OSError, TypeError):
+        return out
+    for line in lines:
+        try:
+            content = json.loads(line)["message"]["content"]
+            out += [str(part["input"]["command"]) for part in content
+                    if part["type"] == "tool_use" and part["name"] in SHELLS]
+        except (KeyError, TypeError, ValueError):
+            continue   # a line of another shape holds no command
     for key in filter(None, map(os.environ.get, KEYS)):
         out = [c.replace(key, "***") for c in out]
     return out
@@ -230,7 +232,7 @@ def write_commands(out_dir):
                     text.append(f"## {c.get('name')}, {arm}, trial {i}, score {r.get('score')}\n")
                     text += [f"```bash\n{command}\n```\n" for command in commands]
     if text:
-        (out_dir / "commands.md").write_text("\n".join(text), encoding="utf-8")
+        (out_dir / "commands.md").write_text("\n".join(text), encoding="utf-8", errors="replace")
 
 
 def read_result(out_dir):
