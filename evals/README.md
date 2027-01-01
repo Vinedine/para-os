@@ -109,7 +109,8 @@ change that keeps every pass and costs more, or a cut that costs less. It append
 history. Without `--case` or `--tag` it runs the cases the change touches and prints the rule
 that picked each (`touched_cases` in `tools/eval.py`). A skill's description can also change
 which skill another case's prompt reaches: add such cases with `--case`. Add `-- --keep-temp` to
-keep each run's `trace.jsonl`, which is the only way to see why a regex grader failed.
+keep each run's `trace.jsonl`, which is the only way to see why a regex grader failed; the
+results then hold `commands.md`, every shell command each trial ran, in CI too.
 
 Read the failures on both sides before blaming the change. The `para-triage` prose cut
 (9,088 to 6,410 words) scored the same or better on every case, and the failures it did show

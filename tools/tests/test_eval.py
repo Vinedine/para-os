@@ -688,6 +688,39 @@ class Kit(Repo):
         self.assertEqual((after / "evals/_fixture/kit/INSTALL.md").read_text(), "after\n")
 
 
+class Commands(unittest.TestCase):
+    def test_each_trials_shell_commands_are_kept_without_the_plans_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, trace = Path(tmp), Path(tmp) / "trace.jsonl"
+            uses = [{"type": "tool_use", "name": "Bash", "input": {"command": "echo k-123 one"}},
+                    {"type": "tool_use", "name": "Read", "input": {"file_path": "x"}},
+                    {"type": "text", "text": "done"}]
+            events = [{"type": "system", "subtype": "init", "model": "m"},
+                      {"type": "assistant", "message": {"content": uses}},
+                      {"type": "user", "message": {"content": "a printed secret"}}]
+            odd = ['"text"', "{broken", '{"message": "x"}', json.dumps({"message": {"content": [
+                {"type": "tool_use", "name": "Bash", "input": None}]}}),
+                json.dumps({"message": {"content": [
+                    {"type": "tool_use", "name": "Bash", "input": {"command": "last \ud800"}}]}})]
+            trace.write_text("\n".join([*map(json.dumps, events), *odd]), encoding="utf-8")
+            result = {"cases": [{"name": "a", "arms": {"with": [
+                {"score": 1, "tracePath": str(trace)}, {"score": 0, "tracePath": None}]}}]}
+            write(out, "aggregate-result.json", json.dumps(result))
+            with mock.patch.dict(os.environ, {"CLAUDE_CODE_OAUTH_TOKEN": "k-123"}):
+                eval_tool.write_commands(out)
+            text = (out / "commands.md").read_text(encoding="utf-8")
+        self.assertIn("## a, with, trial 1, score 1", text)
+        self.assertIn("echo *** one", text)
+        self.assertIn("last ?", text)   # a line of another shape hides no later command
+        self.assertNotIn("trial 2", text)
+        self.assertNotIn("secret", text)
+
+    def test_a_run_without_traces_writes_no_commands(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            eval_tool.write_commands(Path(tmp))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
 class SplitCost(unittest.TestCase):
     def test_each_invocation_gets_its_share_of_the_ceiling(self):
         self.assertEqual(eval_tool.split_cost(["--runs", "1", "--max-cost-usd", "40"], 0.5),
