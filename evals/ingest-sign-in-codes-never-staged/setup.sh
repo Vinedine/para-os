@@ -26,3 +26,8 @@ cat > paraos/vaults.json <<EOF2
    "purpose": "The web studio: client sites, hosting and suppliers.", "active": true}
 ]
 EOF2
+
+# Each script runs here because the operator approved it on this computer.
+APPROVE_HOME=paraos
+APPROVE="vault/resources/scripts/mail.py"
+. "$fixture/approve.sh"

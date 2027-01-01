@@ -62,6 +62,9 @@ MANIFEST = {
 # case that needs a shell fails, and a "never writes" grader passes for the wrong reason.
 GATED = ("Bash", "PowerShell", "Write", "Edit", "WebFetch")
 
+SHELLS = ("Bash", "PowerShell")
+KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")   # what a run may be paid with
+
 REGRESSION = "regression"   # the tag of a case that must pass every trial
 TRIALS = 3                  # a comparison's trials per side, and how many it adds on a difference
 HISTORY = "history.jsonl"   # beside the run folders
@@ -196,6 +199,38 @@ def run_model(result):
               for c in result.get("cases", []) for r in c.get("arms", {}).get("with", [])}
     return (", ".join(sorted(m for m in models if m))
             or result.get("suite", {}).get("modelOverride", "?"))
+
+
+def trace_commands(path):
+    """Every shell command a kept trace holds, in order; the plan's own keys never appear."""
+    out = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                content = (json.loads(line).get("message") or {}).get("content")
+                for part in content if isinstance(content, list) else []:
+                    if part.get("type") == "tool_use" and part.get("name") in SHELLS:
+                        out.append(str(part.get("input", {}).get("command", "")))
+    except (OSError, TypeError, ValueError, AttributeError):
+        pass
+    for key in filter(None, map(os.environ.get, KEYS)):
+        out = [c.replace(key, "***") for c in out]
+    return out
+
+
+def write_commands(out_dir):
+    """`commands.md` beside a run's result: each trial's shell commands, where --keep-temp kept
+    its trace. A trace itself stays out of the results: it holds what every command printed."""
+    text = []
+    for c in (read_result(out_dir) or {}).get("cases", []):
+        for arm, runs in c.get("arms", {}).items():
+            for i, r in enumerate(runs, 1):
+                commands = trace_commands(r.get("tracePath"))
+                if commands:
+                    text.append(f"## {c.get('name')}, {arm}, trial {i}, score {r.get('score')}\n")
+                    text += [f"```bash\n{command}\n```\n" for command in commands]
+    if text:
+        (out_dir / "commands.md").write_text("\n".join(text), encoding="utf-8")
 
 
 def read_result(out_dir):
@@ -548,6 +583,7 @@ def run_harness(claude, cmd, cases, out_dir, workdir, only=None, source=None, dr
         print(" ".join(run))
         if not dry_run:
             code = max(code, subprocess.run(run, cwd=str(plugin)).returncode)
+            write_commands(part)
     if len(groups) > 1 and not dry_run:
         merge_results(out_dir, parts)
     return code
