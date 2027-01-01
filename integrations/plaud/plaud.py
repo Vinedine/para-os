@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """plaud.py - pull recent Plaud recordings (AI summary + transcript) into a vault's triage/.
-para-os-integration: plaud 2026.12.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
+para-os-integration: plaud 2027.01.02 - see CHANGELOG.md; /para-upgrade reports drift against this line.
 
 Plaud (plaud.ai) is a wearable recorder (NotePin, Note); its app transcribes and summarises every
 recording. Drop this file in <vault>/resources/scripts/ and run it there. By default every

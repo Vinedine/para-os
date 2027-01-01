@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """pocket.py - pull recent Pocket recordings (AI summary + transcript) into a vault's triage/.
-para-os-integration: pocket 2026.12.01 - see CHANGELOG.md; /para-upgrade reports drift against this line.
+para-os-integration: pocket 2027.01.02 - see CHANGELOG.md; /para-upgrade reports drift against this line.
 
 Pocket (heypocket.com) is a wearable recorder; its app transcribes and summarises every
 conversation. Drop this file in <vault>/resources/scripts/ and run it there. By default every

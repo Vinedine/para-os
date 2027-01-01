@@ -14,6 +14,11 @@ Revisions are `YYYY.MM.NN`: the year and month a revision shipped, then its zero
 
 **One legacy label.** The first revision shipped as `2026.08` and was renumbered `2026.08.01`: a vault stamped `2026.08` is already on `2026.08.01`, collects only the entries after it, and is restamped.
 
+## 2027.01.02
+
+- Where `## Triage sources` names a script, and only after this run has copied its scripts, list them with the shared library's `paraos_vault.py scripts --vault <root>`, say of each whether it is the kit's own copy, and record the ones the operator says yes to with `--approve <sha256>`, or the next run leaves them out: `$PARAOS_HOME/approved-scripts.json` (#1375)
+- In a vault with a `granola.config.json`, `plaud.config.json` or `pocket.config.json`, check that `meetings_subdir` is a folder inside the vault and each `route` target the folder name of a vault beside it, or `.`, since any other value now stops the run: `resources/scripts/` (#1377)
+
 ## 2027.01.01
 
 - In a vault that declares the activity module, first bring the clone to `<clone.commit>` (`git -C <clone> merge --ff-only <clone.commit>`), then run `addons/activity/pipeline/activity_install.py --vault <vault> --commit <clone.commit>` from the clone, which puts the one hook form every vault now carries: `.claude/settings.json` (#1198)
