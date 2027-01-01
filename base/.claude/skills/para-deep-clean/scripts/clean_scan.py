@@ -817,7 +817,8 @@ def changed_on(vault, rel, tracked):
     else:
         return None
     if (rel in tracked or any(t.startswith(rel + "/") for t in tracked)) and not git(
-            vault, ["status", "--porcelain", "--untracked-files=no", "--", rel]):
+            vault, ["status", "--porcelain", "--ignore-submodules=all",
+                    "--untracked-files=no", "--", rel]):
         day = (git(vault, ["log", "-1", "--format=%cs", "--", rel]) or "").strip()
         if day:
             return day

@@ -791,23 +791,27 @@ def resolve_entity(vault, query, buckets=("projects", "areas")):
 # Windows looks for `git` in the current folder before PATH, and that folder is often a vault.
 os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
 
-# Settings that name a program git starts on a read or a commit.
+# Settings that name a program git starts on a read or a commit, or make a read fetch.
 STARTS_PROGRAM_RE = re.compile(
     r"filter\..*\.(clean|smudge|process)|diff\.external|diff\..*\.(command|textconv)|"
-    r"gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand", re.IGNORECASE | re.DOTALL)
+    r"gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand|"
+    r"extensions\.partialclone|remote\..*\.(promisor|partialclonefilter)",
+    re.IGNORECASE | re.DOTALL)
 
 
 @lru_cache(maxsize=None)
 def starts_programs(directory):
     """Whether the repository at `directory` names, in settings of its own, a program git would
-    start, or cannot list them. A folder several people sync can bring one in; the operator's
-    own are global."""
-    done = subprocess.run(["git", "-C", directory, "config", "--list", "--show-scope",
-                           "--name-only", "-z"], capture_output=True, timeout=30)
+    start, or cannot list them. A folder several people sync can bring one in. One that the
+    operator's own settings hold as well (`git lfs install --local`) is theirs."""
+    done = subprocess.run(["git", "-C", directory, "config", "--list", "--show-scope", "-z"],
+                          capture_output=True, timeout=30)
     fields = done.stdout.decode("utf-8", errors="replace").split("\0")
+    rows = list(zip(fields[0::2], fields[1::2]))
+    own = {row for scope, row in rows if scope not in ("local", "worktree")}
     return done.returncode != 0 or any(
-        scope in ("local", "worktree") and STARTS_PROGRAM_RE.fullmatch(key)
-        for scope, key in zip(fields[0::2], fields[1::2]))
+        row not in own and STARTS_PROGRAM_RE.fullmatch(row.split("\n", 1)[0])
+        for _, row in rows)
 
 
 def git_bytes(directory, args):
@@ -850,7 +854,8 @@ def git(vault, args):
 
 # git quotes a path holding anything outside ASCII as an octal-escaped C string unless told
 # not to, and a vault names its files in the operator's own language.
-UNQUOTED_STATUS = ["-c", "core.quotePath=false", "status", "--porcelain"]
+# A repository inside this one has settings of its own, so status does not look into it.
+UNQUOTED_STATUS = ["-c", "core.quotePath=false", "status", "--porcelain", "--ignore-submodules=all"]
 
 
 def git_status_lines(vault, args=()):

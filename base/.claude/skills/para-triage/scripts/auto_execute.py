@@ -417,7 +417,7 @@ def filing_refusal(root, d, item, entities):
         return f"{name or 'no name'} is not a bare file name with the item's extension"
     if instructs_sessions(root / target):
         return f"{name} is a name sessions read as instructions"
-    if not is_under(same_place(root / entity), same_place(root)):
+    if not is_under(same_place(root / target), same_place(root)):
         return f"{entity} leads outside the vault"
     if (root / target).exists():
         return f"{target} exists"
@@ -446,6 +446,7 @@ def page_refusal(root, page, kind, entities, ours):
                         any(page.startswith(f"{f}/") for f in never_folders(root))):
         return f"{page} does not take every action"
     if page not in ours and git(root, ["--literal-pathspecs", "status", "--porcelain",
+                                       "--ignore-submodules=all",
                                        "--ignored", "--", page]) != "":
         return f"{page} has changes git has not committed"
     return None
@@ -695,9 +696,10 @@ def run(args):
     if (state.home / "auto-triage.off").exists():
         raise Refused("the kill switch auto-triage.off exists: nothing runs unattended")
     decisions_file = Path(args.decisions)
-    if not decisions_file.name.endswith("-decisions.json") or \
+    if decisions_file.name != f"{state.vault}-decisions.json" or \
             same_place(decisions_file.parent) != same_place(state.proposals.parent):
-        raise Refused(f"{decisions_file} is no <vault>-decisions.json in {state.proposals.parent}")
+        raise Refused(f"{decisions_file} is not {state.vault}-decisions.json in "
+                      f"{state.proposals.parent}")
     if decisions_file.is_file() and \
             decisions_file.stat().st_mtime < Path(args.scan).stat().st_mtime:
         decisions_file.unlink()
@@ -736,7 +738,8 @@ def run(args):
         elif action not in on:
             why = f"{action} is not switched on for this vault"
         elif action in (FILE_IT, *LINES) and not git_vault:
-            why = f"{action} runs only in a vault whose root is a git working tree"
+            why = (f"{action} runs only in a vault whose root is a git working tree, with no "
+                   "program named in its own git settings")
         elif action == FILE_IT:
             why = filing_refusal(vault_root, d, name, entities)
         elif action in LINES and not (note or {}).get("mail_note"):

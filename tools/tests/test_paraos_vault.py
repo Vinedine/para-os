@@ -424,6 +424,31 @@ class Git(VaultCase):
                 self.assertFalse(ran.exists())
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_a_repository_inside_the_vault_starts_no_command_either(self):
+        inner, ran = self.planted(filter__x__clean="echo x > '{ran}'; cat")
+        outer = self.root / "outer"
+        outer.mkdir()
+        shutil.move(str(inner), str(outer / "inner"))
+        write(outer, ".gitmodules", '[submodule "inner"]\n\tpath = inner\n\turl = ./inner\n\tignore = none\n')
+        for args in (["init", "-q"], ["add", "-A"]):
+            subprocess.run(["git", "-C", str(outer), *args], check=True, capture_output=True)
+        ran.unlink(missing_ok=True)
+        self.assertIsNotNone(git_untracked(outer, "."))
+        self.assertFalse(ran.exists())
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_a_read_fetches_nothing(self):
+        repo, _ = self.planted(remote__origin__promisor="true")
+        self.assertIsNone(git(repo, ["log", "-1"]))
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_a_program_the_operators_own_settings_name_too_is_no_reason_to_refuse(self):
+        repo, _ = self.planted(filter__x__clean="cat")
+        own = write(self.root, "own.config", '[filter "x"]\n\tclean = cat\n')
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(own)}):
+            self.assertIn("a.md", git(repo, ["status", "--porcelain"]))
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_a_hook_in_the_repository_does_not_run_on_a_read(self):
         repo, ran = self.planted(core__hooksPath=".git/hooks")
         hook = write(repo, ".git/hooks/post-index-change", f"#!/bin/sh\necho x > '{ran.as_posix()}'\n")
