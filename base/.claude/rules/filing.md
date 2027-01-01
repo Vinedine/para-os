@@ -13,7 +13,7 @@ Every file takes the core's one pattern, `YYYYMMDD <Who> - <Description>.<ext>`.
 - **A date in a name is the document's own** (issue, signing, inspection), never its arrival; the party is the most identifying one; the description is the document type, ending in any reference number.
 - **A document attesting to a period files under the period it covers**: an annual attestation is `YYYY - <Issuer> - <Person>.<ext>`, the year the one covered, not the one issued.
 - **A machine-generated export keeps its system's name**; a second of that name takes a numeric suffix (`statement-2.csv`).
-- **An executed filing rule outranks everything above.** Where a vault script names and files a document type, run it and never file that type by hand: `/para-triage` runs the script instead of proposing a name. The vault's `CLAUDE.md` names each such script in one line.
+- **An executed filing rule outranks everything above.** Where a vault script names and files a document type, run it, after the yes `/para-triage` asks for before its dry run, and never file that type by hand: `/para-triage` runs the script instead of proposing a name. The vault's `CLAUDE.md` names each such script in one line.
 
 ## Where it lives
 

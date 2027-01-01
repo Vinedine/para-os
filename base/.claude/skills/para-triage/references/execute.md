@@ -8,7 +8,7 @@
 - **Delete** per [operating-discipline.md](../../para-shared/operating-discipline.md#deleting-a-file), after the same re-check and repoint.
 - **Create entity**: `/para-new` runs first and settles the entity; the item then files or [folds](filing.md#choose-a-destination-and-a-name-step-4) into whatever entity it ends on, or stays.
 - **Extract** outside the vault; **Split** by copying pages, never re-rendering them (`pypdf`'s `PdfWriter.add_page`).
-- **Run vault script**: dry run first. A script acting on a whole folder acts on declined items too: move them out of its scope, or pass a file list, before `--write`. The triage copy's delete follows its own approval and an MD5 match against the script's copy.
+- **Run vault script**: dry run first, and even that only on the operator's yes to the script as it stands now. A script acting on a whole folder acts on declined items too: move them out of its scope, or pass a file list, before `--write`. The triage copy's delete follows its own approval and an MD5 match against the script's copy.
 - **Rotation** rewrites the pixels, keeping the format.
 
 ## Connector items
