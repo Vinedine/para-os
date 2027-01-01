@@ -8,6 +8,32 @@ The step-by-step instructions `/para-upgrade` follows live in [CHANGELOG.md](CHA
 
 ---
 
+## 2027.01.02
+
+A small revision soon after the last one, about safety only. If you have not upgraded to 2027.01.01 yet, one run brings you both.
+
+### Highlights
+
+- **A script in a knowledge base runs only after your yes.** Meeting notes and some mailboxes come in through small scripts that sit in the knowledge base itself, where everyone who can write in it can change them. Each one now waits until you approve it on your computer, and waits again when it changes, also when an upgrade brings a newer one.
+- **What points at another computer stays closed.** Links, folders and scripts that point at another computer are no longer opened by the scans and the activity log, since on Windows opening one tells that computer who you are.
+
+### Safer by default
+
+- **What a stranger writes stays text.** A name in an invitation, the name of a file somebody sent you and the title of a meeting no longer reach a command as anything but plain text. Your Outlook sign-in goes to Microsoft only, and a script that arrived in your inbox is never taken for one you installed.
+- **Meeting notes stay in your knowledge bases.** The Granola, Plaud and Pocket scripts stop, and say why, when their settings name a folder outside the knowledge base.
+
+### Fixes
+
+- **The monthly cleanup no longer gets stuck on a long number.** A very long row of digits could keep its search for phone numbers busy for hours.
+
+### What to do
+
+1. Ask Claude to pull the newest para-os, then run `/para-upgrade`.
+2. Say yes or no to each script it shows you. Until you do, meeting notes and mail that come in through a script stay where they are. A run looks back a limited time, so don't leave it for weeks.
+3. If you use a knowledge base on a second computer, or share it with others, each computer asks for its own yes: ask Claude there to show the scripts that wait for approval.
+
+Full details: [CHANGELOG.md at this tag](https://github.com/Vinedine/para-os/blob/2027.01.02/CHANGELOG.md).
+
 ## 2027.01.01
 
 ### Highlights
