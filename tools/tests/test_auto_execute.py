@@ -71,7 +71,8 @@ class Executor(unittest.TestCase):
             triage_scan.main(["--vault", str(self.vault), "--paraos-home", str(self.home)])
         return json.loads(out.getvalue())["saved_to"]
 
-    def decide(self, rows, name="north-decisions.json"):
+    def decide(self, rows, name=None):
+        name = name or f"{self.vault.name}-decisions.json"
         return write(self.home, f"cache/triage/{name}", json.dumps(rows))
 
     def switch_on(self, *actions):

@@ -696,7 +696,7 @@ def run(args):
     if (state.home / "auto-triage.off").exists():
         raise Refused("the kill switch auto-triage.off exists: nothing runs unattended")
     decisions_file = Path(args.decisions)
-    if decisions_file.name != f"{state.vault}-decisions.json" or \
+    if decisions_file.name.casefold() != f"{state.vault}-decisions.json".casefold() or \
             same_place(decisions_file.parent) != same_place(state.proposals.parent):
         raise Refused(f"{decisions_file} is not {state.vault}-decisions.json in "
                       f"{state.proposals.parent}")
