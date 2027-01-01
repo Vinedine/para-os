@@ -74,7 +74,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paraos_vault import (  # noqa: E402
-    CELL_MARKS_RE, HEADING_RE, is_separator_row, live_lines, paraos_home_dir, read_json, read_lines,
+    CELL_MARKS_RE, HEADING_RE, is_separator_row, leaves_vault, live_lines, paraos_home_dir, read_json, read_lines,
     table_cells, utf8_stdout,
 )
 
@@ -353,7 +353,7 @@ def _page_json(stdout):
 
 def run_page(vault, row, scan, out_dir, paraos_home=None):
     vault = Path(vault).resolve()
-    script = (vault / row["script"]).resolve()
+    script = vault / row["script"]
     page = script.stem
     publish = publish_choice(vault, page, paraos_home)
     out = (local_page(vault, page, paraos_home) if publish == "local"
@@ -361,7 +361,7 @@ def run_page(vault, row, scan, out_dir, paraos_home=None):
     entry = {"page": page, "script": row["script"], "out": out.as_posix(), "publish": publish,
              "title": None, "description": None, "url": remembered_url(vault, page, paraos_home),
              "error": None}
-    if not script.is_file():
+    if leaves_vault(row["script"]) or not script.is_file():
         entry["error"] = f"no script at {row['script']}"
         return entry
     if out.is_relative_to(vault):

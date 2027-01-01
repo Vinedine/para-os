@@ -42,7 +42,7 @@ from triage_scan import (
     _routed_from_ledger,
 )
 
-from paraos_vault import changed, registry  # noqa: E402  (on the path by triage_scan's guard)
+from paraos_vault import approve_scripts, changed, registry, vault_scripts  # noqa: E402  (on the path by triage_scan's guard)
 from paraos_mail import thread_hash  # noqa: E402
 
 SCRIPT = SCRIPTS / "triage_scan.py"
@@ -506,11 +506,14 @@ else:
 
 class SyncRuns(VaultCase):
 
-    def sync(self, count, mode):
+    def sync(self, count, mode, approve=True):
         write(self.root, "CLAUDE.md", sources_claude_md([
             "| notes | sync-script | `resources/scripts/notes-sync.py` | Meetings. |"]))
         write(self.root, "resources/scripts/notes-sync.py", SYNC)
         write(self.root, "resources/scripts/count.txt", str(count))
+        if approve:
+            approve_scripts(self.root, [r["sha256"] for r in vault_scripts(self.root, self.home)],
+                            self.home)
         report = plan(self.root, str(self.home), NOW, None, sync=mode)
         return report["sources"]["rows"][0]["sync"], [i["name"] for i in report["items"]["loose"]]
 
@@ -524,6 +527,11 @@ class SyncRuns(VaultCase):
         self.assertEqual(self.sync(3, "write"), (
             {"vault": "Alpha", "script": "resources/scripts/notes-sync.py", "would_write": 3,
              "written": 3, "error": None}, ["meetings.md"]))
+
+    def test_a_script_nobody_approved_is_not_run(self):
+        record, loose = self.sync(3, "write", approve=False)
+        self.assertEqual((record["would_write"], record["written"], loose), (None, 0, []))
+        self.assertIn("waits for your yes", record["error"])
 
     def test_a_dry_sync_writes_nothing(self):
         record, loose = self.sync(3, "dry")

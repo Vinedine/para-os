@@ -39,7 +39,7 @@ python3 "<scripts>/ingest_scan.py" prepare --mode write   # or preview; --days N
 
 Exit 2 with no registry: there is nothing to ingest for. Say so, point at the template in the layer README, and stop; never infer the vault list from a folder. The registry's schema: [references/registry.md](references/registry.md).
 
-Say the plan before going on: `totals` as N vaults, N mailboxes, N script runs, every entry in `errors`, and each `drives` entry as one failure naming the drive. An error never stops the run.
+Say the plan before going on: `totals` as N vaults, N mailboxes, N script runs, every entry in `errors`, and each `drives` entry as one failure naming the drive. An error never stops the run. A script that waits for a yes is the operator's to approve, as [sources.md](../para-triage/references/sources.md) says; a run with nobody there only reports it.
 
 ### Step 2: Fetch each connector mailbox once
 

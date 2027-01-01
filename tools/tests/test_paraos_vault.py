@@ -42,6 +42,7 @@ from paraos_vault import (
 )
 from paraos_vault import kit_files, never_folders, vault_checkbox_rows, vault_paths  # noqa: E402
 from paraos_vault import instructs_sessions  # noqa: E402
+from paraos_vault import approve_scripts, leaves_vault, resolve_script, vault_scripts  # noqa: E402
 from paraos_clone import changelog_entries, entries_between  # noqa: E402
 
 SCRIPT = SCRIPTS / "paraos_vault.py"
@@ -1667,6 +1668,20 @@ class Links(VaultCase):
                           "[g](brief.md)"])
         self.assertEqual([href for _, href, _ in extract_links(text)], ["brief.md"])
 
+    def test_a_link_to_another_computer_is_not_a_vault_path(self):
+        text = "\n".join(["[a](//host.example/share/a.pdf)", r"[b](\\host.example\share\b.pdf)",
+                          "[c](%2F%2Fhost.example/share/c.pdf)", r"[d](/\host.example/share/d.pdf)",
+                          "[e](< //host.example/share/e.pdf>)", "[g](brief.md)"])
+        self.assertEqual([href for _, href, _ in extract_links(text)], ["brief.md"])
+
+    def test_the_dangling_check_opens_no_other_computer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp), "triage/mail.md", "[offer](//host.example/share/offer.pdf) [x](gone.md)\n")
+            with mock.patch("paraos_vault.link_target_exists", return_value=False) as opened:
+                rows = dangling_links(tmp)
+        self.assertEqual([r["href"] for r in rows], ["gone.md"])
+        self.assertEqual(opened.call_count, 1)
+
     def test_a_placeholder_href_is_a_template_quoted_in_prose(self):
         text = "[x](projects/<name>/brief.md) and [y](projects/real/brief.md)"
         self.assertEqual([href for _, href, _ in extract_links(text)],
@@ -1728,19 +1743,19 @@ class Dangling(VaultCase):
         self.assertEqual(dangling_links(self.root), [])
 
     def test_a_target_the_os_cannot_stat_is_dangling_not_a_crash(self):
-        # Windows raises OSError for an unreachable UNC share, where Path.exists() is
-        # documented to say False; a link to one used to stop the scan with a traceback.
-        write(self.root, "README.md", "[share](//nohost/share/x.md) and [gone](gone.md)\n")
+        # Windows raises OSError for a drive that went away, where Path.exists() is
+        # documented to say False; a link onto one used to stop the scan with a traceback.
+        write(self.root, "README.md", "[share](held/x.md) and [gone](gone.md)\n")
         real = Path.exists
 
         def exists(path, *args, **kwargs):
-            if "nohost" in path.as_posix():
+            if "held" in path.as_posix():
                 raise OSError(53, "The network path was not found")
             return real(path, *args, **kwargs)
 
         with mock.patch.object(Path, "exists", exists):
             got = dangling_links(self.root)
-        self.assertEqual([g["href"] for g in got], ["//nohost/share/x.md", "gone.md"])
+        self.assertEqual([g["href"] for g in got], ["held/x.md", "gone.md"])
 
     def test_a_broken_link_inside_a_fence_is_a_sample(self):
         write(self.root, "README.md", "```\n[x](projects/nothing/brief.md)\n```\n")
@@ -3126,6 +3141,86 @@ class Locale(VaultCase):
 
 
 # ------------------------------------------------------------------- a para-os clone
+
+
+class DeclaredPaths(VaultCase):
+    """A folder or script a vault's own text names is opened only where it is in the vault."""
+
+    OUTSIDE = (r"\\host.example\share", "//host.example/share", "C:/elsewhere", "/elsewhere", "../elsewhere")
+
+    def test_what_leaves_the_vault(self):
+        for path in self.OUTSIDE:
+            self.assertTrue(leaves_vault(path), path)
+        for path in ("areas/crm", "resources/ideas/<company>/", "projects/a..b", ""):
+            self.assertFalse(leaves_vault(path), path)
+
+    def test_a_never_folder_outside_the_vault_is_dropped(self):
+        rows = "\n".join(f"| `{p}/` | never | x |" for p in self.OUTSIDE if not p.startswith("/"))
+        write(self.root, "CLAUDE.md", "# V\n\n### Where a checkbox may live\n\n| Bucket | `actions.md` | State |\n"
+              f"|---|---|---|\n{rows}\n| `areas/crm/` | never | x |\n")
+        self.assertEqual(never_folders(self.root), ["areas/crm"])
+
+    def test_a_stage_home_outside_the_vault_is_no_home(self):
+        for path in self.OUTSIDE:
+            write(self.root, "CLAUDE.md", "# V\n\n## Deal lifecycle\n\n| Stage | PARA home |\n|---|---|\n"
+                  f"| Lead | `{path}/leads.md` (row) |\n")
+            stage = lifecycles(self.root)[0]["stages"][0]
+            self.assertEqual((stage["home"], stage["row"]), ("", False), path)
+
+    def test_a_script_outside_the_vault_is_not_looked_for(self):
+        with mock.patch.object(Path, "is_file", return_value=False) as opened:
+            for path in self.OUTSIDE:
+                self.assertIsNone(resolve_script(self.root, path + "/x.py"))
+        opened.assert_not_called()
+
+
+class VaultScripts(VaultCase):
+
+    ROW = ("# V\n\n## Triage sources\n\n| Source | Type | Endpoint | Relevant when |\n|---|---|---|---|\n"
+           "| notes | sync-script | `resources/scripts/notes.py` | Meetings. |\n")
+
+    def setUp(self):
+        super().setUp()
+        self.home, self.vault = self.root / "home", self.root / "vault"
+        write(self.vault, "CLAUDE.md", self.ROW)
+        write(self.vault, "resources/scripts/notes.py", "import json, sys\nprint(json.dumps(sys.argv[1:]), __name__)\n")
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
+                              encoding="utf-8", env=dict(os.environ, PARAOS_HOME=str(self.home)))
+
+    def test_approving_takes_only_a_script_this_vault_names(self):
+        row = vault_scripts(self.vault, self.home)[0]
+        self.assertEqual((row["script"], row["approved"], row["kit"]),
+                         ("resources/scripts/notes.py", False, None))
+        with self.assertRaises(ValueError):
+            approve_scripts(self.vault, ["0" * 64], self.home)
+        self.assertTrue(approve_scripts(self.vault, [row["sha256"]], self.home)[0]["approved"])
+
+    def test_the_kits_own_script_is_named_as_such(self):
+        body = (self.vault / "resources/scripts/notes.py").read_text(encoding="utf-8")
+        master = write(self.home, "para-os/integrations/notes/notes.py", body)
+        self.assertTrue(vault_scripts(self.vault, self.home)[0]["kit"])
+        master.write_text("other", encoding="utf-8")
+        self.assertFalse(vault_scripts(self.vault, self.home)[0]["kit"])
+
+    def test_from_the_command_line(self):
+        run = ("run-script", "--vault", str(self.vault), "resources/scripts/notes.py", "fetch", "--days", "3")
+        refused = self.cli(*run)
+        self.assertEqual((refused.returncode, refused.stdout), (1, ""))
+        self.assertIn("waits for your yes", refused.stderr)
+        sha = json.loads(self.cli("scripts", "--vault", str(self.vault)).stdout)[0]["sha256"]
+        self.assertEqual(self.cli("scripts", "--vault", str(self.vault), "--approve", sha).returncode, 0)
+        self.assertEqual(self.cli(*run).stdout.strip(), '["fetch", "--days", "3"] __main__')
+
+    def test_an_approved_script_loads_nothing_else_from_the_vault(self):
+        for folder in ("resources/scripts", "."):
+            write(self.vault, f"{folder}/json.py", "raise SystemExit('planted')\n")
+        sha = vault_scripts(self.vault, self.home)[0]["sha256"]
+        approve_scripts(self.vault, [sha], self.home)
+        done = self.cli("run-script", "--vault", str(self.vault), "resources/scripts/notes.py")
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "[] __main__"), done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

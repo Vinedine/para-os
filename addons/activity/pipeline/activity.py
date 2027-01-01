@@ -162,8 +162,16 @@ def user_slug(env):
     return slug or "unknown"
 
 
+def on_another_computer(path, root):
+    """Whether a path names a network share the vault is not on. Resolving one on Windows signs
+    in to the computer it names, so it is recorded as it stands."""
+    return re.match(r"[\\/]{2}", str(path)) is not None and re.match(r"[\\/]{2}", str(root)) is None
+
+
 def relative_to_vault(value, root):
     """Absolute paths carry a machine's user folder and say nothing useful. Trim them."""
+    if on_another_computer(value, root):
+        return str(value)
     try:
         return Path(value).resolve().relative_to(root).as_posix()
     except Exception:
@@ -387,6 +395,8 @@ def inside_vault(path, root):
     """Whether a path typed in a prompt is in the vault. One this machine does not read as
     absolute, such as a Windows path typed on a Mac, is not."""
     p = Path(os.path.expanduser(path))
+    if on_another_computer(p, root):
+        return False
     try:
         return p.is_absolute() and p.resolve().is_relative_to(root)
     except Exception:

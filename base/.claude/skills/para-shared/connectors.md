@@ -4,7 +4,7 @@ A source is only read, through its MCP server's read tools: no send, reply, forw
 
 | Kind | Declared as | Endpoint |
 |---|---|---|
-| **Mail** | `connector: <server>` in `## Triage sources`, or a `fetch-script` (`outlook.py fetch`) that prints candidates and decides nothing | the mailbox |
+| **Mail** | `connector: <server>` in `## Triage sources`, or a `fetch-script` (`outlook.py fetch`, started with `paraos_vault.py run-script`) that prints candidates and decides nothing | the mailbox |
 | **Recording** | `connector: <server> recording` in `## Triage sources` | the account |
 | **Calendar** | `connector: <server>` in `## Agenda sources` | the calendar account |
 

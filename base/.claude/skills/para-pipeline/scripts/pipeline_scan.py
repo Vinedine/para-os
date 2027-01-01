@@ -32,7 +32,8 @@ try:
     from paraos_vault import (  # noqa: E402
         DATE_RE, add_months, amount_of, date_arg, emit, entity_doc, field_ci, first_h1,
         first_link, header_fields, is_live, iso, lifecycles, link_spans, locale,
-        open_tasks, parse_date, read_lines, register_rows, stage_of, stage_parts, utf8_stdout,
+        names_other_computer, open_tasks, parse_date, read_lines, register_rows, stage_of,
+        stage_parts, utf8_stdout,
         vault_currency, year_end_of, WAITING_ON_RE,
     )
 except ImportError as missing:  # para-shared/scripts.md: the skill stops
@@ -90,8 +91,11 @@ def tag_tasks(vault, path):
 
 
 def resolve_link(base_dir, link):
+    href = unquote(link.split("#", 1)[0])
+    if names_other_computer(href):
+        return None
     try:
-        return (base_dir / unquote(link.split("#", 1)[0])).resolve()
+        return (base_dir / href).resolve()
     except (OSError, ValueError):
         return None
 

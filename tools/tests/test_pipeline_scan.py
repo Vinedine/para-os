@@ -26,11 +26,13 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "base" / ".claude" / "skills" / "para-pipeline" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import pipeline_scan
 from pipeline_scan import main, quarter_of, scan
 
 TODAY = date(2026, 9, 21)   # falls in the third calendar quarter of its year
@@ -426,6 +428,12 @@ class NextStep(VaultCase):
               "# Acme\n\n**Stage:** Qualified (since 2026-09-01)\n**Opened:** 2026-08-01\n"
               "**Champion:** [jan](jan%00.md)\n")
         self.assertIsNone(find(self.deal()["entities"], "acme")["next_step"])
+
+    def test_a_link_to_another_computer_is_never_opened(self):
+        with mock.patch.object(Path, "resolve") as opened:
+            for link in ("//host.example/share/jan.md", "%2F%2Fhost.example/share/jan.md"):
+                self.assertIsNone(pipeline_scan.resolve_link(self.root, link))
+        opened.assert_not_called()
 
     HOME_ITEM = ("- [ ] Waiting on [Jan](jan.md): the floor plan (since 2026-09-10)",
                  "  - For [the home setup](../../projects/jan-home/brief.md)")

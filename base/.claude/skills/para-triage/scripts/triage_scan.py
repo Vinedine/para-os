@@ -712,7 +712,7 @@ def plan(vault, paraos_home, now, threads_data, sync=None):
     sources = sources_block(vault, vault_name, ingest, newest_write, writers, me)
     for row in sources["rows"] if sync else ():
         if row["kind"] == "sync-script" and row["plan"] == "run":
-            row["sync"] = sync_run(vault_name, vault, row["path"], sync == "write")
+            row["sync"] = sync_run(vault_name, vault, row["path"], sync == "write", paraos_home)
 
     ingest_ledger_summary, ledger_mailboxes = ingest_ledger_block(paraos_home)
 
