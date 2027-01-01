@@ -891,6 +891,12 @@ class InlineContactDetails(VaultCase):
             with self.subTest(number=number):
                 self.assertEqual(self.phones_on(f"call {number} after six."), [number])
 
+    def test_a_long_row_of_digits_takes_no_longer_than_its_length(self):
+        # 22 digits took half a second, and each two more four times as long.
+        started = time.perf_counter()
+        self.assertEqual(clean_scan.phone_matches("+" + "9" * 22 + "a"), [])
+        self.assertLess(time.perf_counter() - started, 0.1)
+
     def test_two_phones_on_one_line_are_two_details(self):
         self.assertEqual(self.phones_on("03 234 56 78 / 0470 12 34 56."),
                          ["03 234 56 78", "0470 12 34 56"])
