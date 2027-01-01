@@ -30,7 +30,8 @@ para-os home, never in a vault:
     quarantine/<vault>/<run>/           the items a run took out, with manifest.json
     triage-exclusions.json              read by the fetch; `add-exclusion` is this script's write
 
-`run` reads the triage scan's saved copy (`saved_to`) and a decisions file, a JSON list of
+`run` reads the triage scan's saved copy (`saved_to`) and a decisions file, which is a
+`<vault>-decisions.json` in `cache/triage/` and nothing else, a JSON list of
 `{"item", "action", "reason", "survivor", "hold"}`, plus `entity` and `name` for `File it` and
 `lines` where it adds to a page, and removes the decisions file once the run is written; one
 older than the scan is refused, and removed, and so is a row naming no item, before anything moves. An item is acted on only
@@ -43,7 +44,8 @@ action:
   `triage/` one stays. Acting moves it into the quarantine, never deletes it.
 - `File it`: the vault root is the top of a git working tree, `entity` is one of its projects,
   areas or ideas as `paraos_vault.py` lists them, or a folder in one with its own `brief.md`,
-  and `name` is a bare file name with the item's extension and no leading dot, with nothing at
+  and `name` is a bare file name with the item's extension and no leading dot, never one
+  sessions read as instructions (`CLAUDE.md`, `AGENTS.md`), with nothing at
   `<entity>/sources/<name>`. Acting is
   `paraos_vault.py move`, which repoints inbound links and may create `sources/`, nothing else.
   A link it could not rewrite is in the report's `missed`.
@@ -413,6 +415,10 @@ def filing_refusal(root, d, item, entities):
     if Path(name).name != name or "/" in name or "\\" in name or name.startswith(".") or \
             Path(name).suffix.lower() != Path(item).suffix.lower():
         return f"{name or 'no name'} is not a bare file name with the item's extension"
+    if instructs_sessions(root / target):
+        return f"{name} is a name sessions read as instructions"
+    if not is_under(same_place(root / target), same_place(root)):
+        return f"{entity} leads outside the vault"
     if (root / target).exists():
         return f"{target} exists"
     if name.lower().endswith(".md") and any(
@@ -440,12 +446,13 @@ def page_refusal(root, page, kind, entities, ours):
                         any(page.startswith(f"{f}/") for f in never_folders(root))):
         return f"{page} does not take every action"
     if page not in ours and git(root, ["--literal-pathspecs", "status", "--porcelain",
+                                       "--ignore-submodules=all",
                                        "--ignored", "--", page]) != "":
         return f"{page} has changes git has not committed"
     return None
 
 
-def text_refusal(path, text):
+def text_refusal(root, path, text):
     """Why `text` may not stand in the page at `path`, else None."""
     if not text or len(text) > LINE_LIMIT:
         return f"its text is empty or over {LINE_LIMIT} characters"
@@ -454,7 +461,10 @@ def text_refusal(path, text):
         return "its text links outside the vault"
     bare = text
     for _, href, raw in hrefs:
-        if not resolve_link(path, href).exists():
+        target = resolve_link(path, href)
+        if not is_under(target, root):    # before it is opened: it may name another computer
+            return f"its text links {href}, outside the vault"
+        if not target.exists():
             return f"its text links {href}, which is not there"
         bare = bare.replace(f"]({raw})", "]")
     bare = DATE_RE.sub("", bare)
@@ -500,7 +510,7 @@ def line_plan(root, row, kind, source, data, added):
     `added` is how many actions the item put there already. Raises `Refused`."""
     page, path = row["page"], root / row["page"]
     under, text = str(row.get("under") or "").strip(), str(row.get("text") or "").strip()
-    why = text_refusal(path, text)
+    why = text_refusal(root, path, text)
     if why:
         raise Refused(why)
     if kind == ADD and not waiting_on(text) and \
@@ -681,7 +691,15 @@ def write_proposal(state, run, vault_root, rows):
 
 def run(args):
     scan = load_json(args.scan)
+    vault_root = Path(scan["vault"]["path"])
+    state = State(args.paraos_home, scan["vault"]["name"])
+    if (state.home / "auto-triage.off").exists():
+        raise Refused("the kill switch auto-triage.off exists: nothing runs unattended")
     decisions_file = Path(args.decisions)
+    if decisions_file.name.casefold() != f"{state.vault}-decisions.json".casefold() or \
+            same_place(decisions_file.parent) != same_place(state.proposals.parent):
+        raise Refused(f"{decisions_file} is not {state.vault}-decisions.json in "
+                      f"{state.proposals.parent}")
     if decisions_file.is_file() and \
             decisions_file.stat().st_mtime < Path(args.scan).stat().st_mtime:
         decisions_file.unlink()
@@ -691,10 +709,6 @@ def run(args):
     if not isinstance(decisions, list) or not all(
             isinstance(d, dict) and d.get("item") and isinstance(d["item"], str) for d in decisions):
         raise Refused(f"{decisions_file} holds a row naming no item: nothing moved")
-    vault_root = Path(scan["vault"]["path"])
-    state = State(args.paraos_home, scan["vault"]["name"])
-    if (state.home / "auto-triage.off").exists():
-        raise Refused("the kill switch auto-triage.off exists: nothing runs unattended")
     claude_md = vault_root / "CLAUDE.md"
     if claude_md.is_file() and ROSTER_RE.search(claude_md.read_text(encoding="utf-8")):
         raise Refused("this vault has a `## Who writes this vault` roster: never unattended")
@@ -724,7 +738,8 @@ def run(args):
         elif action not in on:
             why = f"{action} is not switched on for this vault"
         elif action in (FILE_IT, *LINES) and not git_vault:
-            why = f"{action} runs only in a vault whose root is a git working tree"
+            why = (f"{action} runs only in a vault whose root is a git working tree, with no "
+                   "program named in its own git settings")
         elif action == FILE_IT:
             why = filing_refusal(vault_root, d, name, entities)
         elif action in LINES and not (note or {}).get("mail_note"):

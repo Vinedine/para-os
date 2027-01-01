@@ -71,8 +71,9 @@ class Executor(unittest.TestCase):
             triage_scan.main(["--vault", str(self.vault), "--paraos-home", str(self.home)])
         return json.loads(out.getvalue())["saved_to"]
 
-    def decide(self, rows, name="decisions.json"):
-        return write(self.tmp, name, json.dumps(rows))
+    def decide(self, rows, name=None):
+        name = name or f"{self.vault.name}-decisions.json"
+        return write(self.home, f"cache/triage/{name}", json.dumps(rows))
 
     def switch_on(self, *actions):
         for a in actions:
@@ -201,6 +202,21 @@ class Executor(unittest.TestCase):
         self.assertIn("not written this run", out["refused"])
         self.assertTrue((self.vault / "triage" / "dup.pdf").exists())
         self.assertFalse(decisions.exists())
+
+    def test_a_file_that_is_no_decisions_file_is_never_removed(self):
+        self.switch_on("Delete (duplicate)")
+        old = time.time() - 86400
+        for rel in ("auto-triage.off", "cache/triage/notes.json", "elsewhere/north-decisions.json",
+                    "cache/triage/south-decisions.json"):
+            path = write(self.home, rel, "[]")
+            os.utime(path, (old, old))
+            with self.subTest(rel):
+                code, out = call("run", "--scan", self.scan(), "--decisions", path,
+                                 "--paraos-home", self.home)
+                self.assertEqual(code, 3)
+                self.assertIn("refused", out)
+                self.assertTrue(path.exists())
+                path.unlink()
 
     def test_another_runs_lock_refuses_the_whole_run(self):
         self.switch_on("Delete (duplicate)")
@@ -606,7 +622,8 @@ class Executor(unittest.TestCase):
         self.assertEqual(self.run_all([self.FILE])[1]["refused"][0]["reason"],
                          "File it is not switched on for this vault")
         self.switch_on("File it")
-        outside = "File it runs only in a vault whose root is a git working tree"
+        outside = "File it runs only in a vault whose root is a git working tree, with no " \
+                  "program named in its own git settings"
         self.assertEqual(self.run_all([self.FILE])[1]["refused"][0]["reason"], outside)
         subprocess.run(["git", "init", "-q"], cwd=self.tmp, check=True)
         self.assertEqual(self.run_all([self.FILE])[1]["refused"][0]["reason"], outside)
@@ -1188,6 +1205,44 @@ class Executor(unittest.TestCase):
         self.assertTrue(runs[2].is_file() and runs[3].is_file())
         with mock.patch.object(auto_execute, "purge", side_effect=OSError):
             self.assertEqual(self.run_all(self.ROWS[:1])[1]["purged"], 0)
+
+
+class OutsideNames(unittest.TestCase):
+    """A name or a link a mail suggested, checked before anything is opened or moved."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "north"
+        write(self.root, "projects/site/brief.md", "# Site\n")
+        write(self.root, "triage/mail.md", "Hello.\n")
+        write(self.root.parent, "other/secret.md", "x\n")
+
+    def refusal(self, name):
+        return auto_execute.filing_refusal(
+            self.root, {"entity": "projects/site", "name": name}, "mail.md", {"projects/site"})
+
+    def test_nothing_is_filed_under_a_name_sessions_read_as_instructions(self):
+        self.assertIsNone(self.refusal("20300101 Acme - Offer.md"))
+        for name in ("CLAUDE.md", "claude.md", "CLAUDE.local.md", "AGENTS.md"):
+            self.assertIn("instructions", self.refusal(name) or "", name)
+
+    def test_nothing_is_filed_through_a_sources_folder_that_leads_out(self):
+        sources, outside = self.root / "projects/site/sources", self.root.parent / "other"
+        if os.name == "nt":    # a junction, which needs no right to make
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(sources), str(outside)],
+                           check=True, capture_output=True)
+        else:
+            sources.symlink_to(outside, target_is_directory=True)
+        self.assertIn("outside the vault", self.refusal("20300101 Acme - Offer.md") or "")
+
+    def test_a_link_out_of_the_vault_is_refused_before_it_is_opened(self):
+        page = self.root / "projects/site/brief.md"
+        self.assertIsNone(auto_execute.text_refusal(self.root, page, "See [it](../../triage/mail.md)"))
+        with mock.patch.object(Path, "exists", side_effect=AssertionError("opened")):
+            windows = ["%5C%5Cnohost%5Cshare%5Cx.md"] if os.name == "nt" else []
+            for href in ["//nohost/share/x.md", "../../../other/secret.md", *windows]:
+                self.assertIn("outside the vault",
+                              auto_execute.text_refusal(self.root, page, f"See [it]({href})"), href)
 
 
 class RegistryPolicy(Executor):

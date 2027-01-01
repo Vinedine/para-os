@@ -178,6 +178,17 @@ class OneWayCopy(MirrorCase):
         self.assertFalse((self.mirror / "code" / ".git").exists())
         self.assertEqual(tracked(self.mirror), {"a.md"})
 
+    def test_a_folder_git_could_take_for_its_own_is_never_copied(self):
+        config = (self.mirror / ".git" / "config").read_bytes()
+        for folder in (".GIT", "GIT~1", "projects/x/.Git", "projects/y/.g\u200cit"):
+            write(self.vault / folder / "config", "[core]\n")
+        write(self.vault / "a.md")
+        self.run_mirror()
+        self.assertEqual((self.mirror / ".git" / "config").read_bytes(), config)
+        self.assertEqual(tracked(self.mirror), {"a.md"})
+        self.assertEqual([n for n in (".git.", ".git ", "git~2", ".github", ".gitignore", "git~x", "digit")
+                          if mirror.skipped(n)], [".git.", ".git ", "git~2"])
+
 
 class Refusals(MirrorCase):
     def test_a_dirty_mirror_is_refused_and_left_as_it_was(self):
