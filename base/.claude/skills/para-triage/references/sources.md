@@ -2,13 +2,17 @@
 
 **The scan's `plan` decides each `## Triage sources` row**: `pull` and `run` execute below; `sent` runs only [the sent pass](../../para-shared/connectors.md); `skip`, `held`, `lookup` and `unknown` pull nothing. The summary carries `ingest.reason` unless it reads `pulled as normal`; a row another writer pulls or the scan holds says `<source>: <reason>`. What a source pulls flows on as loose files.
 
+## A script runs only where the operator approved it
+
+Anyone who writes the vault can change a script it names, so a new or changed one is refused, its error saying it waits for a yes. `paraos_vault.py scripts --vault <root>` ([shared library](../../para-shared/scripts.md)) lists each with its `sha256`: say which it is, `kit` true being para-os's own copy unchanged, and for any other what its code does. On the operator's yes, `--approve <sha256>` records it for this computer. **Unattended, never approve: report it.**
+
 ## sync-script sources
 
-A script writing items into `triage/` (`granola.js`), run by the scan's `--sync`, which holds back one over 20 items, its record in the row's `sync`. A held one runs on the operator's yes only, from the vault root with `--write`; unattended, it is reported. It runs even where /para-ingest ran it today: its dedup ledger keeps a second run to what was recorded since. An error is reported and the other sources carry on.
+A script writing items into `triage/` (`granola.js`), run by the scan's `--sync`, which holds back one over 20 items, its record in the row's `sync`. A held one runs on the operator's yes only, with `paraos_vault.py run-script --vault <root> <script> --write`; unattended, it is reported. It runs even where /para-ingest ran it today: its dedup ledger keeps a second run to what was recorded since. An error is reported and the other sources carry on.
 
 ## fetch-script sources
 
-A mailbox read by a script that prints candidates: `<script> fetch`, with the row's `--days N`, and `--sent` where it declares the sent pass, then judged as a connector thread. **Never pass `--write` or any other writing flag**: that files mail unjudged.
+A mailbox read by a script that prints candidates: `paraos_vault.py run-script --vault <root> <script> fetch`, with the row's `--days N`, and `--sent` where it declares the sent pass, then judged as a connector thread. **Never pass `--write` or any other writing flag**: that files mail unjudged.
 
 ## connector sources
 

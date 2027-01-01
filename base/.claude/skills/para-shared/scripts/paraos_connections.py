@@ -100,7 +100,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paraos_vault import (  # noqa: E402
-    _normalize_connector, _triage_kind, paraos_home_dir, read_json, read_text, register_rows,
+    _normalize_connector, _triage_kind, names_other_computer, paraos_home_dir, read_json, read_text, register_rows,
     registry, triage_sources, utf8_stdout,
 )
 from paraos_runs import load_tasks  # noqa: E402
@@ -362,7 +362,10 @@ def reach(text, suffix, clis=()):
     return hosts, _runs(code, clis)
 
 
-def _is_file(path):
+def _is_file(path, root):
+    """Never asked of a path on another computer, unless the vault itself is there."""
+    if names_other_computer(path) and not names_other_computer(root):
+        return False
     try:
         return path.is_file()
     except (OSError, ValueError):
@@ -387,9 +390,11 @@ def named_scripts(text, root):
             if _expand(cd).is_absolute():
                 bases = [_expand(cd), Path(root)]
         for token in NAMED.findall(line):
+            if names_other_computer(token) and not names_other_computer(root):
+                continue
             path = _expand(token)
             hit = next((c for c in ([path] if path.is_absolute() else [b / path for b in bases])
-                        if _is_file(c)), None)
+                        if _is_file(c, root)), None)
             if hit is not None and hit not in out:
                 out.append(hit)
     return out

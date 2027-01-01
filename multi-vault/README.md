@@ -53,6 +53,8 @@ A vault's `## Triage sources` block declares three kinds of thing.
 
 So there is a **volume gate**: every script is dry-run first, in both modes, and only a source whose dry run would add **20 items or fewer to one vault** is ever passed `--write`. Above that the count is reported and the import is left to a person.
 
+**A script runs only after your yes, once per computer.** Whoever can write a vault can change the scripts it names, and here they run on your computer. So a new or changed script is reported and left alone until you approve it: `paraos_vault.py scripts --vault <vault root>` lists them, and `--approve <sha256>` records your yes in `${PARAOS_HOME:-~/.paraos}/approved-scripts.json`, outside every vault. Your yes covers that one file: an approved Python script loads no other from the vault, and a JavaScript one of your own should load none either, which nothing checks.
+
 If you are wiring up a mailbox that has no MCP connector, prefer a `fetch-script` over a `sync-script`.
 
 ## How `/para-triage` reacts

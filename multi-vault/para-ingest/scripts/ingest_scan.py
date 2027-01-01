@@ -26,6 +26,9 @@ mailbox no write run has read gets its `carry_over`: each thread a preview since
 write run routed (the newest decision on it wins), absent from the ledger and older than the
 window, with the `days` that reach it with a day to spare.
 
+It starts only a script the operator approved on this computer as it stands now
+(`paraos_vault.py scripts`); any other is an error, in preview too.
+
 It runs every sync script dry and, in write mode, again with `--write` where the dry run's
 last `would write: N` is 20 or fewer; a count it cannot read is an error and is never written.
 It runs each fetch-script mailbox once, from the first vault declaring it whose copy exists
@@ -90,9 +93,9 @@ from paraos_mail import (  # noqa: E402
     note_name_parts, received_instant, thread_hash, watermark,
 )
 from paraos_vault import (  # noqa: E402
-    EMAIL_RE, TEXT_SUFFIXES, down_drives, emit, ingested_here, launcher, lifecycles, norm,
+    EMAIL_RE, TEXT_SUFFIXES, down_drives, emit, ingested_here, lifecycles, norm,
     operator_card, paraos_home_dir, read_text, registry, reserved_for, resolve_script, roster,
-    run_script, sync_run, triage_sources, utf8_stdout, writer,
+    run_approved, sync_run, triage_sources, utf8_stdout, writer,
 )
 
 WINDOW_DAYS = {"write": 2, "preview": 30}
@@ -116,15 +119,11 @@ def parse_now(text):
     return instant
 
 
-def fetch_run(mailbox, source, days, work, n):
+def fetch_run(mailbox, source, days, work, n, home):
     record = {"mailbox": mailbox, "vault": source["vault"], "source": source["script"].name,
               "file": None, "threads": 0, "error": None}
-    run_with = launcher(source["script"])
-    if run_with is None:
-        record["error"] = f"cannot run a {source['script'].suffix} script"
-        return record
-    out, error = run_script(run_with + [str(source["script"]), "fetch", "--account", mailbox,
-                                        "--days", str(days)], source["root"])
+    out, error = run_approved(source["script"], ["fetch", "--account", mailbox, "--days", str(days)],
+                              source["root"], home)
     try:
         threads = None if error else json.loads(out)
     except ValueError:
@@ -343,7 +342,7 @@ def prepare(mode, paraos_home=None, now=None, days=None):
     reach = {mb: math.ceil((now - start) / DAY) for mb, start in starts.items()}
 
     work = new_work_folder(home, now)
-    sync_runs = [sync_run(v, root, declared, mode == "write") for v, root, declared in syncs]
+    sync_runs = [sync_run(v, root, declared, mode == "write", home) for v, root, declared in syncs]
     fetch_runs = []
     for mailbox, held in mailboxes.items():
         if held["kind"] != "fetch-script":
@@ -353,7 +352,7 @@ def prepare(mode, paraos_home=None, now=None, days=None):
                                "threads": 0, "error": "no declaring vault holds its script"})
         else:
             fetch_runs.append(fetch_run(mailbox, held["source"], reach[mailbox], work,
-                                        len(fetch_runs) + 1))
+                                        len(fetch_runs) + 1, home))
     errors += [f"{r['vault']}: {r['script']}: {r['error']}" for r in sync_runs if r["error"]]
     errors += [f"{r['mailbox']}: {r['error']}" for r in fetch_runs if r["error"]]
 

@@ -292,6 +292,12 @@ class Scanning(Home, unittest.TestCase):
                                        f"cd '{repo.as_posix()}'; pwsh .infra/add.ps1\n", self.work),
                          [plain / "run.py", repo / ".infra" / "add.ps1"])
 
+    def test_a_path_on_another_computer_is_never_opened(self):
+        with mock.patch.object(Path, "is_file", return_value=True) as opened:
+            self.assertEqual(named_scripts("run \\\\host.example\\share\\x.py and //host.example/share/y.py\n",
+                                           self.work), [])
+        opened.assert_not_called()
+
     def test_a_path_that_cannot_be_read_is_not_a_script(self):
         with mock.patch.object(Path, "expanduser", side_effect=RuntimeError("no home")):
             self.assertEqual(named_scripts("py -3 ~nobody/run.py\n", self.work), [])

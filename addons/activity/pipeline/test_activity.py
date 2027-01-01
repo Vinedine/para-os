@@ -211,6 +211,16 @@ class TestRecord(unittest.TestCase):
                     self.assertIn("<outside the vault>", got)
                     self.assertTrue(got.startswith("summarise "))
 
+    def test_a_path_on_another_computer_is_never_resolved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            shared = r"\\host.example\share\quote.xlsx"
+            with mock.patch.object(Path, "resolve") as resolved:
+                self.assertFalse(ledger.inside_vault(shared, root))
+                for path in (shared, "//host.example/share/quote.xlsx"):
+                    self.assertEqual(ledger.relative_to_vault(path, root), path)
+            resolved.assert_not_called()
+
     def test_a_path_inside_the_vault_in_a_prompt_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

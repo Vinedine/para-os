@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "multi-vault" / "para-ingest" / "scripts"))
 
 from ingest_scan import main, prepare, route  # noqa: E402
+from paraos_vault import approve_scripts, vault_scripts  # noqa: E402
 
 NOW = "2026-10-24T12:00:00+00:00"
 WORK = "owner@example.org"
@@ -108,7 +109,14 @@ class Case(unittest.TestCase):
     def save_registry(self):
         write(self.home, "vaults.json", json.dumps(self.entries))
 
-    def prepare(self, mode="write", **kw):
+    def approve(self):
+        for entry in self.entries:
+            rows = vault_scripts(entry["path"], self.home)
+            approve_scripts(entry["path"], [r["sha256"] for r in rows if r["sha256"]], self.home)
+
+    def prepare(self, mode="write", approve=True, **kw):
+        if approve:
+            self.approve()
         return prepare(mode, paraos_home=self.home, now=NOW, **kw)
 
     def route(self, prepared, connectors=None, unread=()):
@@ -477,6 +485,26 @@ class SyncScripts(Case):
         write(vault, "resources/scripts/sync.py", "print('would write: 3')\n")
         run = self.prepare()["sync_runs"][0]
         self.assertEqual((run["written"], run["error"]), (3, None))
+
+    def test_a_script_nobody_approved_is_never_started(self):
+        vault = self.sync_vault("alpha", 3)
+        ran = vault / "ran.txt"
+        code = f"open({str(ran)!r}, 'w').close()\nprint('would write: 1')\n"
+        write(vault, "resources/scripts/sync.py", code)
+        for mode in ("preview", "write"):
+            run = self.prepare(mode, approve=False)["sync_runs"][0]
+            self.assertEqual((run["would_write"], run["written"]), (None, 0))
+            self.assertIn("waits for your yes", run["error"])
+            self.assertFalse(ran.exists())
+        self.assertIsNone(self.prepare()["sync_runs"][0]["error"])
+        self.assertTrue(ran.exists())
+
+    def test_an_approved_script_that_changes_waits_again(self):
+        vault = self.sync_vault("alpha", 3)
+        self.assertIsNone(self.prepare()["sync_runs"][0]["error"])
+        write(vault, "resources/scripts/sync.py", SYNC + "# changed\n")
+        self.assertIn("waits for your yes",
+                      self.prepare(approve=False)["sync_runs"][0]["error"])
 
     def test_a_missing_script_is_an_error_and_the_run_goes_on(self):
         self.vault("alpha", ["| notes | sync-script | `resources/scripts/gone.py` | Meetings. |",
@@ -893,6 +921,15 @@ class Refusals(Case):
         runs = {r["mailbox"]: r["error"] for r in self.prepare()["fetch_scripts"]}
         self.assertIn("no JSON list", runs[OUTLOOK])
         self.assertIn("no declaring vault holds its script", runs[SHARED])
+
+    def test_a_fetch_script_nobody_approved_is_never_started(self):
+        vault = self.vault("alpha", [f"| mail | fetch-script | `{OUTLOOK}` via "
+                                     "`resources/scripts/outlook.py fetch` | Orders. |"])
+        ran = vault / "ran.txt"
+        write(vault, "resources/scripts/outlook.py", f"open({str(ran)!r}, 'w').close()\nprint('[]')\n")
+        self.assertIn("waits for your yes",
+                      self.prepare(approve=False)["fetch_scripts"][0]["error"])
+        self.assertFalse(ran.exists())
 
     def test_a_javascript_sync_script_runs_under_node(self):
         vault = self.vault("alpha", ["| notes | sync-script | `resources/scripts/sync.js` | x |"])

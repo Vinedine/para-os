@@ -11,6 +11,8 @@ entry point in `<skill>/scripts/` and calls into this. The first caller is
     py -3 paraos_vault.py trash <path>...
     py -3 paraos_vault.py notice-date <renewal> "<n> months" [--term "1 year"] [--today D]
     py -3 paraos_vault.py weekday-after <day> <weekday>
+    py -3 paraos_vault.py scripts [--approve <sha256>...] [--vault .]
+    py -3 paraos_vault.py run-script [--vault .] <script> [<its arguments>...]
 
     import sys
     from pathlib import Path
@@ -1449,11 +1451,26 @@ def stage_entries(header, cells):
             for name in names.split(",") if name.strip()]
 
 
+def names_other_computer(path):
+    """Whether a path starts as a network share does. On Windows, opening one signs in to the
+    computer it names, so such a path is never opened, not even to see whether it exists."""
+    return re.match(r"\s*[\\/]{2}", str(path)) is not None
+
+
+def leaves_vault(path):
+    """Whether a path a vault's own text declares is anything but a path down from its root.
+    Asked before the path is opened: anyone writing the vault can change that text."""
+    p = PureWindowsPath(str(path).strip())
+    return bool(p.drive or p.root or ".." in p.parts)
+
+
 def parse_home(cell):
-    """A PARA home cell as (path, is a row home). The `(row)` suffix is the declaration."""
+    """A PARA home cell as (path, is a row home). The `(row)` suffix is the declaration. A
+    home outside the vault is no home."""
     text = CELL_MARKS_RE.sub("", cell).strip()
     is_row = text.lower().endswith("(row)")
-    return (text[:-len("(row)")].strip() if is_row else text), is_row
+    home = text[:-len("(row)")].strip() if is_row else text
+    return ("", False) if leaves_vault(home) else (home, is_row)
 
 
 # --- what a vault pulls from --------------------------------------------------------------
@@ -1624,7 +1641,7 @@ def triage_sources(vault):
     return {"declared": True, "rows": rows}
 
 
-# --- sync scripts, gated ------------------------------------------------------------------
+# --- a vault's scripts, approved and gated -------------------------------------------------
 
 GATE = 20
 SCRIPT_TIMEOUT = 300
@@ -1635,15 +1652,22 @@ WROTE_RE = re.compile(r"(?<!would )wrote:\s*(\d+)")
 def resolve_script(root, declared):
     """The declared script, never one outside the vault: a row is text anyone writing the
     vault can change."""
+    if leaves_vault(declared):
+        return None
     for path in (root / declared, root / "resources" / "scripts" / Path(declared).name):
         if path.is_file() and Path(root).resolve() in path.resolve().parents:
             return path
     return None
 
 
+# Runs a Python script without the folders a file beside it, or in the vault, would load from.
+ISOLATED = ("import sys; sys.path = [p for p in sys.path if p]; sys.argv.pop(0); import runpy; "
+            "runpy.run_path(sys.argv[0], run_name='__main__')")
+
+
 def launcher(script):
     if script.suffix == ".py":
-        return [sys.executable]
+        return [sys.executable, "-c", ISOLATED]
     if script.suffix in (".js", ".mjs"):
         return ["node"]
     return None
@@ -1663,21 +1687,86 @@ def run_script(cmd, cwd):
     return done.stdout, None
 
 
-def sync_run(vault, root, declared, write):
+def approved_scripts(paraos_home=None):
+    """`<paraos home>/approved-scripts.json`: what the operator let run on this computer, by the
+    sha256 of the script. It lives outside every vault, so nobody writing one can add to it."""
+    data = read_json(paraos_home_dir(paraos_home) / "approved-scripts.json")
+    return data if isinstance(data, dict) else {}
+
+
+def sha256_of(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def script_refusal(script, paraos_home=None):
+    """Why a script a vault holds may not start, else None: only one the operator approved as it
+    stands now runs, and each start asks again."""
+    if launcher(script) is None:
+        return f"cannot run a {script.suffix} script"
+    try:
+        approved = sha256_of(script) in approved_scripts(paraos_home)
+    except OSError as err:
+        return str(err)
+    return None if approved else (f"{script.name} is new on this computer or has changed: not run, "
+                                  "it waits for your yes (paraos_vault.py scripts)")
+
+
+def run_approved(script, args, root, paraos_home=None):
+    """`run_script` for a script a vault holds, where nothing refuses it."""
+    refusal = script_refusal(script, paraos_home)
+    return ("", refusal) if refusal else run_script(launcher(script) + [str(script), *args], root)
+
+
+def vault_scripts(vault, paraos_home=None):
+    """Each script the vault's `## Triage sources` names, once: `script`, `sha256` (None where it is
+    not there), `approved`, and `kit`, whether it is the para-os clone's own copy byte for byte,
+    None without a clone."""
+    vault, clone = Path(vault), find_clone(None, paraos_home)[0]
+    approved, out = approved_scripts(paraos_home), {}
+    for row in triage_sources(vault)["rows"]:
+        script = resolve_script(vault, row["path"]) if row["path"] else None
+        name = rel_posix(vault, script) if script else row["path"]
+        if not name or name in out:
+            continue
+        sha = sha256_of(script) if script else None
+        masters = [sha256_of(p) for p in clone.glob(f"integrations/*/{script.name}")] \
+            if clone and script else []
+        out[name] = {"script": name, "sha256": sha, "approved": sha in approved,
+                     "kit": sha in masters if clone else None}
+    return list(out.values())
+
+
+def approve_scripts(vault, shas, paraos_home=None):
+    """Record the operator's yes for scripts `vault_scripts` lists, and list them again. A
+    ValueError names a sha256 no script of this vault has now."""
+    named = {r["sha256"]: r["script"] for r in vault_scripts(vault, paraos_home) if r["sha256"]}
+    for sha in shas:
+        if sha not in named:
+            raise ValueError(f"no script this vault names has the sha256 {sha}")
+    path = paraos_home_dir(paraos_home) / "approved-scripts.json"
+    if path.is_file() and not isinstance(read_json(path), dict):
+        raise ValueError(f"{path} does not parse")
+    data = approved_scripts(paraos_home)
+    for sha in shas:
+        data.setdefault(sha, {"script": named[sha], "vault": str(vault), "date": iso(date.today())})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return vault_scripts(vault, paraos_home)
+
+
+def sync_run(vault, root, declared, write, paraos_home=None):
     """Run one sync script, gated: dry first, then with `--write` only where the dry run's last
     `would write: N` is GATE or fewer. /para-ingest's prepare and /para-triage's scan both run
     their sync scripts here, so the gate holds whoever starts one."""
     record = {"vault": vault, "script": declared, "would_write": None, "written": 0,
               "error": None}
     script = resolve_script(root, declared) if declared else None
-    run_with = launcher(script) if script else None
     if script is None:
         record["error"] = f"{declared} not found in {vault}" if declared else "names no script"
         return record
-    if run_with is None:
-        record["error"] = f"cannot run a {script.suffix} script"
-        return record
-    out, error = run_script(run_with + [str(script)], root)
+    out, error = run_approved(script, [], root, paraos_home)
     counts = WOULD_WRITE_RE.findall(out)
     if error or not counts:
         record["error"] = error or "its dry run printed no `would write: N` line: not written"
@@ -1686,7 +1775,7 @@ def sync_run(vault, root, declared, write):
     if n > GATE:
         record["error"] = f"would write {n}, over the {GATE}-item gate: not written"
     elif write and n:
-        out, error = run_script(run_with + [str(script), "--write"], root)
+        out, error = run_approved(script, ["--write"], root, paraos_home)
         wrote = WROTE_RE.findall(out)
         record["written"] = int(wrote[-1]) if wrote else 0 if error else n
         record["error"] = error
@@ -1747,9 +1836,10 @@ def _frozen(lines, first):
 
 
 def never_folders(vault):
-    """Every folder the vault's checkbox table declares at `never`, without its slash."""
+    """Every folder in the vault its checkbox table declares at `never`, without its slash."""
     return [k.strip("/") for k, cells in vault_checkbox_rows(vault).items()
-            if cells[0].startswith("never") and "," not in k and k.endswith("/")]
+            if cells[0].startswith("never") and "," not in k and k.endswith("/")
+            and not leaves_vault(k.strip("/"))]
 
 
 def misplaced_checkboxes(vault, with_closed=False):
@@ -2181,7 +2271,7 @@ def extract_links(text):
     The `?query` and `#fragment` are dropped and the rest percent-decoded, so a target linked
     with `%20` resolves and a query-only link (`?tab=t.0`) names no file. What is not a path
     into the vault never comes back: a target carrying a scheme (`http:`, `mailto:`, `file:`,
-    a drive letter) and one holding a `<placeholder>`, `{{...}}` or `YYYYMMDD`, a template quoted in prose.
+    a drive letter), one that names another computer (`//server/share`) and one holding a `<placeholder>`, `{{...}}` or `YYYYMMDD`, a template quoted in prose.
     The target as written comes back too, because it is what a rewriter has to find in the
     file and what says how the path was encoded: a `<...>` target keeps its brackets there,
     and a trailing `"title"` is not part of it.
@@ -2190,7 +2280,7 @@ def extract_links(text):
     for start, end, _ in link_spans(text):
         raw = LINK_TITLE_RE.sub("", text[start:end].strip())
         href = link_path(raw)
-        if not href or SCHEME_RE.match(href) or TEMPLATE_HREF_RE.search(href):
+        if not href or SCHEME_RE.match(href) or names_other_computer(href) or TEMPLATE_HREF_RE.search(href):
             continue
         out.append((text.count("\n", 0, start) + 1, href, raw))
     return out
@@ -2806,11 +2896,37 @@ def main(argv=None):
     gone = sub.add_parser("trash", help="send files or folders to the system trash (exit 1 "
                                         "if one could not be)")
     gone.add_argument("paths", nargs="+")
-    for parser in (dangling, plan, items):
+    listed = sub.add_parser("scripts", help="the scripts this vault's triage sources name, and "
+                                            "which the operator approved on this computer")
+    listed.add_argument("--approve", nargs="+", default=[], metavar="SHA256",
+                        help="on the operator's yes only, never in an unattended run")
+    one = sub.add_parser("run-script", help="run one script of the vault, where it is approved")
+    one.add_argument("script")
+    one.add_argument("args", nargs=argparse.REMAINDER)
+    for parser in (dangling, plan, items, listed, one):
         parser.add_argument("--vault", default=".", help="vault root (default: .)")
     args = ap.parse_args(argv)
 
     utf8_stdout()
+
+    if args.command == "scripts":
+        try:
+            emit(approve_scripts(args.vault, args.approve) if args.approve
+                 else vault_scripts(args.vault), 2)
+        except ValueError as err:
+            ap.error(str(err))
+        return 0
+
+    if args.command == "run-script":
+        root = Path(args.vault).resolve()
+        script = resolve_script(root, args.script)
+        refusal = script_refusal(script) if script else f"{args.script} not found in the vault"
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        # Its output goes straight through: a fetch says on stderr what it could not read.
+        return subprocess.run(launcher(script) + [str(script), *args.args], cwd=root,
+                              env=dict(os.environ, PYTHONIOENCODING="utf-8")).returncode
 
     if args.command == "trash":
         missing = [p for p in args.paths if not Path(p).exists()]

@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "base" / ".claude" / "skills" / "para-daily-brief" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import brief_scan
 from brief_scan import OPEN_ITEM_CAP, main, review_window, scan
 
 
@@ -983,6 +984,13 @@ class SilentSources(VaultCase):
             **self.notes(self.root / "other-vault", "20260920 Routed elsewhere.md")})
         self.assertEqual([(s["source"], s["newest"], s["days"], s["cadence"]) for s in self.silent()],
                          [("granola", "2026-09-12", 9, "every week")])
+
+    def test_a_source_outside_the_vault_has_no_ledger_looked_for(self):
+        row = {"kind": "sync-script", "mailbox": None}
+        with mock.patch.object(Path, "is_file", return_value=False) as opened:
+            for path in ("//host.example/share/granola.js", r"\\host.example\share\granola.js"):
+                self.assertIsNone(brief_scan.delivered(self.vault, dict(row, path=path), self.home))
+        opened.assert_not_called()
 
     def test_a_source_heard_from_within_its_cadence_is_not_flagged(self):
         self.declare(self.GRANOLA)
