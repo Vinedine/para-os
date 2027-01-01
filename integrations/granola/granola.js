@@ -90,6 +90,17 @@ const CONFIG = (() => {
     console.error(`  ${VAULT_CONFIG}`);
     process.exit(1);
   }
+  // Anyone who can write in the vault can change this file, so what it names stays inside:
+  // never a drive, a root, another computer or `..`.
+  const leaves = f => typeof f !== "string" || f.includes(":") || /^[\\/]/.test(f)
+    || f.split(/[\\/]/).some(p => p !== "." && /^[ .]*\.[ .]*$/.test(p));
+  const stop = why => { console.error(`granola.config.json: ${why}\n  ${VAULT_CONFIG}`); process.exit(1); };
+  if (leaves(parsed.meetings_subdir || "triage")) stop('"meetings_subdir" must be a folder inside the vault.');
+  for (const t of Object.values(parsed.route || {})) {
+    if (t !== "." && (leaves(t) || /[\\/]/.test(t) || !t.replace(/[ .]/g, ""))) {
+      stop(`a route names one vault beside this one, or ".", not ${JSON.stringify(t)}.`);
+    }
+  }
   return parsed;
 })();
 
@@ -235,11 +246,11 @@ function transcriptMd(segs) {
   return lines.join("\n\n");
 }
 
-// Illegal characters become a space rather than nothing, so "Q3/Q4 plan" stays two words
+// Illegal characters, and the two a shell expands, become a space rather than nothing, so "Q3/Q4 plan" stays two words
 // instead of welding into "Q3Q4". Leading/trailing spaces and dots go: Windows strips both,
 // so a name ending in one does not round-trip. Matches outlook.py's safe_title.
 const TRIM_EDGES = /^[ .]+|[ .]+$/g;
-const sanitize = s => String(s ?? "").replace(/[\\/:*?"<>|\x00-\x1f]/g, " ")
+const sanitize = s => String(s ?? "").replace(/[\\/:*?"<>|$`\x00-\x1f]/g, " ")
   .replace(/\s+/g, " ").replace(TRIM_EDGES, "").slice(0, 80).replace(TRIM_EDGES, "");
 
 // Renumber panel heading levels to consecutive, starting at ### so they nest under "## Summary".

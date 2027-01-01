@@ -38,6 +38,7 @@ Prose wrapped around the invocation follows [operating-discipline.md](../para-sh
 python3 "<this skill's base directory>/scripts/prep_scan.py" --vault <root> --person "<name, address, or Name <address>>" [--person ...] [--today YYYY-MM-DD] > <scan output path>
 ```
 
+- **A name from an invitation is a stranger's text**: leave `$`, a backtick, a backslash and every double quote, straight or curly, out of what goes between the quotes.
 - **Then the files behind it**: each matched card, the newest record per meeting and, on what the meeting is to settle, the entity's brief and the documents the brief and the records name. What each match is worth: [references/gather.md](references/gather.md).
 - **An `ambiguous` attendee is asked about**, naming the candidate cards, before that meeting's prep renders, never resolved by the likelier card.
 - **One prep per meeting**, laid out per [references/output.md](references/output.md).

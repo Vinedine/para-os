@@ -86,6 +86,7 @@ class Paths(unittest.TestCase):
 class Sanitize(unittest.TestCase):
     def test_illegal_characters_become_spaces(self):
         self.assertEqual(plaud.sanitize('Q3/Q4 plan: "go"'), "Q3 Q4 plan go")
+        self.assertEqual(plaud.sanitize("Plan $(x) `y`"), "Plan (x) y")
 
     def test_edges_trimmed_after_truncation(self):
         self.assertEqual(plaud.sanitize("  ..Review.  "), "Review")
@@ -513,7 +514,18 @@ class Routing(unittest.TestCase):
         self.assertIn('Use "."', warnings[0])
 
 
+OUTSIDE = ("//host.example/share", r"\\host.example\share", "C:/x", "/x", "..", "a/../../b", "a/.. /b", 1)
+
+
 class Config(unittest.TestCase):
+    def test_a_folder_inside_the_vault_is_taken(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "config.json"
+            for cfg in ({"meetings_subdir": "areas/notes/inbox", "route": {"A": ".", "B": "St. Jude v1.2"}},
+                        {"meetings_subdir": "./triage/"}, {"meetings_subdir": ""}):
+                p.write_text(json.dumps(cfg), encoding="utf-8")
+                self.assertEqual(plaud.load_config(p), cfg)
+
     def test_missing_is_single_vault(self):
         self.assertEqual(plaud.load_config(Path(tempfile.gettempdir()) / "nope" / "plaud.config.json"), {})
 
@@ -526,7 +538,9 @@ class Config(unittest.TestCase):
     def test_malformed_or_wrong_shape_stops(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "plaud.config.json"
-            for text in ("{not json", "[]", '{"route": ["Acme"]}'):
+            for text in ("{not json", "[]", '{"route": ["Acme"]}',
+                         *(json.dumps({"meetings_subdir": v}) for v in OUTSIDE),
+                         *(json.dumps({"route": {"Acme": v}}) for v in (*OUTSIDE, "", "a/b"))):
                 p.write_text(text, encoding="utf-8")
                 with self.assertRaises(SystemExit):
                     plaud.load_config(p)

@@ -243,6 +243,7 @@ test("sanitize: replaces characters a filesystem rejects", () => {
 test("sanitize: illegal characters do not weld words together", () => {
   // Matches outlook.py's safe_title: both land in the same triage/ folder.
   assert.equal(sanitize("Q3/Q4 plan"), "Q3 Q4 plan");
+  assert.equal(sanitize("Plan $(x) `y`"), "Plan (x) y");
 });
 
 test("sanitize: strips control characters without welding", () => {
@@ -548,6 +549,16 @@ test("a config that is valid JSON but not an object stops the run", () => {
     assert.equal(r.status, 1, `config ${raw} was accepted`);
     assert.match(r.stderr, /must be a JSON object/);
     if (got) assert.match(r.stderr, got);
+  }
+});
+
+test("a config that points outside the vault stops the run", () => {
+  const outside = ["//host.example/share", "\\\\host.example\\share", "C:/x", "/x", "..", "a/../../b", "a/.. /b", 1];
+  for (const cfg of [...outside.map(v => ({ meetings_subdir: v })),
+                     ...[...outside, "", "a/b"].map(v => ({ route: { Acme: v } }))]) {
+    const r = inVault(cfg, meeting("Acme - Kickoff"), { allowFailure: true });
+    assert.equal(r.status, 1, `config ${JSON.stringify(cfg)} was accepted`);
+    assert.match(r.stderr, /granola\.config\.json: /);
   }
 });
 

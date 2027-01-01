@@ -2242,6 +2242,13 @@ class Markers(VaultCase):
                          [("resources/scripts/granola.py", "granola", "2026.08.02"),
                           ("sync.ps1", "sync", "2026.09.01")])
 
+    def test_a_script_that_was_sent_or_saved_is_not_an_installed_one(self):
+        for rel in ("triage/granola.py", "Triage/new/granola.py", "projects/acme/sources/granola.py"):
+            write(self.root, rel, "# para-os-integration: granola 2026.08.02\n")
+        write(self.root, "resources/scripts/granola.py", "# para-os-integration: granola 2026.08.02\n")
+        self.assertEqual([h["file"] for h in integration_markers(self.root)],
+                         ["resources/scripts/granola.py"])
+
     def test_every_shipped_script_is_found_where_its_marker_sits(self):
         # A script carrying its marker below a help block, past the first 40 lines, was
         # reported unmarked.

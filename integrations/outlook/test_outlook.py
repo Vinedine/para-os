@@ -640,6 +640,14 @@ class GraphGet(unittest.TestCase):
         next_link = "https://graph.microsoft.com/v1.0/me/messages?$skip=100"
         self.assertEqual(self.get("tok", next_link).get.call_args.args[0], next_link)
 
+    def test_an_address_that_is_not_graph_never_gets_the_token(self):
+        for url in ("https://host.example/me/messages", "http://graph.microsoft.com/v1.0/me",
+                    "https://graph.microsoft.com.host.example/", "https://graph.microsoft.com@host.example/",
+                    "HTTPS://host.example/"):
+            with mock.patch.object(osync, "SESSION") as session, self.assertRaises(SystemExit):
+                osync.graph_get("tok", url)
+            session.get.assert_not_called()
+
     def test_a_path_without_its_leading_slash_is_joined_the_same(self):
         # fetch prints `raw me/messages/<id>` so Git Bash has no POSIX path to rewrite.
         self.assertEqual(self.get("tok", "me/messages").get.call_args.args[0],

@@ -2801,7 +2801,8 @@ def integration_markers(vault):
     """Every installed integration script in the vault, as {file, name, revision}.
 
     The whole vault, never one folder: a script installed outside `resources/scripts/`
-    would otherwise read as absent rather than as stale.
+    would otherwise read as absent rather than as stale. But not the inbox or a `sources/`
+    folder: what arrived there was sent or saved, not installed.
     """
     vault = Path(vault)
     out = []
@@ -2809,6 +2810,9 @@ def integration_markers(vault):
         if path.suffix.lower() not in MARKED_SUFFIXES or not path.is_file():
             continue
         rel = rel_posix(vault, path)
+        folders = rel.lower().split("/")[:-1]
+        if folders[:1] == ["triage"] or "sources" in folders:
+            continue
         header = "\n".join(read_lines(path)[:MARKER_HEADER_LINES])
         m = INTEGRATION_MARKER_RE.search(header)
         if m:
