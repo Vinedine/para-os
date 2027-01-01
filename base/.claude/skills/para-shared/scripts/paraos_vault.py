@@ -1698,20 +1698,23 @@ def sha256_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def run_approved(script, args, root, paraos_home=None):
-    """`run_script` for a script a vault holds: only where the operator approved it as it stands
-    now, which each run asks again."""
-    run_with = launcher(script)
-    if run_with is None:
-        return "", f"cannot run a {script.suffix} script"
+def script_refusal(script, paraos_home=None):
+    """Why a script a vault holds may not start, else None: only one the operator approved as it
+    stands now runs, and each start asks again."""
+    if launcher(script) is None:
+        return f"cannot run a {script.suffix} script"
     try:
         approved = sha256_of(script) in approved_scripts(paraos_home)
     except OSError as err:
-        return "", str(err)
-    if not approved:
-        return "", (f"{script.name} is new on this computer or has changed: not run, it waits for "
-                    "your yes (paraos_vault.py scripts)")
-    return run_script(run_with + [str(script), *args], root)
+        return str(err)
+    return None if approved else (f"{script.name} is new on this computer or has changed: not run, "
+                                  "it waits for your yes (paraos_vault.py scripts)")
+
+
+def run_approved(script, args, root, paraos_home=None):
+    """`run_script` for a script a vault holds, where nothing refuses it."""
+    refusal = script_refusal(script, paraos_home)
+    return ("", refusal) if refusal else run_script(launcher(script) + [str(script), *args], root)
 
 
 def vault_scripts(vault, paraos_home=None):
@@ -2917,12 +2920,13 @@ def main(argv=None):
     if args.command == "run-script":
         root = Path(args.vault).resolve()
         script = resolve_script(root, args.script)
-        out, error = run_approved(script, args.args, root) if script else \
-            ("", f"{args.script} not found in the vault")
-        sys.stdout.write(out)
-        if error:
-            print(error, file=sys.stderr)
-        return 1 if error else 0
+        refusal = script_refusal(script) if script else f"{args.script} not found in the vault"
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        # Its output goes straight through: a fetch says on stderr what it could not read.
+        return subprocess.run(launcher(script) + [str(script), *args.args], cwd=root,
+                              env=dict(os.environ, PYTHONIOENCODING="utf-8")).returncode
 
     if args.command == "trash":
         missing = [p for p in args.paths if not Path(p).exists()]

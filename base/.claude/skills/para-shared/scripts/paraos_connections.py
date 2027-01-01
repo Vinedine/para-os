@@ -390,6 +390,8 @@ def named_scripts(text, root):
             if _expand(cd).is_absolute():
                 bases = [_expand(cd), Path(root)]
         for token in NAMED.findall(line):
+            if names_other_computer(token) and not names_other_computer(root):
+                continue
             path = _expand(token)
             hit = next((c for c in ([path] if path.is_absolute() else [b / path for b in bases])
                         if _is_file(c, root)), None)

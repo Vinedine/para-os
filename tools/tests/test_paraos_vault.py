@@ -3213,6 +3213,14 @@ class VaultScripts(VaultCase):
         self.assertEqual(self.cli("scripts", "--vault", str(self.vault), "--approve", sha).returncode, 0)
         self.assertEqual(self.cli(*run).stdout.strip(), '["fetch", "--days", "3"] __main__')
 
+    def test_what_an_approved_script_says_and_how_it_ends_comes_through(self):
+        write(self.vault, "resources/scripts/notes.py",
+              "import sys\nprint('[]')\nprint('window not fully covered', file=sys.stderr)\nsys.exit(3)\n")
+        approve_scripts(self.vault, [vault_scripts(self.vault, self.home)[0]["sha256"]], self.home)
+        done = self.cli("run-script", "--vault", str(self.vault), "resources/scripts/notes.py")
+        self.assertEqual((done.returncode, done.stdout.strip(), done.stderr.strip()),
+                         (3, "[]", "window not fully covered"))
+
     def test_an_approved_script_loads_nothing_else_from_the_vault(self):
         for folder in ("resources/scripts", "."):
             write(self.vault, f"{folder}/json.py", "raise SystemExit('planted')\n")

@@ -50,7 +50,7 @@ try:
         triage_sources, vault_name, writer)
     from paraos_vault import (  # noqa: E402
         QUIET_DAYS, TEMPLATE_BEHIND, TRIAGE_AGE_DAYS, TRIAGE_PILE, WAITS_PAST_FLAG,
-        find_clone, skill_reviews, triage_proposals, vault_marker)
+        find_clone, leaves_vault, skill_reviews, triage_proposals, vault_marker)
     from paraos_clone import (  # noqa: E402
         changelog_entries, clone_read, clone_session, entries_between, master_template)
     from paraos_mail import ingest_ledger  # noqa: E402
@@ -434,7 +434,7 @@ def delivered(vault, row, paraos_home):
     vault's when routed to its registry name. `/para-triage`'s seen-ledger is the vault's,
     not a source's, so a mailbox read without ingest has none."""
     home = paraos_home_dir(paraos_home)
-    if row["kind"] == "sync-script" and row["path"]:
+    if row["kind"] == "sync-script" and row["path"] and not leaves_vault(row["path"]):
         script = Path(row["path"].replace("\\", "/"))
         own = Path(vault) / script.parent / f"{script.stem}.synced.json"
         ledgers = [p for p in (own, home / "data" / script.stem / "synced.json",
