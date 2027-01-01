@@ -95,7 +95,7 @@ LEDGER_EXEMPT_RE = re.compile(
     r"(?:^|[-_. ])(?:log|usage|review|digest|ledger|transcript)s?(?:[-_. ]|$)", re.IGNORECASE)
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE_RE = re.compile(r"(?<![\w.,/+-])(?<!\d[ ./-])"
-                      r"(?:\+\d{1,3}(?:[ ./-]?\(0\))?(?:[ ./-]?\d+)+|0\d{1,4}(?:[ ./-]\d+)+)"
+                      r"(?:\+\d{1,3}(?:[ ./-]?\(0\))?(?:[ ./-]?\d)+|0\d{1,4}(?:[ ./-]\d+)+)"
                       r"(?!\w|[ ./-]\d)")
 IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b")
 REFERENCE_LABEL_RE = re.compile(r"(?:\b(?:r[eé]f|nr|no)\b\.?|n°|#)\s*:?\s*$", re.IGNORECASE)
