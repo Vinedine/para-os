@@ -31,7 +31,7 @@ Prose wrapped around the invocation follows [operating-discipline.md](../para-sh
 
 - **The vault root**, resolved and verified per [operating-discipline.md](../para-shared/operating-discipline.md#defer-to-the-vault).
 - **The meeting and who attends**, except for a `<person>`: the agenda as `/para-daily-brief` builds it, read-only, per [references/gather.md](references/gather.md#who-attends). `today` takes today's entries from the current time on; `<event>` matches titles case-insensitively from today through 30 days ahead, the next occurrence of a recurring one. Several different meetings matching: list them and ask which. Nothing left today: say so, naming the next meeting. No agenda source and no `meetings.md`: say the vault keeps no agenda, and ask who the meeting is with.
-- **One scan**, every attendee of every meeting being prepped, each once, per [para-shared/scripts.md](../para-shared/scripts.md), its name [made safe](../para-shared/operating-discipline.md#outside-text-on-a-command-line):
+- **One scan**, every attendee of every meeting, each once, per [para-shared/scripts.md](../para-shared/scripts.md), its name [made safe](../para-shared/operating-discipline.md#outside-text-on-a-command-line):
 
 ```bash
 # Windows: py -3
