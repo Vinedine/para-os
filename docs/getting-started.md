@@ -1,6 +1,6 @@
 # Getting started
 
-> **You need** the [Claude desktop app](https://claude.com/download) and [Python 3](https://www.python.org/downloads/), on Windows or macOS. [Git](https://git-scm.com/downloads) can wait for your first upgrade.
+> **You need** a paid Claude plan, the [Claude desktop app](https://claude.com/download) and [Python 3](https://www.python.org/downloads/), on Windows or macOS. [Git](https://git-scm.com/downloads) can wait for your first upgrade.
 
 ## Quickstart
 
@@ -8,11 +8,7 @@ Five steps, and no terminal.
 
 **1. Install Python 3** if you don't have it. On Windows, download it from [python.org](https://www.python.org/downloads/) and accept the defaults; on a Mac, macOS offers to install it the first time it is needed. The skills use it to read the vault.
 
-<!-- screenshot: the python.org download page -->
-
 **2. Make an empty folder** for the vault, wherever you keep your files (your cloud drive is fine), and not inside an existing vault.
-
-<!-- screenshot: the empty folder in File Explorer or Finder -->
 
 **3. Open it in the Claude desktop app.** In the **Code** tab, click **New** at the top of the sidebar, keep **Local**, click **Select folder** and pick the folder. Don't use the `+` beside a folder already in the sidebar: that opens the session inside *that* folder, which is how a new vault ends up inside an old one.
 
@@ -28,13 +24,16 @@ It downloads the kit, copies [`base/`](../base/) in, and runs the bootstrap inte
 
 <!-- screenshot: the line pasted in the chat box, and the first questions -->
 
-**5. Come back with `/para-daily-brief`.** The vault answers from day one, and better once you run the short brainstorm the `vault-setup` project starts with.
+**5. Come back with `/para-daily-brief`.** The vault answers from day one, and better once you run the short brainstorm the `vault-setup` project starts with. This is the brief of the example vault, in full use:
 
-<!-- screenshot: a first daily brief -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/daily-brief-dark.png">
+  <img src="images/daily-brief-light.png" width="720" alt="The daily brief as a dashboard for a fictional football club: 28 open actions, 2 overdue, the next action, today's two items, one thing to chase and the meetings">
+</picture>
 
 **Add Git before your first upgrade**, from [git-scm.com](https://git-scm.com/downloads/win) on Windows with the defaults (macOS offers it): `/para-upgrade` reads the kit as a Git copy. Until then the setup downloads the kit as a zip, and [the upgrade steps](../INSTALL.md#upgrading) swap it for the copy.
 
-To see a lived-in vault first, open [`examples/belfoot-vault/`](../examples/belfoot-vault/), a fictional consulting engagement; [`examples/`](../examples/README.md) says how to run the skills against it.
+To see a lived-in vault first, open [`examples/belfoot-vault/`](../examples/belfoot-vault/), the fictional engagement pictured above; [`examples/`](../examples/README.md) says how to run the skills against it.
 
 ## Requirements
 
@@ -56,6 +55,6 @@ What breaks is anything scheduled: a scheduled task runs on the machine it was m
 
 ## You don't need to be a programmer
 
-You work in one free app: the [Claude desktop app](https://claude.com/download), which runs [Claude Code](https://claude.com/claude-code), Anthropic's AI assistant, in its Code tab (the AI itself needs a paid Claude plan). Point it at your vault folder and you get your files on one side and a chat box on the other. You type plain English; the assistant handles the files. Those files are **Markdown** (the `.md` ending): plain text with a few simple marks, readable on any device. If you can use email and a file explorer, you can run this.
+You work in one free app: the [Claude desktop app](https://claude.com/download), which runs [Claude Code](https://claude.com/claude-code), Anthropic's AI assistant, in its Code tab. Point it at your vault folder and you get your files on one side and a chat box on the other. You type plain English; the assistant handles the files. Those files are **Markdown** (the `.md` ending): plain text with a few simple marks, readable on any device. If you can use email and a file explorer, you can run this.
 
 If you already live in a code editor, [VS Code](https://code.visualstudio.com/) runs the same assistant over the same folders, and it's the better window when you're working on code as well as documents. It's the power-user path, not the starting point: the desktop app is a nicer place to work for everyone else, which is most people.
