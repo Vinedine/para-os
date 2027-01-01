@@ -12,6 +12,11 @@ The hard part of AI assistance isn't the assistant. It's that everything it need
 
 If you can use email and a file explorer, you can run this.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/daily-brief-dark.png">
+  <img src="docs/images/daily-brief-light.png" width="720" alt="The daily brief as a dashboard for a fictional football club: 28 open actions, 2 overdue, the next action, today's two items, one thing to chase and the meetings">
+</picture>
+
 ## What you get
 
 - **One obvious place for everything**, following [PARA](https://fortelabs.com/blog/para/), the filing method, hence the name, plus a triage inbox for whatever is not filed yet.
@@ -30,11 +35,11 @@ your-vault/
 └── archive/       # anything inactive
 ```
 
-To see a lived-in vault first, open [`examples/belfoot-vault/`](examples/belfoot-vault/), a fictional consulting engagement.
+To see a lived-in vault first, open [`examples/belfoot-vault/`](examples/belfoot-vault/), the fictional engagement pictured above.
 
 ## Quickstart
 
-1. **Install [Git](https://git-scm.com/downloads) and [Python 3](https://www.python.org/downloads/)** if you don't have them, accepting the defaults. On a Mac, macOS offers both the first time they are needed. Never used a terminal? [Getting started](docs/getting-started.md#quickstart) leaves Git for later.
+1. **Install [Python 3](https://www.python.org/downloads/)** if you don't have it, accepting the defaults (a Mac offers it when first needed). Git can wait until your first upgrade.
 2. **Make an empty folder and open it in the [Claude desktop app](https://claude.com/download).** In the **Code** tab, click **New**, keep **Local**, click **Select folder**. Not the `+` beside a folder already in the sidebar: that puts the new vault inside the old one.
 3. **Paste this**, exactly as it is:
 
@@ -43,6 +48,8 @@ To see a lived-in vault first, open [`examples/belfoot-vault/`](examples/belfoot
    ```
 
 It downloads the kit, asks a few short questions, and ends by filing a few of your own papers and your current to-do list, so keep them at hand. Then come back with `/para-daily-brief`. The steps are in [`INSTALL.md`](INSTALL.md); other setups and the full requirements in [Getting started](docs/getting-started.md).
+
+**Already have a vault?** [Upgrade it](INSTALL.md#upgrading); [`RELEASES.md`](RELEASES.md) says what changes.
 
 ## What makes it different
 
@@ -56,7 +63,6 @@ It downloads the kit, asks a few short questions, and ends by filing a few of yo
 - [Getting started](docs/getting-started.md): requirements, a terminal or VS Code, synced drives, version history.
 - [How it works](docs/how-it-works.md), [skills](docs/skills.md), [add-ons](addons/README.md), [integrations](integrations/README.md), [several vaults](multi-vault/README.md).
 - [Data and privacy](docs/data-and-privacy.md), [what the assistant may do on its own, and what it guards against](docs/autonomy-tiers.md), and [reporting a vulnerability](SECURITY.md).
-- [`RELEASES.md`](RELEASES.md): what each revision changes, and whether you need to act.
 - Contributing: [`CLAUDE.md`](CLAUDE.md), [`tools/check.py`](tools/check.py), [`evals/`](evals/README.md).
 
 ## License

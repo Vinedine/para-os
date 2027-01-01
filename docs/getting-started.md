@@ -1,6 +1,6 @@
 # Getting started
 
-> **You need** the [Claude desktop app](https://claude.com/download) and [Python 3](https://www.python.org/downloads/), on Windows or macOS. [Git](https://git-scm.com/downloads) can wait for your first upgrade.
+> **You need** a paid Claude plan, the [Claude desktop app](https://claude.com/download) and [Python 3](https://www.python.org/downloads/), on Windows or macOS. [Git](https://git-scm.com/downloads) can wait for your first upgrade.
 
 ## Quickstart
 
@@ -8,11 +8,7 @@ Five steps, and no terminal.
 
 **1. Install Python 3** if you don't have it. On Windows, download it from [python.org](https://www.python.org/downloads/) and accept the defaults; on a Mac, macOS offers to install it the first time it is needed. The skills use it to read the vault.
 
-<!-- screenshot: the python.org download page -->
-
 **2. Make an empty folder** for the vault, wherever you keep your files (your cloud drive is fine), and not inside an existing vault.
-
-<!-- screenshot: the empty folder in File Explorer or Finder -->
 
 **3. Open it in the Claude desktop app.** In the **Code** tab, click **New** at the top of the sidebar, keep **Local**, click **Select folder** and pick the folder. Don't use the `+` beside a folder already in the sidebar: that opens the session inside *that* folder, which is how a new vault ends up inside an old one.
 
@@ -30,7 +26,10 @@ It downloads the kit, copies [`base/`](../base/) in, and runs the bootstrap inte
 
 **5. Come back with `/para-daily-brief`.** The vault answers from day one, and better once you run the short brainstorm the `vault-setup` project starts with.
 
-<!-- screenshot: a first daily brief -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/daily-brief-dark.png">
+  <img src="images/daily-brief-light.png" width="720" alt="The daily brief as a dashboard for a fictional football club: 28 open actions, 2 overdue, the next action, today's two items, one thing to chase and the meetings">
+</picture>
 
 **Add Git before your first upgrade**, from [git-scm.com](https://git-scm.com/downloads/win) on Windows with the defaults (macOS offers it): `/para-upgrade` reads the kit as a Git copy. Until then the setup downloads the kit as a zip, and [the upgrade steps](../INSTALL.md#upgrading) swap it for the copy.
 
