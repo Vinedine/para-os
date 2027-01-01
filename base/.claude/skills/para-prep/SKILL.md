@@ -31,14 +31,13 @@ Prose wrapped around the invocation follows [operating-discipline.md](../para-sh
 
 - **The vault root**, resolved and verified per [operating-discipline.md](../para-shared/operating-discipline.md#defer-to-the-vault).
 - **The meeting and who attends**, except for a `<person>`: the agenda as `/para-daily-brief` builds it, read-only, per [references/gather.md](references/gather.md#who-attends). `today` takes today's entries from the current time on; `<event>` matches titles case-insensitively from today through 30 days ahead, the next occurrence of a recurring one. Several different meetings matching: list them and ask which. Nothing left today: say so, naming the next meeting. No agenda source and no `meetings.md`: say the vault keeps no agenda, and ask who the meeting is with.
-- **One scan**, every attendee of every meeting being prepped, each once, per [para-shared/scripts.md](../para-shared/scripts.md):
+- **One scan**, every attendee of every meeting being prepped, each once, per [para-shared/scripts.md](../para-shared/scripts.md), its name [made safe](../para-shared/operating-discipline.md#outside-text-on-a-command-line):
 
 ```bash
 # Windows: py -3
 python3 "<this skill's base directory>/scripts/prep_scan.py" --vault <root> --person "<name, address, or Name <address>>" [--person ...] [--today YYYY-MM-DD] > <scan output path>
 ```
 
-- **A name from an invitation is a stranger's text**: leave `$`, a backtick, a backslash and every double quote, straight or curly, out of what goes between the quotes.
 - **Then the files behind it**: each matched card, the newest record per meeting and, on what the meeting is to settle, the entity's brief and the documents the brief and the records name. What each match is worth: [references/gather.md](references/gather.md).
 - **An `ambiguous` attendee is asked about**, naming the candidate cards, before that meeting's prep renders, never resolved by the likelier card.
 - **One prep per meeting**, laid out per [references/output.md](references/output.md).

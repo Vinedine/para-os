@@ -56,7 +56,9 @@ A contract, lease, subscription or policy that renews unless notice is given is 
 
 Snapshot a file before proposing a change to it. Immediately before every delete or move, run `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" changed <scan output path> --done <each path this run moved from or to, deleted or wrote>` (Windows: `py -3`): it exits 1 when another writer changed a file in the snapshot or added one to a folder it watches. Re-read what changed; leave what arrived alone.
 
-## A file name on a command line
+## Outside text on a command line
+
+A name from an invitation, or a search term from a mail, goes between double quotes without `$`, a backtick, a backslash or any double quote, straight or curly.
 
 Anyone who sends a document names it. Every path goes in double quotes. One holding `$` or a backtick goes in single quotes instead. One holding a double quote, straight or curly, or `$` or a backtick beside a single quote of either kind, goes on no command line: report it for the operator to rename.
 
