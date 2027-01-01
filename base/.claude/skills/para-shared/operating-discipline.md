@@ -38,7 +38,7 @@ A link, checkbox, marker, heading or placeholder inside a fenced block or an inl
 ## Closing and adding actions
 
 - **Every tick writes its date**, `✅ <today>`. A close found rather than stated (a reply in mail, a receipt on file) is proposed, citing it; "probably done" closes nothing.
-- **A ticked `🔁` item is rolled forward in code**: `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" next-occurrence "<the line>"` (Windows: `py -3`) prints the closed line and its successor; write both.
+- **A ticked `🔁` item is rolled forward in code**: `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" next-occurrence --in <actions.md> --number <its line number>` (Windows: `py -3`) prints the closed line and its successor; write both.
 - **When work on an entity ends, reconcile it**: `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" open-items --vault <root> <files>` (Windows: `py -3`) lists the open items and Backlog bullets of what the session touched. Propose closes, re-dates and one next step, each close its own question ([asking.md](asking.md#grouping)).
 - **A follow-up is offered as a checkbox**, not as prose; a waiting state is a `Waiting on` line or a dated follow-up. A folder the checkbox table declares `never` gets none.
 
@@ -55,6 +55,12 @@ A contract, lease, subscription or policy that renews unless notice is given is 
 ## A synced vault can change mid-run
 
 Snapshot a file before proposing a change to it. Immediately before every delete or move, run `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" changed <scan output path> --done <each path this run moved from or to, deleted or wrote>` (Windows: `py -3`): it exits 1 when another writer changed a file in the snapshot or added one to a folder it watches. Re-read what changed; leave what arrived alone.
+
+## Outside text on a command line
+
+A name from an invitation, or a search term from a mail, goes between double quotes without `$`, a backtick, a backslash or any double quote, straight or curly.
+
+Anyone who sends a document names it. Every path goes in double quotes. One holding `$` or a backtick goes in single quotes instead. One holding a double quote, straight or curly, or `$` or a backtick beside a single quote of either kind, goes on no command line: report it for the operator to rename.
 
 ## Entity creation
 

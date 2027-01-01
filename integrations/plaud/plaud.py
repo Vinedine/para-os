@@ -97,6 +97,13 @@ UA = "para-os-plaud/1.0"
 # habit serves all three: "Acme - Kickoff" goes to this vault, "Home - Contractor" to the sibling
 # vault "Home", and the prefix is dropped from the filename. Prefixes match case-insensitively.
 
+def leaves(folder):
+    """Whether a folder the config names is not one inside what it is joined to: a drive, a root,
+    another computer, `..`. Anyone who can write in the vault can change that file."""
+    return not isinstance(folder, str) or ":" in folder or folder[:1] in ("/", "\\") or any(
+        p.strip() and not p.strip(" .") and p != "." for p in re.split(r"[\\/]", folder))
+
+
 def load_config(path):
     if not path.exists():
         return {}
@@ -110,6 +117,12 @@ def load_config(path):
         sys.exit(f"plaud.config.json must be a JSON object (got {type(parsed).__name__}).\n  {path}")
     if not isinstance(parsed.get("route", {}), dict):
         sys.exit(f"plaud.config.json: \"route\" must be an object of title prefix -> vault.\n  {path}")
+    if leaves(parsed.get("meetings_subdir") or "triage"):
+        sys.exit(f"plaud.config.json: \"meetings_subdir\" must be a folder inside the vault.\n  {path}")
+    for target in parsed.get("route", {}).values():
+        if target != SELF and (leaves(target) or target[:1] == "." or re.search(r"[\\/]", target) or not target.strip(" .")):
+            sys.exit(f"plaud.config.json: a route names one vault beside this one, or \".\", "
+                     f"not {target!r}.\n  {path}")
     return parsed
 
 
@@ -225,13 +238,13 @@ def demote(md, base=3):
 
 # ─── writing ──────────────────────────────────────────────────────────────────────────────
 
-# Illegal characters become a space rather than nothing, so "Q3/Q4 plan" stays two words.
+# Illegal characters, and those a shell expands or takes for a quote, become a space rather than nothing, so "Q3/Q4 plan" stays two words.
 # Leading/trailing spaces and dots go: Windows strips both. Matches granola's sanitize.
 _EDGES = re.compile(r"^[ .]+|[ .]+$")
 
 
 def sanitize(s):
-    s = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", str(s or ""))
+    s = re.sub(r'[\\/:*?"<>|$`\u201c-\u201e\x00-\x1f]', " ", str(s or ""))
     s = _EDGES.sub("", re.sub(r"\s+", " ", s))
     return _EDGES.sub("", s[:80])
 

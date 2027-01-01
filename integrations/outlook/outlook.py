@@ -125,7 +125,8 @@ CONFIG_FILE = PARAOS_HOME / "secrets" / "outlook.json"      # credentials only, 
 VAULT_CONFIG = SCRIPT_DIR / "outlook.config.json"           # this vault's accounts + filters
 LEGACY_VAULT_CONFIG = SCRIPT_DIR / "outlook_sync.json"      # the superseded name, still read
 
-GRAPH = "https://graph.microsoft.com/v1.0"
+GRAPH_HOST = "https://graph.microsoft.com/"
+GRAPH = f"{GRAPH_HOST}v1.0"
 
 # Scope is resolved PER ACCOUNT by account_scope(), never as one constant for every mailbox:
 # a refresh may narrow the consented scope but never widen it, so asking every account for
@@ -569,7 +570,12 @@ def graph_get(token, path, prefer=None):
     call sites so the search path gets it too, and bounded so a throttled mailbox fails
     loudly rather than hanging.
     """
-    url = path if path.startswith("http") else f"{GRAPH}/{path.lstrip('/')}"
+    if not path.lower().startswith(("http:", "https:")):
+        url = f"{GRAPH}/{path.lstrip('/')}"
+    elif path.startswith(GRAPH_HOST):
+        url = path
+    else:       # the token goes with the request, so it goes nowhere else
+        sys.exit(f"Not a Microsoft Graph address, so not read: {path}")
     headers = {"Authorization": f"Bearer {token}"}
     if prefer:
         headers["Prefer"] = prefer

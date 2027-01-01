@@ -33,6 +33,8 @@ def http_error(url, code, headers=None, body=b"boom"):
 class Sanitize(unittest.TestCase):
     def test_illegal_characters_become_spaces(self):
         self.assertEqual(pocket.sanitize('Q3/Q4 plan: "go"'), "Q3 Q4 plan go")
+        self.assertEqual(pocket.sanitize("Plan $(x) `y`"), "Plan (x) y")
+        self.assertEqual(pocket.sanitize("The \u201cbig\u201d plan\u2019s end"), "The big plan\u2019s end")
 
     def test_edges_trimmed_after_truncation(self):
         self.assertEqual(pocket.sanitize("  ..Review.  "), "Review")
@@ -337,7 +339,18 @@ class Routing(unittest.TestCase):
         self.assertIn('Use "."', warnings[0])
 
 
+OUTSIDE = ("//host.example/share", r"\\host.example\share", "C:/x", "/x", "..", "a/../../b", "a/.. /b", 1)
+
+
 class Config(unittest.TestCase):
+    def test_a_folder_inside_the_vault_is_taken(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "config.json"
+            for cfg in ({"meetings_subdir": "areas/notes/inbox", "route": {"A": ".", "B": "St. Jude v1.2"}},
+                        {"meetings_subdir": "./triage/"}, {"meetings_subdir": ""}):
+                p.write_text(json.dumps(cfg), encoding="utf-8")
+                self.assertEqual(pocket.load_config(p), cfg)
+
     def test_missing_is_single_vault(self):
         self.assertEqual(pocket.load_config(Path(tempfile.gettempdir()) / "nope" / "pocket.config.json"), {})
 
@@ -350,7 +363,9 @@ class Config(unittest.TestCase):
     def test_malformed_or_wrong_shape_stops(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "pocket.config.json"
-            for text in ("{not json", "[]", '{"route": ["Acme"]}'):
+            for text in ("{not json", "[]", '{"route": ["Acme"]}',
+                         *(json.dumps({"meetings_subdir": v}) for v in OUTSIDE),
+                         *(json.dumps({"route": {"Acme": v}}) for v in (*OUTSIDE, "", "a/b", ".claude"))):
                 p.write_text(text, encoding="utf-8")
                 with self.assertRaises(SystemExit):
                     pocket.load_config(p)

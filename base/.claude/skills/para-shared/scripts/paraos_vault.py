@@ -2801,7 +2801,8 @@ def integration_markers(vault):
     """Every installed integration script in the vault, as {file, name, revision}.
 
     The whole vault, never one folder: a script installed outside `resources/scripts/`
-    would otherwise read as absent rather than as stale.
+    would otherwise read as absent rather than as stale. But not the inbox or a `sources/`
+    folder: what arrived there was sent or saved, not installed.
     """
     vault = Path(vault)
     out = []
@@ -2809,6 +2810,9 @@ def integration_markers(vault):
         if path.suffix.lower() not in MARKED_SUFFIXES or not path.is_file():
             continue
         rel = rel_posix(vault, path)
+        folders = rel.lower().split("/")[:-1]
+        if folders[:1] == ["triage"] or "sources" in folders:
+            continue
         header = "\n".join(read_lines(path)[:MARKER_HEADER_LINES])
         m = INTEGRATION_MARKER_RE.search(header)
         if m:
@@ -2887,7 +2891,10 @@ def main(argv=None):
                                                 "git reports changed)")
     recur = sub.add_parser("next-occurrence", help="a recurring task ticked: the closed line "
                                                    "and its successor")
-    recur.add_argument("line", help="the task line as written")
+    recur.add_argument("line", nargs="?", help="the task line as written; --in and --number "
+                                               "instead keep its text off the command line")
+    recur.add_argument("--in", dest="file", help="the file that holds the line")
+    recur.add_argument("--number", type=int, help="its number in that file, from 1")
     recur.add_argument("--today", help="YYYY-MM-DD (default: the system clock)")
     promised = sub.add_parser("weekday-after", help="the date a promise naming a weekday "
                                                     "points at: the first one after a day")
@@ -2979,8 +2986,16 @@ def main(argv=None):
         today = parse_date(args.today or iso(date.today()))
         if not today:
             ap.error(f"dates are YYYY-MM-DD: {args.today!r}")
+        line = args.line
+        if args.file:
+            lines = read_lines(Path(args.file))
+            if line is not None or not 1 <= (args.number or 0) <= len(lines):
+                ap.error(f"--in takes --number, a line of {args.file}, and no line as written")
+            line = lines[args.number - 1]
+        elif line is None:
+            ap.error("give --in and --number, or the line as written")
         try:
-            answer = next_occurrence(args.line, today)
+            answer = next_occurrence(line, today)
         except ValueError as err:
             ap.error(str(err))
         emit(answer, 2)
