@@ -1059,6 +1059,17 @@ class EndOfWork(VaultCase):
                      "- [ ] Water 🔁 every 2 weeks"):
             self.assertEqual(next_occurrence(line, date(2026, 10, 7))["due"], "2026-10-21", line)
 
+    def test_the_line_is_read_from_its_file_so_its_text_meets_no_shell(self):
+        write(self.root, "actions.md", "# A\n\n- [ ] Budget $500 `x` 🔁 every month 📅 2026-10-01\n")
+        def run(*argv):
+            return subprocess.run([sys.executable, str(SCRIPT), "next-occurrence", *argv,
+                                   "--today", "2026-10-07"], cwd=self.root,
+                                  capture_output=True, encoding="utf-8")
+        self.assertEqual(json.loads(run("--in", "actions.md", "--number", "3").stdout)["next"],
+                         "- [ ] Budget $500 `x` 🔁 every month 📅 2026-11-01")
+        for argv in (("--in", "actions.md"), ("--in", "actions.md", "--number", "9"), ()):
+            self.assertEqual(run(*argv).returncode, 2, argv)
+
     def test_a_cadence_that_cannot_be_counted_is_refused(self):
         with self.assertRaises(ValueError):
             next_occurrence("- [ ] Review 🔁 every weekday 📅 2026-10-07", date(2026, 10, 7))

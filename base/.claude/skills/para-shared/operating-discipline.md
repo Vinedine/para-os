@@ -38,7 +38,7 @@ A link, checkbox, marker, heading or placeholder inside a fenced block or an inl
 ## Closing and adding actions
 
 - **Every tick writes its date**, `✅ <today>`. A close found rather than stated (a reply in mail, a receipt on file) is proposed, citing it; "probably done" closes nothing.
-- **A ticked `🔁` item is rolled forward in code**: `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" next-occurrence "<the line>"` (Windows: `py -3`) prints the closed line and its successor; write both.
+- **A ticked `🔁` item is rolled forward in code**: `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" next-occurrence --in <actions.md> --number <its line number>` (Windows: `py -3`) prints the closed line and its successor; write both.
 - **When work on an entity ends, reconcile it**: `python3 "<this skill's base directory>/../para-shared/scripts/paraos_vault.py" open-items --vault <root> <files>` (Windows: `py -3`) lists the open items and Backlog bullets of what the session touched. Propose closes, re-dates and one next step, each close its own question ([asking.md](asking.md#grouping)).
 - **A follow-up is offered as a checkbox**, not as prose; a waiting state is a `Waiting on` line or a dated follow-up. A folder the checkbox table declares `never` gets none.
 
@@ -58,7 +58,7 @@ Snapshot a file before proposing a change to it. Immediately before every delete
 
 ## A file name on a command line
 
-Anyone who sends a document names it. Every path goes in double quotes, or in single quotes where it holds `$` or a backtick. One that also holds a quote, straight or curly, goes on no command line: report it for the operator to rename.
+Anyone who sends a document names it. Every path goes in double quotes. One holding `$` or a backtick goes in single quotes instead. One holding a double quote, straight or curly, or `$` or a backtick beside a single quote of either kind, goes on no command line: report it for the operator to rename.
 
 ## Entity creation
 

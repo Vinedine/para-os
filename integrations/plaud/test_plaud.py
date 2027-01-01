@@ -87,6 +87,7 @@ class Sanitize(unittest.TestCase):
     def test_illegal_characters_become_spaces(self):
         self.assertEqual(plaud.sanitize('Q3/Q4 plan: "go"'), "Q3 Q4 plan go")
         self.assertEqual(plaud.sanitize("Plan $(x) `y`"), "Plan (x) y")
+        self.assertEqual(plaud.sanitize("The \u201cbig\u201d plan\u2019s end"), "The big plan\u2019s end")
 
     def test_edges_trimmed_after_truncation(self):
         self.assertEqual(plaud.sanitize("  ..Review.  "), "Review")
@@ -540,7 +541,7 @@ class Config(unittest.TestCase):
             p = Path(d) / "plaud.config.json"
             for text in ("{not json", "[]", '{"route": ["Acme"]}',
                          *(json.dumps({"meetings_subdir": v}) for v in OUTSIDE),
-                         *(json.dumps({"route": {"Acme": v}}) for v in (*OUTSIDE, "", "a/b"))):
+                         *(json.dumps({"route": {"Acme": v}}) for v in (*OUTSIDE, "", "a/b", ".claude"))):
                 p.write_text(text, encoding="utf-8")
                 with self.assertRaises(SystemExit):
                     plaud.load_config(p)

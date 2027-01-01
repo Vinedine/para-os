@@ -34,6 +34,7 @@ class Sanitize(unittest.TestCase):
     def test_illegal_characters_become_spaces(self):
         self.assertEqual(pocket.sanitize('Q3/Q4 plan: "go"'), "Q3 Q4 plan go")
         self.assertEqual(pocket.sanitize("Plan $(x) `y`"), "Plan (x) y")
+        self.assertEqual(pocket.sanitize("The \u201cbig\u201d plan\u2019s end"), "The big plan\u2019s end")
 
     def test_edges_trimmed_after_truncation(self):
         self.assertEqual(pocket.sanitize("  ..Review.  "), "Review")
@@ -364,7 +365,7 @@ class Config(unittest.TestCase):
             p = Path(d) / "pocket.config.json"
             for text in ("{not json", "[]", '{"route": ["Acme"]}',
                          *(json.dumps({"meetings_subdir": v}) for v in OUTSIDE),
-                         *(json.dumps({"route": {"Acme": v}}) for v in (*OUTSIDE, "", "a/b"))):
+                         *(json.dumps({"route": {"Acme": v}}) for v in (*OUTSIDE, "", "a/b", ".claude"))):
                 p.write_text(text, encoding="utf-8")
                 with self.assertRaises(SystemExit):
                     pocket.load_config(p)

@@ -120,7 +120,7 @@ def load_config(path):
     if leaves(parsed.get("meetings_subdir") or "triage"):
         sys.exit(f"plaud.config.json: \"meetings_subdir\" must be a folder inside the vault.\n  {path}")
     for target in parsed.get("route", {}).values():
-        if target != SELF and (leaves(target) or re.search(r"[\\/]", target) or not target.strip(" .")):
+        if target != SELF and (leaves(target) or target[:1] == "." or re.search(r"[\\/]", target) or not target.strip(" .")):
             sys.exit(f"plaud.config.json: a route names one vault beside this one, or \".\", "
                      f"not {target!r}.\n  {path}")
     return parsed
@@ -238,13 +238,13 @@ def demote(md, base=3):
 
 # ─── writing ──────────────────────────────────────────────────────────────────────────────
 
-# Illegal characters, and the two a shell expands, become a space rather than nothing, so "Q3/Q4 plan" stays two words.
+# Illegal characters, and those a shell expands or takes for a quote, become a space rather than nothing, so "Q3/Q4 plan" stays two words.
 # Leading/trailing spaces and dots go: Windows strips both. Matches granola's sanitize.
 _EDGES = re.compile(r"^[ .]+|[ .]+$")
 
 
 def sanitize(s):
-    s = re.sub(r'[\\/:*?"<>|$`\x00-\x1f]', " ", str(s or ""))
+    s = re.sub(r'[\\/:*?"<>|$`\u201c-\u201e\x00-\x1f]', " ", str(s or ""))
     s = _EDGES.sub("", re.sub(r"\s+", " ", s))
     return _EDGES.sub("", s[:80])
 
