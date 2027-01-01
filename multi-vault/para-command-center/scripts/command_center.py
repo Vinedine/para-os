@@ -130,7 +130,7 @@ try:
     from paraos_repos import list_repos  # noqa: E402
     from paraos_runs import app_runs, app_tasks, parse_time, status as runs_status  # noqa: E402
     from paraos_vault import (  # noqa: E402
-        date_arg, iso, paraos_home_dir, parse_date, read_json, registry, triage_sources,
+        date_arg, is_under, iso, paraos_home_dir, parse_date, read_json, registry, triage_sources,
         utf8_stdout,
     )
     from render_dashboard import cut, health_card, page_data, plain, work_prompt  # noqa: E402
@@ -527,10 +527,11 @@ def repo_state(name, folder, today, run=run_command, online=True):
 
 
 def checkout(name, roots):
-    """The folder a repo is checked out in, under the first code root that holds it."""
+    """The folder a repo is checked out in, under the first code root that holds it. The name is
+    text from a vault, so one that leads out of the root is never opened."""
     for root in roots:
         folder = Path(root).expanduser() / name
-        if (folder / ".git").exists():
+        if is_under(folder, Path(root).expanduser()) and (folder / ".git").exists():
             return folder
     return None
 

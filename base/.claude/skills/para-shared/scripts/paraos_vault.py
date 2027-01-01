@@ -44,6 +44,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher
 from fnmatch import fnmatch
+from functools import lru_cache
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote, unquote
 
@@ -787,10 +788,32 @@ def resolve_entity(vault, query, buckets=("projects", "areas")):
 
 # --- when a file was really last touched --------------------------------------------------
 
+# Windows looks for `git` in the current folder before PATH, and that folder is often a vault.
+os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+
+# Settings that name a program git starts on a read or a commit.
+STARTS_PROGRAM_RE = re.compile(
+    r"filter\..*\.(clean|smudge|process)|diff\.external|diff\..*\.(command|textconv)|"
+    r"gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand", re.IGNORECASE | re.DOTALL)
+
+
+@lru_cache(maxsize=None)
+def starts_programs(directory):
+    """Whether the repository at `directory` names, in settings of its own, a program git would
+    start, or cannot list them. A folder several people sync can bring one in; the operator's
+    own are global."""
+    done = subprocess.run(["git", "-C", directory, "config", "--list", "--show-scope",
+                           "--name-only", "-z"], capture_output=True, timeout=30)
+    fields = done.stdout.decode("utf-8", errors="replace").split("\0")
+    return done.returncode != 0 or any(
+        scope in ("local", "worktree") and STARTS_PROGRAM_RE.fullmatch(key)
+        for scope, key in zip(fields[0::2], fields[1::2]))
+
+
 def git_bytes(directory, args):
     """git's own stdout as the bytes it wrote, run in `directory`. None where git cannot
     answer: a non-zero exit (not a repository, a ref or a path that names nothing), no git
-    on PATH, or a run past 30 seconds.
+    on PATH, a run past 30 seconds, or a repository that `starts_programs`.
 
     For a file's content taken from a commit, which is compared byte for byte against a
     copy on disk and need not be text at all: decoding it first would turn every byte
@@ -798,8 +821,12 @@ def git_bytes(directory, args):
     `git()` is this decoded.
     """
     try:
-        done = subprocess.run(["git", "-C", str(directory)] + list(args),
-                              capture_output=True, timeout=30)
+        if starts_programs(str(abspath(directory))):
+            return None
+        # No file monitor the repository names, and no index refresh, which runs a hook.
+        done = subprocess.run(["git", "-C", str(directory), "-c", "core.fsmonitor=false"] +
+                              list(args), capture_output=True, timeout=30,
+                              env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
     except (OSError, subprocess.SubprocessError):
         return None
     if done.returncode != 0:

@@ -244,6 +244,15 @@ class Repos(unittest.TestCase):
         self.assertEqual(cc.checkout("site", [self.tmp / "one", self.tmp / "two"]), self.tmp / "two" / "site")
         self.assertIsNone(cc.checkout("lib", [self.tmp / "one"]))
 
+    def test_a_repo_name_never_leaves_the_code_root(self):
+        (self.tmp / "vault" / "tool" / ".git").mkdir(parents=True)
+        (self.tmp / "code" / "me" / "site" / ".git").mkdir(parents=True)
+        root = self.tmp / "code"
+        self.assertEqual(cc.checkout("me/site", [root]), root / "me" / "site")
+        with mock.patch.object(Path, "exists", side_effect=AssertionError("opened")):
+            for name in ("../vault/tool", str(self.tmp / "vault" / "tool"), "//nohost/share/x"):
+                self.assertIsNone(cc.checkout(name, [root]), name)
+
     def test_only_a_vault_this_machine_reads_is_here(self):
         self.assertEqual([cc.here(e) for e in ("junk", {"name": "x", "path": str(self.tmp), "machine": "Sam"}, {"name": "x"},
                                                {"name": "x", "path": str(self.tmp / "gone")}, {"path": str(self.tmp)})], [None] * 5)

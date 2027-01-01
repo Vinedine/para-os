@@ -398,6 +398,50 @@ class Git(VaultCase):
             self.assertEqual(git_bytes(self.root, ["show", "HEAD:x"]), b"caf\xe9\r\n")
             self.assertEqual(git(self.root, ["show", "HEAD:x"]), "caf�\r\n")
 
+    def planted(self, **settings):
+        """A repository whose own settings name a command, which leaves `ran` where it runs."""
+        ran = (self.root / "ran").as_posix()
+        repo = self.root / f"planted-{len(settings)}-{'-'.join(settings)}"
+        repo.mkdir()
+        write(repo, "a.md", "x\n")
+        write(repo, ".gitattributes", "*.md filter=x\n")
+        for args in (["init", "-q"], ["add", "-A"],
+                     ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+        for key, value in settings.items():
+            subprocess.run(["git", "-C", str(repo), "config", key.replace("__", "."),
+                            value.format(ran=ran)], check=True)
+        write(repo, "a.md", "y\n")
+        return repo, Path(ran)
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_a_repositorys_own_settings_start_no_command(self):
+        for settings in ({"core__fsmonitor": "echo x > '{ran}'; false"},
+                         {"filter__x__clean": "echo x > '{ran}'; cat"}):
+            with self.subTest(settings):
+                repo, ran = self.planted(**settings)
+                git(repo, ["status", "--porcelain"])
+                self.assertFalse(ran.exists())
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_a_hook_in_the_repository_does_not_run_on_a_read(self):
+        repo, ran = self.planted(core__hooksPath=".git/hooks")
+        hook = write(repo, ".git/hooks/post-index-change", f"#!/bin/sh\necho x > '{ran.as_posix()}'\n")
+        os.chmod(hook, 0o755)
+        write(repo, "b.md", "z\n")
+        subprocess.run(["git", "-C", str(repo), "add", "b.md"], check=True, capture_output=True)
+        Path(ran).unlink(missing_ok=True)
+        os.utime(repo / "b.md", (1, 1))    # a stat that differs makes git refresh its index
+        self.assertIn("a.md", git(repo, ["status", "--porcelain"]))
+        self.assertFalse(ran.exists())
+
+    def test_a_program_in_the_current_folder_is_never_taken_for_git(self):
+        env = {k: v for k, v in os.environ.items() if k.upper() != "NODEFAULTCURRENTDIRECTORYINEXEPATH"}
+        out = subprocess.run([sys.executable, "-c", "import os, paraos_vault; "
+                              "print(os.environ.get('NoDefaultCurrentDirectoryInExePath'))"],
+                             cwd=SCRIPTS, env=env, capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "1")
+
     def test_a_non_zero_exit_is_none_from_both(self):
         completed = subprocess.CompletedProcess(
             args=["git"], returncode=128, stdout=b"", stderr=b"fatal: bad revision")

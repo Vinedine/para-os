@@ -25,7 +25,11 @@ import shutil
 import stat
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
+
+# Windows looks for `git` in the current folder before PATH, and that folder may be the vault.
+os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
 
 # This copy lives in <vault>/resources/scripts/vault-mirror/, so the vault is three levels up.
 VAULT = Path(__file__).resolve().parents[3]
@@ -62,8 +66,15 @@ SECRET_RULES = (".mcp.json", ".claude/settings.local.json", "**/config.json", "*
 MAX_BODY_LINES = 40
 
 
+def is_git_dir(name):
+    """Whether a file system may take this name for `.git`: in capitals, with a closing dot or
+    space, with a character that shows as nothing, or as the short name Windows gives it."""
+    plain = "".join(c for c in name if unicodedata.category(c) != "Cf").rstrip(". ").casefold()
+    return plain == GIT_DIR or re.fullmatch(r"git~\d+", plain) is not None
+
+
 def skipped(name):
-    return name == GIT_DIR or any(p.search(name) for p in UNREADABLE)
+    return is_git_dir(name) or any(p.search(name) for p in UNREADABLE)
 
 
 def _stop(err):
@@ -76,7 +87,7 @@ def relative_files(root):
     """Every file under root as a path relative to it, minus the skipped ones."""
     found = set()
     for dirpath, dirnames, filenames in os.walk(root, onerror=_stop):
-        dirnames[:] = [d for d in dirnames if d != GIT_DIR]
+        dirnames[:] = [d for d in dirnames if not is_git_dir(d)]
         here = Path(dirpath)
         found.update((here / name).relative_to(root) for name in filenames if not skipped(name))
     return found
@@ -173,7 +184,7 @@ def remove(path):
 def prune_empty_dirs(mirror):
     folders = []
     for dirpath, dirnames, _ in os.walk(mirror):
-        dirnames[:] = [d for d in dirnames if d != GIT_DIR]
+        dirnames[:] = [d for d in dirnames if not is_git_dir(d)]
         folders.append(Path(dirpath))
     for path in reversed(folders[1:]):  # deepest first, and never the mirror itself
         if not any(path.iterdir()):
