@@ -4,7 +4,7 @@
 
 ## A script runs only where the operator approved it
 
-Anyone who writes the vault can change a script it names, so a new or changed one is refused, its error saying it waits for a yes. `paraos_vault.py scripts --vault <root>` ([shared library](../../para-shared/scripts.md)) lists each with its `sha256`: say which it is, `kit` true being para-os's own copy unchanged, and for any other what its code does. On the operator's yes, `--approve <sha256>` records it for this computer. **Unattended, never approve: report it.**
+Anyone who writes the vault can change a script it names, so a new or changed one is refused, its error saying it waits for a yes. `paraos_vault.py scripts --vault <root>` ([shared library](../../para-shared/scripts.md)) lists each with its `sha256`: say which it is, `kit` true being para-os's own copy unchanged, and for any other what its code does. On the operator's yes, `--approve <sha256>` records it for this computer; then pull what was refused: a sync script by the scan with `--sync` again (`dry` on `preview`), never with `--write` yourself, a fetch-script as below. **Unattended, never approve: report it.**
 
 ## sync-script sources
 

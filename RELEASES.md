@@ -14,7 +14,7 @@ A small revision soon after the last one, about safety only. If you have not upg
 
 ### Highlights
 
-- **A script in a knowledge base runs only after your yes.** Meeting notes and some mailboxes come in through small scripts that sit in the knowledge base itself, where everyone who can write in it can change them. Each one now waits until you approve it on your computer, and waits again when it changes, also when an upgrade brings a newer one.
+- **A script in a knowledge base runs only after your yes.** Meeting notes and some mailboxes come in through small scripts that sit in the knowledge base itself, where everyone who can write in it can change them. Each one now waits until you approve it on your computer, and waits again when it changes, also when an upgrade brings a newer one. Scripts that build a page, such as a pipeline page, are not covered yet.
 - **What points at another computer stays closed.** Links, folders and scripts that point at another computer are no longer opened by the scans and the activity log, since on Windows opening one tells that computer who you are.
 
 ### Safer by default
